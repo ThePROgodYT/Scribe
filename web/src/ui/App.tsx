@@ -1,0 +1,431 @@
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Engine, Result } from '../core/engine';
+import { Mode, AirNode } from '../core/air/types';
+import { DEMOS, DemoDef } from './demos';
+import { NodeView, VerdictBadge } from './NodeView';
+import { say, stopSpeaking, recogniserAvailable, startRecogniser, TtsSettings } from './speech';
+import { speak as speakMath } from '../core/math/print';
+import { MathPayload, mathExprOf } from '../demos/maths';
+
+type LogLine = { id: number; who: 'you' | 'scribe'; text: string; kind?: Result['kind'] };
+
+const MODE_TEXT: Record<Mode, string> = {
+  practice: 'Practice: checking, questions and oral defence are on.',
+  scribe: 'Scribe (exam accommodation): notation only. No feedback, no tutoring.',
+  assessment: 'Assessment (institution test): notation only. No feedback, no tutoring.',
+};
+
+export function App() {
+  const engineRef = useRef<Engine>();
+  if (!engineRef.current) engineRef.current = new Engine();
+  const engine = engineRef.current;
+  const [, force] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => engine.store.subscribe(force), [engine]);
+
+  const [demo, setDemo] = useState<DemoDef>(DEMOS[0]);
+  const [stepIdx, setStepIdx] = useState(0);
+  const [text, setText] = useState('');
+  const [asCommand, setAsCommand] = useState(false);
+  const [log, setLog] = useState<LogLine[]>([]);
+  const [polite, setPolite] = useState('');
+  const [assertive, setAssertive] = useState('');
+  const [tts, setTts] = useState<TtsSettings>({ enabled: true, rate: 1, lang: 'en-IN' });
+  const [listening, setListening] = useState<null | (() => void)>(null);
+  const [aiOnly, setAiOnly] = useState(false);
+  const [tab, setTab] = useState<'review' | 'layerA' | 'ops'>('review');
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const counter = useRef(0);
+
+  useEffect(() => {
+    if (demo.module) engine.setSubject(demo.module);
+  }, [demo, engine]);
+
+  const announce = useCallback(
+    (r: Pick<Result, 'say' | 'politeness'>) => {
+      if (r.politeness === 'assertive') {
+        setAssertive('');
+        setTimeout(() => setAssertive(r.say), 30);
+      } else {
+        setPolite('');
+        setTimeout(() => setPolite(r.say), 30);
+      }
+      say(r.say, tts);
+    },
+    [tts],
+  );
+
+  const push = (who: LogLine['who'], t: string, kind?: Result['kind']) =>
+    setLog((l) => [...l.slice(-40), { id: ++counter.current, who, text: t, kind }]);
+
+  const send = useCallback(
+    (input: string, opts: { asCommand?: boolean; layer?: 'L1' | 'L2'; source?: string } = {}) => {
+      if (!input.trim()) return;
+      push('you', input);
+      const r = engine.handle(input, { asCommand: opts.asCommand ?? asCommand, layer: opts.layer ?? 'L1', source: opts.source ?? 'keyboard text' });
+      push('scribe', r.say, r.kind);
+      announce(r);
+    },
+    [engine, asCommand, announce],
+  );
+
+  const changeMode = (m: Mode) => {
+    const r = engine.setMode(m);
+    push('scribe', r.say, 'command');
+    announce(r);
+  };
+
+  const resetDoc = () => {
+    engine.store.reset();
+    engine.pendingConfirm = undefined;
+  };
+
+  const playNext = () => {
+    const step = demo.steps[stepIdx];
+    if (!step) return;
+    if (step.reset) resetDoc();
+    if (step.mode && step.mode !== engine.mode) changeMode(step.mode);
+    if (step.input) send(step.input, { asCommand: step.command ?? false, source: 'demo script' });
+    setStepIdx((i) => i + 1);
+  };
+
+  const restartScript = () => {
+    resetDoc();
+    if (engine.mode !== 'practice') changeMode('practice');
+    setStepIdx(0);
+    setLog([]);
+  };
+
+  // keyboard shortcuts: Alt+Enter = play next step, Ctrl+M = toggle Dictate/Command
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && e.key === 'Enter') {
+        e.preventDefault();
+        playNext();
+      }
+      if (e.ctrlKey && (e.key === 'm' || e.key === 'M')) {
+        e.preventDefault();
+        setAsCommand((c) => !c);
+      }
+      if (e.key === 'Escape') stopSpeaking();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const submit = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    send(text);
+    setText('');
+    inputRef.current?.focus();
+  };
+
+  const toggleMic = () => {
+    if (listening) {
+      listening();
+      setListening(null);
+      return;
+    }
+    const stop = startRecogniser(
+      tts.lang,
+      (t) => send(t, { layer: 'L2', source: 'in-app speech (Web Speech API)' }),
+      () => setListening(null),
+      (msg) => announce({ say: msg, politeness: 'assertive' }),
+    );
+    setListening(() => stop);
+  };
+
+  const nodes = engine.store.all();
+  const shown = aiOnly ? nodes.filter((n) => n.aiTouched || ['T2', 'T3', 'T4'].includes(n.source.transform)) : nodes;
+  const review = engine.reviewQueue();
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const n of nodes) c[n.validation.status] = (c[n.validation.status] ?? 0) + 1;
+    return c;
+  }, [nodes]);
+
+  const nodeSpeech = (n: AirNode) => {
+    const ex = mathExprOf(n);
+    return ex ? speakMath(ex) : n.spoken_names[0];
+  };
+
+  const restore = (n: AirNode) => {
+    try {
+      const ch = engine.store.apply([{ kind: 'replace_subtree', target: n.id, after: n.original, transform: 'T0', actor: 'student', label: `restore original of ${n.spoken_names[0]}` }], 'restore original');
+      const r = { say: `Restored the original. ${engine.readChange(ch)}`, politeness: 'polite' as const };
+      push('scribe', r.say, 'command');
+      announce(r);
+    } catch (e) {
+      const r = engine.fail(e);
+      push('scribe', r.say, 'error');
+      announce(r);
+    }
+  };
+
+  const step = demo.steps[stepIdx];
+
+  return (
+    <div className="app">
+      <a className="skip" href="#dictation">Skip to dictation</a>
+      <div aria-live="polite" className="sr-only" role="status">{polite}</div>
+      <div aria-live="assertive" className="sr-only" role="alert">{assertive}</div>
+
+      {/* ---------------------------------------------------------- left rail */}
+      <nav className="rail" aria-label="Demos and mode">
+        <div className="brand">
+          <span className="logo" aria-hidden="true">S</span>
+          <div>
+            <div className="brand-name">SCRIBE 3.0</div>
+            <div className="brand-sub">academic knowledge compiler · prototype</div>
+          </div>
+        </div>
+
+        <h2 className="rail-h">Demos</h2>
+        <ul className="demo-list">
+          {DEMOS.map((d) => (
+            <li key={d.id}>
+              <button
+                type="button"
+                className={`demo-btn${d.id === demo.id ? ' active' : ''}`}
+                aria-current={d.id === demo.id ? 'true' : undefined}
+                disabled={!d.ready}
+                onClick={() => {
+                  setDemo(d);
+                  resetDoc();
+                  setStepIdx(0);
+                }}
+              >
+                <span className="demo-title">{d.title}</span>
+                <span className="demo-blurb">{d.blurb}</span>
+                {!d.ready && <span className="tag tag-planned">Not built yet</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        <fieldset className="modes">
+          <legend className="rail-h">Mode</legend>
+          {(['practice', 'scribe', 'assessment'] as Mode[]).map((m) => (
+            <label key={m} className={`mode-opt${engine.mode === m ? ' on' : ''}`}>
+              <input type="radio" name="mode" value={m} checked={engine.mode === m} onChange={() => changeMode(m)} />
+              <span className="mode-name">{m.charAt(0).toUpperCase() + m.slice(1)}</span>
+            </label>
+          ))}
+          <p className="mode-desc">{MODE_TEXT[engine.mode]}</p>
+        </fieldset>
+
+        <fieldset className="tts">
+          <legend className="rail-h">Read-back</legend>
+          <label className="row">
+            <input type="checkbox" checked={tts.enabled} onChange={(e) => setTts({ ...tts, enabled: e.target.checked })} /> Speak aloud
+          </label>
+          <label className="row">
+            Rate <input type="range" min={0.5} max={2} step={0.1} value={tts.rate} onChange={(e) => setTts({ ...tts, rate: +e.target.value })} aria-valuetext={`${tts.rate} times`} />
+            <span>{tts.rate.toFixed(1)}×</span>
+          </label>
+          <label className="row">
+            Language
+            <select value={tts.lang} onChange={(e) => setTts({ ...tts, lang: e.target.value })}>
+              <option value="en-IN">English (India)</option>
+              <option value="ta-IN">Tamil</option>
+              <option value="hi-IN">Hindi</option>
+            </select>
+          </label>
+        </fieldset>
+
+        <div className="honesty">
+          <h2 className="rail-h">What is real here</h2>
+          <ul>
+            <li><span className="tag tag-proven">Proven</span> KaTeX + MathML, browser TTS</li>
+            <li><span className="tag tag-proposed">Proposed</span> Spoken-maths parser, CAS checks, ops ledger: built and tested in this prototype</li>
+            <li><span className="tag tag-experimental">Experimental</span> In-app speech for Indian languages (Web Speech API stand-in)</li>
+            <li><span className="tag tag-planned">Not built</span> SymPy backend cross-check, Ed25519 exam tokens</li>
+          </ul>
+        </div>
+      </nav>
+
+      {/* ---------------------------------------------------------- centre */}
+      <main className="centre" id="main">
+        <section className="runner" aria-label="Demo script">
+          <div className="runner-text">
+            <span className="runner-step">Step {Math.min(stepIdx + 1, demo.steps.length)} of {demo.steps.length}</span>
+            <span className="runner-label">{step ? step.label : 'Script finished. Restart, or dictate your own.'}</span>
+          </div>
+          <div className="runner-btns">
+            <button type="button" className="primary" onClick={playNext} disabled={!step} aria-keyshortcuts="Alt+Enter">
+              Play next step
+            </button>
+            <button type="button" onClick={restartScript}>Restart</button>
+          </div>
+        </section>
+
+        <form className="dictation" onSubmit={submit} id="dictation">
+          <div className="toggle" role="radiogroup" aria-label="Input is">
+            <button type="button" role="radio" aria-checked={!asCommand} className={!asCommand ? 'on' : ''} onClick={() => setAsCommand(false)}>
+              Dictate
+            </button>
+            <button type="button" role="radio" aria-checked={asCommand} className={asCommand ? 'on' : ''} onClick={() => setAsCommand(true)} aria-keyshortcuts="Control+M">
+              Command
+            </button>
+          </div>
+          <label htmlFor="dict-input" className="sr-only">
+            {asCommand ? 'Command' : 'Dictation'}: type, or use your keyboard’s microphone
+          </label>
+          <textarea
+            id="dict-input"
+            ref={inputRef}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.altKey) submit(e as unknown as React.FormEvent);
+            }}
+            rows={3}
+            placeholder={asCommand ? 'e.g. read step 2 · undo · take e to the x common · where am I' : 'Speak with your keyboard’s mic (Whisper Flow, Gboard…) or type. Start with "Scribe," for a command.'}
+          />
+          <div className="dict-btns">
+            <button type="submit" className="primary">{asCommand ? 'Run command' : 'Add'}</button>
+            <button type="button" onClick={toggleMic} aria-pressed={!!listening} disabled={!recogniserAvailable()} title="L2 in-app speech (Web Speech API stand-in)">
+              {listening ? 'Stop mic' : 'Mic (L2)'}
+            </button>
+            <button type="button" onClick={() => send('where am I', { asCommand: true })}>Where am I?</button>
+            <button type="button" onClick={() => send('undo', { asCommand: true })} disabled={!engine.store.canUndo()}>Undo</button>
+          </div>
+          {demo.examples.length > 0 && (
+            <details className="examples">
+              <summary>Example dictations</summary>
+              <ul>
+                {demo.examples.map((ex) => (
+                  <li key={ex}>
+                    <button type="button" className="link" onClick={() => setText(ex)}>{ex}</button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </form>
+
+        <section className="document" aria-label="Document">
+          <div className="doc-head">
+            <h2>Document</h2>
+            <div className="doc-summary" aria-label="Verdict summary">
+              {(['verified', 'consistent', 'unchecked', 'conflict', 'invalid'] as const).map((v) =>
+                counts[v] ? (
+                  <span key={v} className="count">
+                    <VerdictBadge v={v} small /> ×{counts[v]}
+                  </span>
+                ) : null,
+              )}
+            </div>
+            <label className="row ai-only">
+              <input type="checkbox" checked={aiOnly} onChange={(e) => setAiOnly(e.target.checked)} /> Show only AI-touched
+            </label>
+          </div>
+          {shown.length === 0 && (
+            <p className="empty">
+              {aiOnly ? 'No AI-touched content. Every object here comes from your own words (T0/T1).' : 'Nothing yet. Press "Play next step" or dictate.'}
+            </p>
+          )}
+          {shown.map((n, i) => (
+            <NodeView
+              key={n.id}
+              node={n}
+              index={i}
+              selected={engine.store.lastTouched === n.id}
+              speech={nodeSpeech(n)}
+              onSelect={() => (engine.store.lastTouched = n.id)}
+              onRead={() => {
+                const r = { say: engine.describe(n), politeness: 'polite' as const };
+                announce(r);
+              }}
+              onAnswer={(c) => send(c)}
+              canRestore={JSON.stringify(n.payload) !== JSON.stringify(n.original) && (n.payload as MathPayload).kind !== 'equation'}
+              onRestore={() => restore(n)}
+            />
+          ))}
+        </section>
+
+        <section className="conversation" aria-label="Conversation log">
+          <h2>Conversation</h2>
+          <ol>
+            {log.map((l) => (
+              <li key={l.id} className={`msg ${l.who} kind-${l.kind ?? ''}`}>
+                <span className="who">{l.who === 'you' ? 'You' : 'SCRIBE'}</span> {l.text}
+              </li>
+            ))}
+          </ol>
+        </section>
+      </main>
+
+      {/* ---------------------------------------------------------- right panel */}
+      <aside className="panel" aria-label="Checks and provenance">
+        <div className="tabs" role="tablist">
+          {(
+            [
+              ['review', `Review (${review.length})`],
+              ['layerA', 'Layer A: your words'],
+              ['ops', 'Layer B: changes'],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} role="tab" type="button" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'review' && (
+          <div role="tabpanel">
+            {review.length === 0 ? (
+              <p className="empty">Nothing to review.</p>
+            ) : (
+              <ul className="review">
+                {review.map((n) => (
+                  <li key={n.id}>
+                    <strong>{n.spoken_names[0]}</strong> <VerdictBadge v={n.validation.status} small />
+                    <div>{n.validation.checks.find((c) => c.verdict === 'conflict' || c.question)?.detail ?? n.validation.checks[0]?.detail}</div>
+                    {n.validation.checks.find((c) => c.question)?.question && <div className="check-question">{n.validation.checks.find((c) => c.question)!.question}</div>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="fine">Conflicts name both places and ask which you meant. SCRIBE never auto-corrects content.</p>
+          </div>
+        )}
+
+        {tab === 'layerA' && (
+          <div role="tabpanel">
+            <p className="fine">
+              Append-only, SHA-256 hash-chained. Chain check: <strong>{engine.store.ledger.verify() ? 'intact' : 'BROKEN'}</strong>
+            </p>
+            <ol className="ledger">
+              {engine.store.ledger.all().map((e) => (
+                <li key={e.seq}>
+                  <div className="ledger-meta">
+                    #{e.seq} · {e.kind} · {e.layer} · {e.source}
+                  </div>
+                  <div className="ledger-text">{e.text}</div>
+                  <code className="hash" title={e.hash}>{e.hash.slice(0, 16)}…</code>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+
+        {tab === 'ops' && (
+          <div role="tabpanel">
+            <p className="fine">
+              Every change is a typed op with its inverse. Op-log chain: <strong>{engine.store.verifyLog() ? 'intact' : 'BROKEN'}</strong>
+            </p>
+            <ol className="ops">
+              {[...engine.store.ops()].reverse().map((o) => (
+                <li key={o.seq}>
+                  <span className={`tclass t-${o.transform}`}>{o.transform}</span> <span className="op-kind">{o.kind}</span> {o.label ?? ''}
+                  <span className="op-meta"> · {o.actor} · #{o.seq}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="fine">T0 transcription · T1 notation · T2 polish · T3 content correction · T4 AI addition. T3/T4 are refused in scribe and assessment modes.</p>
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}

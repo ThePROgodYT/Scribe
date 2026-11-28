@@ -93,9 +93,7 @@ export function toLatex(n: MathNode): string {
         const part = w(a, prec(a) <= 10 || (i > 0 && a.k === 'neg'));
         if (i === 0) s = part;
         else {
-          const prev = n.args[i - 1];
-          const needDot = a.k === 'num' || (prev.k === 'num' && a.k === 'num');
-          s += needDot ? ` \\cdot ${part}` : ` ${part}`;
+          s += a.k === 'num' ? ` \\cdot ${part}` : ` ${part}`;
         }
       });
       return s;
