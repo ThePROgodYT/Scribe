@@ -8,6 +8,10 @@ import { speak as speakMath } from '../core/math/print';
 import { MathPayload, mathExprOf } from '../demos/maths';
 import { performVoiceAction } from './musicActions';
 import { downloadCode, performCodeVoiceAction } from './codeActions';
+import { downloadWriting, performWritingVoiceAction } from './writingActions';
+import { WritingToolbar } from './WritingViews';
+import { TYPES as WTYPES } from '../demos/writingTypes';
+import { skippedEdits } from '../demos/writing';
 
 type LogLine = { id: number; who: 'you' | 'scribe'; text: string; kind?: Result['kind'] };
 
@@ -74,9 +78,9 @@ export function App() {
       push('scribe', r.say, r.kind);
       announce(r);
       // the browser-only half of a music voice command: sound and file saving
-      if ((demo.id === 'music' || demo.id === 'code') && r.ok && r.kind === 'command') {
+      if ((demo.id === 'music' || demo.id === 'code' || demo.id === 'writing') && r.ok && r.kind === 'command') {
         const bare = input.trim().replace(/^scribe[,:]?\s+/i, '');
-        const problem = demo.id === 'code' ? performCodeVoiceAction(engine.store, bare) : performVoiceAction(engine.store, bare);
+        const problem = demo.id === 'code' ? performCodeVoiceAction(engine.store, bare) : demo.id === 'writing' ? performWritingVoiceAction(engine.store, bare) : performVoiceAction(engine.store, bare);
         if (problem) {
           push('scribe', problem, 'error');
           announce({ say: problem, politeness: 'polite' });
@@ -90,6 +94,12 @@ export function App() {
     const r = engine.setMode(m);
     push('scribe', r.say, 'command');
     announce(r);
+    const sk = demo.id === 'writing' ? skippedEdits.get(engine.store) ?? [] : [];
+    if (sk.length) {
+      const msg = `${sk.length} voice edit${sk.length === 1 ? ' was' : 's were'} not replayed on your own words, because replaying ${sk.length === 1 ? 'it' : 'them'} would have changed a different sentence. Say “what was skipped” to hear which.`;
+      push('scribe', msg, 'error');
+      announce({ say: msg, politeness: 'assertive' });
+    }
   };
 
   const resetDoc = () => {
@@ -155,7 +165,9 @@ export function App() {
 
   const nodes = engine.store.all();
   const shown = aiOnly ? nodes.filter((n) => n.aiTouched || ['T2', 'T3', 'T4'].includes(n.source.transform)) : nodes;
-  const mainNodes = shown.filter((n) => n.parent === null);
+  // writing: the answer first, then the cut plan, then the held changes
+  const writingRank = (n: AirNode) => (n.type === WTYPES.cutplan ? 1 : n.type === WTYPES.proposal ? 2 : 0);
+  const mainNodes = shown.filter((n) => n.parent === null).sort((x, y) => (demo.id === 'writing' ? writingRank(x) - writingRank(y) : 0));
   const claimNodes = shown.filter((n) => n.parent !== null); // semantic layer (claim set)
   const allChecks = nodes.flatMap((n) => n.validation.checks);
   const review = engine.reviewQueue();
@@ -209,6 +221,7 @@ export function App() {
         onAnnounce={(m) => announce({ say: m, politeness: 'polite' })}
         nodes={nodes}
         onCommand={(c) => send(c, { asCommand: true })}
+        aiOnly={aiOnly}
         onExport={(f) => {
           const ok = downloadCode(engine.store, f);
           const m = ok ? (f === 'python' ? 'Python file saved.' : 'HTML print page saved.') : 'This browser cannot save files from here.';
@@ -308,6 +321,8 @@ export function App() {
             <li><span className="tag tag-proposed">Proposed</span> Code: one IR with pseudocode, Python and flowchart views; each read back from its own text into a control-flow graph and compared (Verified means the views agree, not that the algorithm is right); in-browser interpreter of a Python subset (not CPython, no Pyodide); Ochiai fault localisation (a heuristic)</li>
             <li><span className="tag tag-experimental">Experimental</span> Code: rule-based English-to-algorithm parser; tests passing is only Consistent; AI tests take their answers from a linear search
             </li>
+            <li><span className="tag tag-proposed">Proposed</span> Writing: headings, paragraphs and the effects list only from words you said; the claim diff (a closed list of meaning-preserving edits; anything else is held as T3; a word-level heuristic, Consistent at most); an exact word count (the only thing Verified); Markdown and HTML export</li>
+            <li><span className="tag tag-experimental">Experimental</span> Writing: self-correction (“no wait”) applied only when the replaced words can be found with certainty, otherwise kept as typed; <strong>Simulated polish (fixed rules, no AI model)</strong>, which includes one deliberately unsafe rewrite to show the lock; the cut suggestion rule. Facts are never checked</li>
             <li><span className="tag tag-experimental">Experimental</span> In-app speech for Indian languages (Web Speech API stand-in)</li>
             <li><span className="tag tag-experimental">Experimental</span> Oral defence (rule-based feedback, practice only); Tamil glossary (needs teacher review); prose ↔ claims lift (heuristic: Consistent at most)</li>
             <li><span className="tag tag-planned">Not built</span> SymPy backend cross-check, Ed25519 exam tokens</li>
@@ -395,6 +410,20 @@ export function App() {
             <p className="empty">
               {aiOnly ? 'No AI-touched content. Every object here comes from your own words (T0/T1).' : 'Nothing yet. Press "Play next step" or dictate.'}
             </p>
+          )}
+          {demo.id === 'writing' && (
+            <WritingToolbar
+              nodes={nodes}
+              mode={engine.mode}
+              skipped={skippedEdits.get(engine.store) ?? []}
+              onCommand={(c) => send(c, { asCommand: true })}
+              onExport={(f) => {
+                const ok = downloadWriting(engine.store, f);
+                const m = ok ? (f === 'markdown' ? 'Markdown file saved: the answer only.' : 'HTML file saved: the answer only.') : 'There is nothing to export, or this browser cannot save files from here.';
+                push('scribe', m, ok ? 'command' : 'error');
+                announce({ say: m, politeness: 'polite' });
+              }}
+            />
           )}
           {mainNodes.map((n, i) => renderNode(n, i))}
           {claimNodes.length > 0 && (

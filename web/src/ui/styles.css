@@ -305,3 +305,32 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; paddi
 .fc-raw .fc-shape { stroke-dasharray: 4 3; fill: var(--amber-bg); stroke: var(--amber); }
 .fc-node.flag .fc-shape { fill: var(--conflict-bg); stroke: var(--conflict); stroke-width: 3; stroke-dasharray: 7 3; }
 .fc-node.conflict .fc-shape { fill: var(--invalid-bg); stroke: var(--invalid); stroke-width: 3; }
+
+/* ---- Writing demo (M8). Classes are shown in words; colour is only a second cue. */
+.w-toolbar { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 10px; }
+.w-count { margin: 4px 0; }
+.w-limit { display: inline-flex; gap: 6px; align-items: center; }
+.w-limit input { width: 5.5em; min-height: 44px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.w-sentences, .w-items { margin: 4px 0 8px; padding-left: 1.8em; }
+.w-sentences li, .w-items li { margin: 8px 0; padding: 4px 6px; border-radius: 6px; }
+.w-sentences li.unread, .w-items li.unread { background: var(--amber-bg); }
+.w-label { font-size: 12px; font-weight: 700; color: var(--ink-2); margin-right: 4px; }
+.w-text { font-size: 16px; }
+.w-heading .w-text { font-size: 18px; font-weight: 700; }
+.w-meta { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-left: 8px; vertical-align: middle; }
+.w-class { font-size: 11.5px; font-weight: 700; border: 1px solid currentColor; border-radius: 999px; padding: 0 7px; color: var(--ink-2); }
+.w-class.w-T2 { color: var(--consistent); }
+.w-class.w-T3 { color: var(--conflict); }
+.w-prov { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); }
+.w-ai { margin-top: 4px; padding-left: 8px; border-left: 3px solid var(--line); }
+.w-btns { display: inline-flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 0 8px; }
+.w-btns button { min-height: 44px; min-width: 44px; padding: 4px 10px; font-size: 13px; }
+.w-proposal, .w-cuts { margin: 6px 0; }
+.w-cutlist { padding-left: 1.6em; }
+.w-cutlist li { margin: 10px 0; }
+.w-cutlist blockquote { margin: 4px 0; padding: 4px 10px; border-left: 3px solid var(--line); background: var(--surface-2); border-radius: 4px; }
+.w-cutlist li.cut-approved blockquote { text-decoration: line-through; }
+.diff del { text-decoration: line-through; color: var(--conflict); background: var(--conflict-bg); padding: 0 2px; border-radius: 3px; }
+.diff ins { text-decoration: underline; color: var(--verified); background: var(--verified-bg); padding: 0 2px; border-radius: 3px; }
+.diff-block { margin: 4px 0; }
+.w-prov del { text-decoration: line-through; }

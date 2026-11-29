@@ -8,6 +8,8 @@ import { musicModule } from '../demos/musicModule';
 import { MUSIC_SCRIPT } from '../demos/music';
 import { codeModule } from '../demos/codeModule';
 import { CODE_SCRIPT } from '../demos/code';
+import { writingModule } from '../demos/writingModule';
+import { WRITING_SCRIPT } from '../demos/writing';
 
 export interface ScriptStep {
   label: string; // what the presenter sees / says
@@ -130,5 +132,39 @@ export const DEMOS: DemoDef[] = [
       { label: 'Back to practice mode: the same algorithm is checked again.', mode: 'practice' },
     ],
   },
-  { id: 'writing', title: 'Writing: Green Revolution', blurb: 'Demo 5. Planned (M8).', ready: false, steps: [], examples: [] },
+  {
+    id: 'writing',
+    title: 'Writing: Green Revolution',
+    blurb: 'Demo 5. A long history answer: self-corrections, headings and a list from your words, a simulated polish with a meaning lock, and a 150-word cut plan you approve.',
+    ready: true,
+    module: writingModule,
+    examples: [WRITING_SCRIPT.dictation, WRITING_SCRIPT.ambiguous, 'Heading: Causes. Wheat and rice were the main crops, in about 40 percent, no wait, about 60 percent of the irrigated land. New paragraph. There were two reasons. First, new seeds. Second, more water.'],
+    steps: [
+      { label: 'Student dictates about 245 words (keyboard text, L1), with a self-correction (“no wait”), fillers, a doubled word and a misspelling. Headings, paragraphs and the effects list appear only from the words said. The struck words stay in the provenance.', input: WRITING_SCRIPT.dictation, reset: true, mode: 'practice', ttsLang: 'en-IN' },
+      { label: 'Command: "check my answer". Structure, an exact word count and the claim diff (heuristic). It says plainly that SCRIBE does not check historical facts.', input: WRITING_SCRIPT.checkAnswer, command: true },
+      { label: 'Command: "read paragraph 1". Reads the words, then where the self-correction came from.', input: WRITING_SCRIPT.readPara, command: true },
+      { label: 'Command: "polish my answer". Labelled: Simulated polish (fixed rules, no AI model). Safe edits are applied as T2 and shown as diffs. The claim diff catches “many farmers” becoming “most farmers”, reclassifies it as T3 and holds it.', input: WRITING_SCRIPT.polish, command: true },
+      { label: 'Command: "read change 1". The held change is read back with both wordings and the reason. The sentence in your answer still has your words.', input: WRITING_SCRIPT.readChange, command: true },
+      { label: 'Command: "reject change 1". Your wording stays.', input: WRITING_SCRIPT.reject, command: true },
+      { label: 'Command: "undo". The rejection is reversed through its inverse op: the change is held again.', input: 'undo', command: true },
+      { label: 'Command: "Make it a 150-word exam answer". A suggestion only: it lists each claim it would drop, quoting it, states its rule, and removes nothing.', input: WRITING_SCRIPT.cut150, command: true },
+      { label: 'Command: "read cut 1".', input: WRITING_SCRIPT.readCut, command: true },
+      { label: 'The student keeps one sentence: "keep cut 3". It is protected.', input: 'keep cut 3', command: true },
+      { label: 'The student keeps another: "keep cut 7" (“It also changed which crops were grown…”). The cut before it now carries a warning, because the kept sentence would start with “It” with nothing for it to refer to.', input: 'keep cut 7', command: true },
+      { label: 'The student approves one cut: "approve cut 1". Only this sentence is removed.', input: 'approve cut 1', command: true },
+      { label: '"approve cut 2".', input: 'approve cut 2', command: true },
+      { label: '"approve cut 4".', input: 'approve cut 4', command: true },
+      { label: '"approve cut 5". Words remain over the limit, and SCRIBE says so with an exact count: the limit is not met.', input: 'approve cut 5', command: true },
+      { label: '"approve cut 6", the one with the warning. The student decided with the warning in front of them. A heading or a list lead-in left thin is mentioned, never removed silently.', input: 'approve cut 6', command: true },
+      { label: 'Command: "plan the cuts again". New suggestions, with the sentences you kept protected.', input: 'plan the cuts again', command: true },
+      { label: 'A self-correction SCRIBE cannot place with certainty (“in Punjab in 1966, no wait in Haryana”): every word is kept as typed (amber) and goes to the review queue.', input: WRITING_SCRIPT.ambiguous },
+      { label: 'Command: "export as Markdown". The answer only: no held changes, diffs, cut plan or checks.', input: WRITING_SCRIPT.exportMd, command: true },
+      { label: 'Command: "export as HTML". DOCX and PDF come in M9.', input: WRITING_SCRIPT.exportHtml, command: true },
+      { label: 'Switch to SCRIBE mode and dictate the same words: the self-correction is still applied (T0, you said it), but there is no feedback and no hint.', input: WRITING_SCRIPT.dictation, reset: true, mode: 'scribe' },
+      { label: 'In scribe mode, "polish my answer" is refused (policy_forbidden).', input: WRITING_SCRIPT.polish, command: true },
+      { label: 'In scribe mode, "Make it a 150-word exam answer" is refused (policy_forbidden).', input: WRITING_SCRIPT.cut150, command: true },
+      { label: 'A voice edit still works in scribe mode, because it is your own instruction: "change fertiliser to fertilizer in sentence 1".', input: WRITING_SCRIPT.scribeEdit, command: true },
+      { label: 'Back to practice mode. Polish, held changes and cuts are available again; they never carried into the exam mode.', mode: 'practice' },
+    ],
+  },
 ];

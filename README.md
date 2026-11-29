@@ -12,7 +12,7 @@ npm install
 npm run dev        # → http://localhost:5173
 ```
 
-Pick **Physics: rough incline** (the hero demo) or **Maths: integration by parts**, and press **Play next
+Pick **Physics: rough incline** (the hero demo), **Maths: integration by parts** or **Writing: Green Revolution**, and press **Play next
 step** (or Alt+Enter) to present it live.
 Everything runs in the browser, offline. There is no backend or API key.
 
@@ -58,7 +58,8 @@ make test          # or: cd web && npm test
 | M5 Demo 2 Physics hero demo | Built, with a UI click-through test and a run in headless Edge |
 | M6 Demo 3 Music (swara grid, Western staff with Sa = C, WebAudio plain tones, meter Verified, raga Consistent, anya-swara warning, MusicXML + MIDI export) | Built, with engine, export and UI click-through tests. Exporters are hand-written and not yet opened in a notation app; one raga and one tala only; gamakas not modelled |
 | M7 Demo 4 Code (binary search in plain English: one IR, pseudocode + Python + flowchart views, CFG comparison, in-browser interpreter, student/AI tests, Ochiai localisation, voice edits, .py and HTML export) | Built, with engine, grounding, mutation, CPython-comparison and UI click-through tests (all three modes). The interpreter runs a Python subset, not CPython; fault localisation is a heuristic |
-| M8–M9 Writing, Exam flow + exports | Planned |
+| M8 Demo 5 Writing (self-correction, headings/paragraphs/list from your words, simulated polish with a claim-diff meaning lock, held T3 changes, a 150-word cut plan you approve cut by cut, Markdown + HTML export) | Built, with parser golden and false-positive tests, a 50-pair claim-diff mutation table (each pair both ways), random (fuzz) checks, grounding-forgery tests in both exam modes a UI click-through in all three modes and a run of the whole demo script in headless Edge (practice and scribe). Polish is a **simulator with fixed rules, not an AI model**; the claim diff is a word-level heuristic |
+| M9 Exam flow + exports (examiner console, timer, DOCX/PDF, answer-script export) | Planned |
 | Backend (FastAPI + SymPy + Pandoc, Ed25519 policy tokens), Supabase migration | Planned |
 
 ### What is real vs stubbed right now
@@ -74,7 +75,13 @@ make test          # or: cd web && npm test
   not CPython and not Pyodide (Pyodide is not bundled so the app works offline); the English parser understands a
   fixed grammar for small imperative algorithms; "AI tests" are fixed lists with expected answers from a linear
   search (nothing calls a model); the print page is HTML, not PDF.
-- **Not built yet:** the SymPy backend cross-check, DOCX/PDF export, signed exam tokens, demo 5.
+- **Writing (M8), real:** the structuring and self-correction parser, the claim diff, the exact word count, the cut-plan rule,
+  ops/undo/grounding for the answer, Markdown and HTML export. **Stand-in:** the polisher. There is no API key and no model.
+  "Simulated polish (fixed rules, no AI model)" is a handful of string rules (fillers, doubled function words, a/an, a few
+  agreement and spelling fixes, capital letter and full stop) plus ONE deliberately unsafe rule ("many farmers" -> "most farmers")
+  that exists so the meaning lock can be seen working. It says so everywhere it shows up.
+- **Not built yet:** the SymPy backend cross-check, DOCX/PDF export (M9; the writing demo says so), signed exam tokens, the
+  examiner console and the timer.
 
 ### What grounding guarantees in scribe and assessment modes
 
@@ -136,6 +143,87 @@ integral that "the integral is …" refers to. So "every output is checked again
 "every token was spoken" is not.
 
 The op log is never cleared: starting a new document is logged as deletes. Its hash covers every recorded field.
+
+Writing (M8): the answer is blocks (heading, paragraph, list); every sentence has a stable id, its own Layer A span and its own
+transform class. ONE pure replay function rebuilds the whole answer from the dictations and voice edits a node cites, and every
+block type has a rule that compares the node with that replay. A forged heading, an extra or altered sentence, a wrong list
+number, an AI-touched flag, a T2 source class, a citation of words never said, a proposal or a cut plan smuggled in as T0 and an
+unregistered node type are all refused (tested in both exam modes). Polish, approve and cut ops are T2/T3 AI-proposal or student
+ops, which the op validator refuses in scribe and assessment. Changing into an exam mode recompiles the answer from the student's
+own words: simulated polish, approved changes, cuts, held changes and the cut plan are removed and do not come back when you switch
+back. Registered notation in the writing demo (not literally spoken): the words "heading:" / "new heading" and "new paragraph" are
+removed, the list enumerators "First," "Second," ... become 1. 2. ... and a list item starts with a capital letter. Every other
+word is the student's. This is checked by a property test (300 random dictations) and a fuzz test (2000 random sentences with
+random repair markers: output words + struck words + marker words = dictated words, every time).
+
+### Writing demo (M8): what is checked, and what is not
+
+- **Facts are never checked.** Content is "Not checked", with the sentence "SCRIBE does not check historical facts." "Check my
+  answer" reports structure, an exact word count, the claim-diff counts and what is waiting for you, and says the same.
+- **Self-correction (T0, all modes).** Only explicit markers: "no wait", "no sorry", "scratch that", and, only with a comma next
+  to them, "correction," and "I mean". The words replaced are found by one of three rules, inside the same sentence: a date for a
+  date ("in the 1970s" -> "in the late 1960s", also "... starting in the late 1960s"), a quantity for a quantity (the same
+  qualifier and unit, "about 40 percent" -> "about 60 percent"), or the same preposition when it occurs once and the phrase is
+  short and has no clause words ("from Mexico" -> "from the Philippines"). Anything else keeps every word as typed, amber, in the
+  review queue, and says it did not guess. A date is never replaced by a place or the other way round, a marker straight after
+  "with/had/was/the/a/..." is treated as prose ("there was no wait for seeds"), a marker at the start of a sentence never reaches
+  back into the previous one, a marker inside quotation marks or brackets of any style (or a struck span that would contain one) is
+  never applied, and "by this I mean that" is never touched. The struck words stay in the provenance with their Layer
+  A characters.
+- **Simulated polish (practice only).** Each step is judged by the claim diff. T2 steps are applied, shown as a diff (del/ins plus
+  the words "removed"/"added", and a one-line summary) and are undoable, with "Restore original" per sentence. The first step that
+  is T3 is held, with a reason naming both wordings ("'Many' became 'Most': a stronger quantity claim."). Approving is a student
+  op classed T3 and is refused in exam modes.
+- **Claim diff.** An independent module over (before, after) only. T2 only if every changed token is in a closed list: fillers
+  (um, uh, er, hmm), a doubled function word (the the; not "had had" or "that that"), a/an, is/are-type agreement only when the
+  subject is clearly singular or plural and unchanged and the new verb agrees (they/we/you, he/she/it, a regular plural noun, "there"
+  + many/several...; never "sheep was", "data were", "the number of farmers were" or "if it were"), a listed spelling fix, a capital
+  letter on the first word of the sentence or a bare "i" (any other capital change, such as "The Union" to "the union", is T3), a final full stop, a comma after a sentence-opening linking word. Everything
+  else (quantifier, hedge or modal, negation, number or date, comparison, causal or logical word, name, tense, word order, "very",
+  "like", "kind of", "a few"/"few", any other comma or punctuation, any word not listed) is T3. The result is at most Consistent.
+  The "added/dropped claims" counts are by sentence and are a heuristic, labelled so.
+- **150-word answer (practice only).** Extractive: whole sentences and list items only, nothing rewritten, ranked by how few key
+  facts they carry (numbers, capitalised names, comparisons and causes). Headings, list lead-ins and kept sentences are never
+  proposed. It quotes each claim it would drop, warns when the next sentence would start with This/They/It/However..., mentions a
+  heading or a list lead-in left thin, and asks (does not act) when a lead-in says "three effects" and fewer would remain. You
+  approve or keep each cut, one at a time (no approve-all); each is undoable; a stale cut (the sentence was edited since) is
+  refused. The word count is exact and is the only thing marked Verified; "limit not met" is a Conflict. Planning again protects
+  the sentences you kept.
+- **Voice edits (all modes, replayable).** "change X to Y in sentence N / paragraph N / heading N / item N", delete (several at
+  once needs a spoken yes), "restore the original of sentence N", read sentence / paragraph / heading / item / the list / what
+  changed, undo and redo. X twice in the scope is asked about (ambiguous_reference) and nothing changes; a missing sentence or word
+  is an error.
+- **Exports.** Markdown and HTML of the answer only (no held changes, diffs, plan or checks), escaped for the format. DOCX and PDF
+  wait for M9, and the UI and the voice command say so.
+
+#### Known weaknesses (writing)
+
+- The self-correction rules are narrow on purpose. A correction that is not a date, a quantity or a short same-preposition phrase
+  ("the farmers, no wait, the landowners") is kept as typed and flagged: safe, but the student has to edit it. Spelled-out years
+  are only partly understood ("nineteen sixty seven" works; other spoken forms may not).
+- Headings and "new paragraph" are recognised only at the start of a sentence, and a list needs the commas that dictation tools
+  usually add ("First," not "first"). With no punctuation at all, sentence boundaries cannot be found: the chunk is one sentence,
+  so no list is made and only one correction can be placed.
+- The claim diff is a closed word list, not understanding. It fails closed (unknown means T3), so it holds back harmless
+  rewrites, but it can still be wrong on a listed edit (an "is" to "are" that really changes what is said). Agreement edits are
+  accepted only for the few subjects it can read; everything else is held, so it is conservative about harmless is/are fixes.
+- A "claim" is a sentence in the counts, and the counts cover AI-touched text only.
+- The cut ranking is a rule of thumb ("fewest numbers, names and comparisons first"); it can propose a sentence you consider
+  important. That is why every cut is yours to decide and why the rule is shown.
+- Numbered voice edits ("delete sentence 2") name whatever sentence 2 is when you say them. When the answer is rebuilt for an exam
+  mode, each such edit is replayed only if it hits exactly the same sentences (matched by where their words came from in Layer A)
+  as when you made it. If it does not (you approved cuts first, say), it is skipped: nothing else is deleted or changed, every
+  dictated word stays, and the skip is shown (a "Not replayed" note in the answer tools, a spoken message when you switch, and
+  "what was skipped"). The skipped edit is not marked amber on the sentence, because the exam-mode grounding rules compare each
+  block with a replay of the cited words alone and a skip is not in those words. Say the edit again in the exam mode if you still want it.
+  Sentence numbers count paragraph sentences and list lead-ins, not headings or list items (those have their own numbers).
+- Switching to an exam mode drops everything that was not your own words, including approved changes and cuts, and does not
+  restore it on the way back. Undo does not cross a mode switch. A voice edit that only made sense on polished text (it names
+  words the polish had added) cannot be replayed and is skipped silently when the answer is rebuilt for the exam mode.
+- A block removed behind the module's back (a direct store delete) is not refused at that moment; the remaining blocks are then
+  withheld because the answer no longer matches the words, but nothing stops the delete itself.
+- The word count in the toolbar is shown in every mode (it is an exact count, not feedback on content). Ledger trust is as
+  everywhere else: the client is trusted to hold the real words until the signed backend exists.
 
 ### Code demo (M7): what is checked, and what is not
 

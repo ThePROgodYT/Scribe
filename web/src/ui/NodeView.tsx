@@ -6,6 +6,7 @@ import { Tex } from './Tex';
 import { PhysicsBody, StatusTag, physicsStatus } from './PhysicsViews';
 import { MusicBody, isMusicNode, musicStatus } from './MusicViews';
 import { CodeBody, codeStatus, isCodeNode } from './CodeViews';
+import { WritingBody, isWritingNode, writingStatus } from './WritingViews';
 
 export { Tex };
 
@@ -108,6 +109,8 @@ export function NodeView(props: {
   /** a button inside a node that does what a voice command does */
   onCommand?: (text: string) => void;
   onExport?: (format: 'python' | 'html') => void;
+  /** writing: show only the AI-touched sentences inside a block */
+  aiOnly?: boolean;
 }) {
   const { node, selected } = props;
   const name = node.spoken_names[0] ?? node.type;
@@ -122,7 +125,8 @@ export function NodeView(props: {
   }
   const music = isMusicNode(node);
   const code = isCodeNode(node);
-  const status = isMathsNode(node) ? undefined : music ? musicStatus(node) : code ? codeStatus(node) : physicsStatus(node);
+  const writing = isWritingNode(node);
+  const status = isMathsNode(node) ? undefined : music ? musicStatus(node) : code ? codeStatus(node) : writing ? writingStatus(node) : physicsStatus(node);
   return (
     <article
       className={`node${selected ? ' selected' : ''}${node.amber ? ' amber' : ''} status-${node.validation.status}`}
@@ -138,7 +142,7 @@ export function NodeView(props: {
         </h3>
         <span className="node-badges">
           {status && <StatusTag s={status} />}
-          {node.aiTouched && <span className="tag tag-ai">AI-generated question</span>}
+          {node.aiTouched && <span className="tag tag-ai">{writing ? 'AI-touched' : 'AI-generated question'}</span>}
           <VerdictBadge v={node.validation.status} />
         </span>
       </header>
@@ -147,6 +151,8 @@ export function NodeView(props: {
         <MathsBody node={node} speech={props.speech} onAnswer={props.onAnswer} />
       ) : music ? (
         <MusicBody node={node} allChecks={props.allChecks} onAnnounce={props.onAnnounce} />
+      ) : writing ? (
+        <WritingBody node={node} nodes={props.nodes} aiOnly={props.aiOnly} onCommand={props.onCommand} />
       ) : code ? (
         <CodeBody node={node} nodes={props.nodes} allChecks={props.allChecks} onAnnounce={props.onAnnounce} onCommand={props.onCommand} onExport={props.onExport} />
       ) : (

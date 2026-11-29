@@ -52,7 +52,7 @@ describe('App: music demo click-through', () => {
     const music = DEMOS.find((d) => d.id === 'music')!;
     expect(music.ready).toBe(true);
     expect(music.steps).toHaveLength(16);
-    expect(screen.getAllByText('Not built yet')).toHaveLength(1); // only writing is still planned
+    expect(screen.queryAllByText('Not built yet')).toHaveLength(0); // all five demos are built now (writing is M8)
 
     // 1 dictate: piece, swara grid, staff
     play();
