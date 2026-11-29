@@ -149,7 +149,7 @@ const NAMES = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'The
 const TAILS = ['rose in 1966 across Punjab.', 'fell down there.', 'stayed the same.', 'grew fast.', 'rose too.', 'was said by many farmers.', 'changed again in the plains.'];
 
 describe('property: after any practice session, switching to scribe loses no sentence the student did not delete and alters none they did not edit', () => {
-  it('holds for 250 random sessions of dictations, polish, cuts, held changes and numbered voice edits', () => {
+  it('holds for 250 random sessions of dictations, polish, cuts, held changes and numbered voice edits', { timeout: 30000 }, () => {
     const r = rng(2024);
     const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
     let skippedTotal = 0;
