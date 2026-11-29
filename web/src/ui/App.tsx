@@ -7,6 +7,7 @@ import { say, stopSpeaking, recogniserAvailable, startRecogniser, TtsSettings } 
 import { speak as speakMath } from '../core/math/print';
 import { MathPayload, mathExprOf } from '../demos/maths';
 import { performVoiceAction } from './musicActions';
+import { downloadCode, performCodeVoiceAction } from './codeActions';
 
 type LogLine = { id: number; who: 'you' | 'scribe'; text: string; kind?: Result['kind'] };
 
@@ -73,8 +74,9 @@ export function App() {
       push('scribe', r.say, r.kind);
       announce(r);
       // the browser-only half of a music voice command: sound and file saving
-      if (demo.id === 'music' && r.ok && r.kind === 'command') {
-        const problem = performVoiceAction(engine.store, input.trim().replace(/^scribe[,:]?\s+/i, ''));
+      if ((demo.id === 'music' || demo.id === 'code') && r.ok && r.kind === 'command') {
+        const bare = input.trim().replace(/^scribe[,:]?\s+/i, '');
+        const problem = demo.id === 'code' ? performCodeVoiceAction(engine.store, bare) : performVoiceAction(engine.store, bare);
         if (problem) {
           push('scribe', problem, 'error');
           announce({ say: problem, politeness: 'polite' });
@@ -205,6 +207,14 @@ export function App() {
         withheld={!!engine.store.withheld(n.id)}
         onSelect={() => (engine.store.lastTouched = n.id)}
         onAnnounce={(m) => announce({ say: m, politeness: 'polite' })}
+        nodes={nodes}
+        onCommand={(c) => send(c, { asCommand: true })}
+        onExport={(f) => {
+          const ok = downloadCode(engine.store, f);
+          const m = ok ? (f === 'python' ? 'Python file saved.' : 'HTML print page saved.') : 'This browser cannot save files from here.';
+          push('scribe', m, ok ? 'command' : 'error');
+          announce({ say: m, politeness: 'polite' });
+        }}
         onRead={() => {
           const r = { say: engine.describe(n), politeness: 'polite' as const };
           announce(r);
@@ -295,6 +305,9 @@ export function App() {
             <li><span className="tag tag-proven">Proven</span> Music: WebAudio sine tones (labelled “plain tones, without gamakas”), the MusicXML and MIDI file formats</li>
             <li><span className="tag tag-proposed">Proposed</span> Music: rational-sum meter check (Verified), one-raga rule table (membership is Consistent only), swara grid and staff renderers, hand-written MusicXML/MIDI exporters (not yet opened in a notation app)</li>
             <li><span className="tag tag-experimental">Experimental</span> Music: Carnatic swara encoding (octave placement, ascending/descending expansion, “F sharp” → Ma2). Gamakas are not modelled</li>
+            <li><span className="tag tag-proposed">Proposed</span> Code: one IR with pseudocode, Python and flowchart views; each read back from its own text into a control-flow graph and compared (Verified means the views agree, not that the algorithm is right); in-browser interpreter of a Python subset (not CPython, no Pyodide); Ochiai fault localisation (a heuristic)</li>
+            <li><span className="tag tag-experimental">Experimental</span> Code: rule-based English-to-algorithm parser; tests passing is only Consistent; AI tests take their answers from a linear search
+            </li>
             <li><span className="tag tag-experimental">Experimental</span> In-app speech for Indian languages (Web Speech API stand-in)</li>
             <li><span className="tag tag-experimental">Experimental</span> Oral defence (rule-based feedback, practice only); Tamil glossary (needs teacher review); prose ↔ claims lift (heuristic: Consistent at most)</li>
             <li><span className="tag tag-planned">Not built</span> SymPy backend cross-check, Ed25519 exam tokens</li>

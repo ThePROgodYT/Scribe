@@ -274,3 +274,34 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; paddi
 .staff-note.flag .head { fill: var(--conflict); stroke: var(--conflict); }
 .staff-note.flag .staff-sw, .staff-note.flag .staff-acc { fill: var(--conflict); }
 .staff-desc { font-size: 14px; margin-top: 6px; }
+
+/* ---------------- code (M7) */
+.code-h { margin: 12px 0 4px; font-size: 14px; }
+.code-lines { list-style: none; margin: 6px 0; padding: 0; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 14px; overflow-x: auto; }
+.code-lines li { display: flex; align-items: baseline; gap: 12px; padding: 1px 10px; min-height: 26px; white-space: pre; border-left: 4px solid transparent; }
+.code-lines .ln { min-width: 2.2em; text-align: right; color: var(--ink-2); user-select: none; }
+.code-lines li.sus { background: var(--conflict-bg); border-left-color: var(--conflict); font-weight: 600; }
+.code-lines li.disagree { background: var(--invalid-bg); border-left: 4px dashed var(--invalid); }
+.sus-tag { margin-left: auto; font-family: var(--font); font-size: 12px; font-weight: 700; color: var(--conflict); white-space: nowrap; }
+.disagree-tag { color: var(--invalid); }
+.steps { margin: 4px 0 8px; padding-left: 1.6em; }
+.steps li { margin: 2px 0; }
+.steps li.unread { background: var(--amber-bg); border-radius: 6px; padding: 2px 6px; }
+.where { color: var(--ink-2); font-size: 13px; }
+.test-table { border-collapse: collapse; font-size: 14px; min-width: 520px; }
+.test-table th, .test-table td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; min-height: 44px; }
+.test-table thead th { background: var(--surface-2); font-size: 12.5px; }
+.test-table tr.test-fail th, .test-table tr.test-fail td { background: var(--conflict-bg); }
+.suspects { border: 2px solid var(--conflict); border-radius: 8px; padding: 6px 12px; margin: 8px 0; background: var(--surface); }
+.sus-note { font-weight: 600; margin: 4px 0; }
+.flow { margin: 6px 0; overflow-x: auto; }
+.flow-svg { width: 100%; height: auto; display: block; background: var(--bg); border-radius: 8px; }
+.fc-shape { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; }
+.fc-edge { stroke: var(--ink); stroke-width: 1.4; }
+.fc-arrowhead { fill: var(--ink); }
+.fc-text { font: 13px var(--font); fill: var(--ink); }
+.fc-num { font: 9.5px var(--font); fill: var(--ink-2); }
+.fc-label { font: 700 12px var(--font); fill: var(--ink); }
+.fc-raw .fc-shape { stroke-dasharray: 4 3; fill: var(--amber-bg); stroke: var(--amber); }
+.fc-node.flag .fc-shape { fill: var(--conflict-bg); stroke: var(--conflict); stroke-width: 3; stroke-dasharray: 7 3; }
+.fc-node.conflict .fc-shape { fill: var(--invalid-bg); stroke: var(--invalid); stroke-width: 3; }

@@ -5,6 +5,7 @@ import { MathNode } from '../core/math/ast';
 import { Tex } from './Tex';
 import { PhysicsBody, StatusTag, physicsStatus } from './PhysicsViews';
 import { MusicBody, isMusicNode, musicStatus } from './MusicViews';
+import { CodeBody, codeStatus, isCodeNode } from './CodeViews';
 
 export { Tex };
 
@@ -102,6 +103,11 @@ export function NodeView(props: {
   withheld?: boolean;
   /** polite live-region announcement for actions inside a node (playback, export) */
   onAnnounce?: (msg: string) => void;
+  /** the whole document, for views that need their siblings (code) */
+  nodes?: AirNode[];
+  /** a button inside a node that does what a voice command does */
+  onCommand?: (text: string) => void;
+  onExport?: (format: 'python' | 'html') => void;
 }) {
   const { node, selected } = props;
   const name = node.spoken_names[0] ?? node.type;
@@ -115,7 +121,8 @@ export function NodeView(props: {
     );
   }
   const music = isMusicNode(node);
-  const status = isMathsNode(node) ? undefined : music ? musicStatus(node) : physicsStatus(node);
+  const code = isCodeNode(node);
+  const status = isMathsNode(node) ? undefined : music ? musicStatus(node) : code ? codeStatus(node) : physicsStatus(node);
   return (
     <article
       className={`node${selected ? ' selected' : ''}${node.amber ? ' amber' : ''} status-${node.validation.status}`}
@@ -140,6 +147,8 @@ export function NodeView(props: {
         <MathsBody node={node} speech={props.speech} onAnswer={props.onAnswer} />
       ) : music ? (
         <MusicBody node={node} allChecks={props.allChecks} onAnnounce={props.onAnnounce} />
+      ) : code ? (
+        <CodeBody node={node} nodes={props.nodes} allChecks={props.allChecks} onAnnounce={props.onAnnounce} onCommand={props.onCommand} onExport={props.onExport} />
       ) : (
         <PhysicsBody node={node} description={props.description ?? ''} allChecks={props.allChecks} />
       )}

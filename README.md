@@ -57,7 +57,8 @@ make test          # or: cd web && npm test
 | M4 Demo 1 Maths | Built, with a UI click-through test |
 | M5 Demo 2 Physics hero demo | Built, with a UI click-through test and a run in headless Edge |
 | M6 Demo 3 Music (swara grid, Western staff with Sa = C, WebAudio plain tones, meter Verified, raga Consistent, anya-swara warning, MusicXML + MIDI export) | Built, with engine, export and UI click-through tests. Exporters are hand-written and not yet opened in a notation app; one raga and one tala only; gamakas not modelled |
-| M7–M9 Code, Writing, Exam flow + exports | Planned |
+| M7 Demo 4 Code (binary search in plain English: one IR, pseudocode + Python + flowchart views, CFG comparison, in-browser interpreter, student/AI tests, Ochiai localisation, voice edits, .py and HTML export) | Built, with engine, grounding, mutation, CPython-comparison and UI click-through tests (all three modes). The interpreter runs a Python subset, not CPython; fault localisation is a heuristic |
+| M8–M9 Writing, Exam flow + exports | Planned |
 | Backend (FastAPI + SymPy + Pandoc, Ed25519 policy tokens), Supabase migration | Planned |
 
 ### What is real vs stubbed right now
@@ -68,7 +69,12 @@ make test          # or: cd web && npm test
 - **Stand-in:** the in-app microphone (L2) uses the browser's Web Speech API. Physics understands a fixed set of
   sentence patterns for one block on one slope; anything else is kept as typed, amber. Oral defence is keyword rules.
   Tamil uses sentence templates and an unreviewed glossary.
-- **Not built yet:** the SymPy backend cross-check, DOCX/PDF export, signed exam tokens, demos 4–5.
+- **Code (M7), real:** English-to-IR rule parser, three renderers (own SVG flowchart), three independent text/scene
+  parsers and a CFG comparison, an interpreter, Ochiai ranking, voice edits with undo. **Stand-in:** the interpreter is
+  not CPython and not Pyodide (Pyodide is not bundled so the app works offline); the English parser understands a
+  fixed grammar for small imperative algorithms; "AI tests" are fixed lists with expected answers from a linear
+  search (nothing calls a model); the print page is HTML, not PDF.
+- **Not built yet:** the SymPy backend cross-check, DOCX/PDF export, signed exam tokens, demo 5.
 
 ### What grounding guarantees in scribe and assessment modes
 
@@ -91,9 +97,79 @@ It does **not** guarantee:
 - that a voice edit on "it" targeted the right object (explicit names are checked);
 - op labels, node ids and ordering, which are audit or layout data. Labels are hashed but not grounded.
 
+Code (M7): every node type has a rule that replays the cited dictations and commands (title, inputs, steps, student
+tests, voice edits, unread sentences) and recomputes the algorithm; the three views are recomputed from it. A forged
+view, an extra step, an AI test smuggled into the student tests, a wrong flag or an unregistered node type is refused.
+AI tests are not nodes and not part of any payload, so they can never be an answer (T4) in the first place.
+
+Registered notation in the code demo (not literally spoken): the function header (`def name(inputs):` / `FUNCTION`)
+with a snake_case name made from the title (default `algorithm`, no inputs, when none is said); indentation, colons,
+`elif`/`else:`, THEN/DO/ELSE, `pass` for an empty block; `←` ≤ ≥ ≠ in the pseudocode and `==` in Python; `floor(a / b)`
+for floor division; the Start and End boxes; `len(x)` for "length of x"; `items[i]` for "the item at i" (the list is the
+first input) and for "the middle item" (`items[mid]`); "till" means while and "until" means while not; "increase x by
+n" means `x = x + n`; "not found" in a student test means -1; variable names are lower-cased. "mid" said bare is always
+the variable mid, never the item at mid. "low plus high divided by two" is ambiguous (only high divided, or the whole
+sum), so it is NOT guessed: the sentence is kept as unread words with both wordings offered ("low plus the quantity high
+divided by two" = `low + high / 2`; "low plus high, the whole divided by two" or "floor of low plus high by two" =
+ the whole sum). "by two" reads like "divided by two". "a and b or c" with no brackets is kept unread the same way
+("open bracket a and b close bracket or c" reads). "the item at mid plus one" is `items[mid] + 1`; "length of items minus
+one" is `len(items) - 1`. A title is accepted only when it is clearly one: a known name (binary search, linear search,
+sequential search, bubble/selection/insertion/merge/quick sort, greatest common divisor, factorial, fibonacci) or an
+explicit form ("title X", "algorithm for X", "write a function called X", "X algorithm/function/program"); "Sort the list
+first." is an unread step, not a function name. A sentence understood only in part is kept as unread words WHOLE, never a read step plus a
+leftover or a detached guard. With sentence ends in the dictation, a step ends at one (or at "otherwise", "after the loop",
+"then"/"and then" + a step, or a comma + another step); anything else left over, including a name-and-"is" step or an
+"if/while" with no separator, makes the whole sentence unread. A postfix "if", "when" or "unless" that ends its sentence and
+reads ("Return zero if low is greater than high.") is read as the guarded step `if c: step`; "while", "until", "only if",
+"except when", "but not", "without" and unreadable conditions keep the sentence unread. With NO sentence ends at all, a step
+word starts the next step, except that an "if/while" counts only when it starts a whole step with a body, a return followed by
+"if" is guarded, and any hedge (unless, not, never, but, maybe, ...) or junk takes the rest of the dictation / the next step with
+it: swallowing too much is preferred to an unguarded or unspoken step. "do" and "then" are loop/if keywords only when a step
+follows ("do not set x" keeps its "do"). A failed if/while header takes its body with it; a loop whose header reads keeps an
+unreadable body step raw inside the loop. A stray "after the loop" is kept alone.
+A loop ends at "after the loop", "end while" or the end of the dictation. An if or otherwise takes one step, or several
+joined by "and then". "after line N" puts a step after that whole statement (after a loop line: after the loop).
+
 Some output is registered notation and not literally spoken: f and N for friction and the normal force, "Weight" for
 gravity, sentence numbers, "restated in" notes, the side a perpendicular arrow points to, where arrows start, and the
 integral that "the integral is …" refers to. So "every output is checked against the words" is accurate;
 "every token was spoken" is not.
 
 The op log is never cleared: starting a new document is logged as deletes. Its hash covers every recorded field.
+
+### Code demo (M7): what is checked, and what is not
+
+- **Structure (Verified):** each view is read back from its own text (Python text through a Python-subset parser,
+  pseudocode text through its own parser, the flowchart from its boxes and arrows) into a control-flow graph and
+  compared, labels included. Verified means the three views agree. It does not say the algorithm is right.
+- **Behaviour (Consistent at most):** the Python text is run on your tests (labelled student) and on 26 AI tests
+  whose expected answers come from a linear search. All passing: Consistent. A failing test: Conflict with input,
+  expected and got. A provably endless loop (the same machine state at a loop head) fails; hitting the step limit
+  (20 000) or the 2 s budget is Unchecked, never a pass or fail. Integers beyond 2^53 are Unchecked.
+- **Localisation:** Ochiai over the statements passing and failing runs executed; ties are broken by branch coverage,
+  where the failing runs stopped, then program order. It is a heuristic ("most suspicious"). It cannot point at a step
+  that is missing; a missing `low = 0` is reported as an error and never inserted.
+- **Scribe and assessment:** no test runs, nothing is localised or hinted, "run the tests" returns policy_forbidden.
+
+#### Checking the interpreter against CPython
+
+One-off, outside the repo, with Python 3.12.10: 20 generated algorithm variants (correct, buggy, missing step, float
+index, endless loop, wrong arity, ...) x 27 inputs = 540 runs, and 65 expression/statement snippets. Outcomes and error
+messages matched CPython in all 540 runs and in 64 of 65 snippets (the 65th is the documented >2^53 limit). The recorded
+CPython results are in `web/src/demos/codeCpythonTable.ts` and replayed by `code.test.ts`. The comparison found two
+real defects, since fixed (a body of only unread words exported invalid Python; `list + int` had the wrong message).
+It is a sample, not a proof of equivalence.
+
+#### Known weaknesses (code)
+
+- Editing a view directly (not through the algorithm) re-validates that view only; the algorithm node's structure
+  check refreshes on the next edit or mode switch.
+- The English grammar is small. Anything outside it is kept as an amber unread step and stops the tests.
+- Scope is read by fixed rule, not asked, in two places. "If low is zero, set high to one, set low to two" guards only the
+  first step. With no punctuation, "set high to two if low is three return low" attaches the if to the step after it.
+  The views show which reading was used; "and then" or full stops make it explicit.
+- A word that is a legal variable name ("return sideways") is read as a variable; only a test run would expose it.
+- "Otherwise" after a postfix if ("return zero if ... . Otherwise ...") is kept unread.
+- Flowchart layout handles structured control flow (if, elif, else, while); it has been checked by eye on binary
+  search and a nested example, not on every shape.
+- The HTML print page has not been opened in a printer or PDF pipeline; PDF waits for M9.

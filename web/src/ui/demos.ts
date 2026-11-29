@@ -6,6 +6,8 @@ import { physicsModule } from '../demos/physicsModule';
 import { PHYSICS_SCRIPT } from '../demos/physics';
 import { musicModule } from '../demos/musicModule';
 import { MUSIC_SCRIPT } from '../demos/music';
+import { codeModule } from '../demos/codeModule';
+import { CODE_SCRIPT } from '../demos/code';
 
 export interface ScriptStep {
   label: string; // what the presenter sees / says
@@ -102,6 +104,31 @@ export const DEMOS: DemoDef[] = [
       { label: 'Back to practice mode: the raga check runs again on the same notation.', mode: 'practice' },
     ],
   },
-  { id: 'code', title: 'Code: binary search', blurb: 'Demo 4. Planned (M7).', ready: false, steps: [], examples: [] },
+  {
+    id: 'code',
+    title: 'Code: binary search',
+    blurb: 'Demo 4. One algorithm in plain English, three linked views: pseudocode, Python and a flowchart. Tests run in the browser.',
+    ready: true,
+    module: codeModule,
+    examples: [CODE_SCRIPT.natural, CODE_SCRIPT.bug, CODE_SCRIPT.indian],
+    steps: [
+      { label: 'Student dictates binary search in plain English (keyboard text, L1), with the loop condition “low is less than high”. Pseudocode, Python and a flowchart appear, all derived from the same steps. The three views agree (Verified, structure only).', input: CODE_SCRIPT.natural, reset: true, mode: 'practice', ttsLang: 'en-IN' },
+      { label: 'Command: "run the tests". AI tests (expected answers from a linear search) fail, and the failure is localised heuristically: "most suspicious", never "the bug is".', input: CODE_SCRIPT.runTests, command: true },
+      { label: 'The student adds a test of their own by dictation: "Test: in 1 3 5 7 find 7 expect 3". It is labelled student, and it fails too.', input: CODE_SCRIPT.studentTest },
+      { label: 'Voice edit: "Change the loop condition to low less than or equal to high". All three views change, the tests re-run, and only what changed is read back. Tests pass: Consistent, never Verified.', input: CODE_SCRIPT.fixLoop, command: true },
+      { label: 'Command: "read line 4". Pseudocode line, Python line and flowchart box map to each other, with the student’s own words.', input: CODE_SCRIPT.readLine, command: true },
+      { label: 'Command: "undo". The edit is reversed through its inverse ops and the tests fail again.', input: 'undo', command: true },
+      { label: 'Command: "redo".', input: 'redo', command: true },
+      { label: 'Export Python: the .py file is exactly the Python shown.', input: CODE_SCRIPT.exportPy, command: true },
+      { label: 'Export HTML: a print page with all three views and the flowchart description (answer only, no test results).', input: CODE_SCRIPT.exportHtml, command: true },
+      { label: 'New attempt with the bug: “otherwise if mid is less than the target, set high to mid minus one”. The tests fail and SCRIBE names pseudocode, Python and flowchart locations and quotes the student’s words. It asks whether “mid” meant the index or the item at mid.', input: CODE_SCRIPT.bug, reset: true },
+      { label: 'Voice edit of a condition by line number. The condition changes in all views; the assignment is still suspicious.', input: CODE_SCRIPT.breakCond, command: true },
+      { label: 'Command: "undo". The condition goes back.', input: 'undo', command: true },
+      { label: 'A sentence SCRIBE cannot read is kept exactly as typed (amber), in the review queue. The algorithm is marked incomplete and no tests run.', input: CODE_SCRIPT.unreadable, reset: true },
+      { label: 'Switch to SCRIBE mode and dictate the bug version: transcription and notation only. No tests, no localisation, no hints.', input: CODE_SCRIPT.bug, reset: true, mode: 'scribe' },
+      { label: 'In scribe mode, "run the tests" is refused (policy_forbidden).', input: CODE_SCRIPT.runTests, command: true },
+      { label: 'Back to practice mode: the same algorithm is checked again.', mode: 'practice' },
+    ],
+  },
   { id: 'writing', title: 'Writing: Green Revolution', blurb: 'Demo 5. Planned (M8).', ready: false, steps: [], examples: [] },
 ];
