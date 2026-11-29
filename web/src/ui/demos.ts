@@ -4,6 +4,8 @@ import { mathsModule } from '../demos/mathsModule';
 import { MATHS_SCRIPT } from '../demos/maths';
 import { physicsModule } from '../demos/physicsModule';
 import { PHYSICS_SCRIPT } from '../demos/physics';
+import { musicModule } from '../demos/musicModule';
+import { MUSIC_SCRIPT } from '../demos/music';
 
 export interface ScriptStep {
   label: string; // what the presenter sees / says
@@ -74,7 +76,32 @@ export const DEMOS: DemoDef[] = [
       { label: 'Back to practice mode.', mode: 'practice' },
     ],
   },
-  { id: 'music', title: 'Music: Mayamalavagowla', blurb: 'Demo 3. Planned (M6).', ready: false, steps: [], examples: [] },
+  {
+    id: 'music',
+    title: 'Music: Mayamalavagowla',
+    blurb: 'Demo 3. Sarali varisai 1 in Adi tala: one set of swara events, a swara grid and a Western staff (Sa = C).',
+    ready: true,
+    module: musicModule,
+    examples: [MUSIC_SCRIPT.correct, MUSIC_SCRIPT.explicit, MUSIC_SCRIPT.short],
+    steps: [
+      { label: 'Student dictates the first sarali varisai in Mayamalavagowla, Adi tala (keyboard text, L1). A swara grid and a Western staff with Sa = C appear.', input: MUSIC_SCRIPT.correct, reset: true, mode: 'practice', ttsLang: 'en-IN' },
+      { label: 'Command: "check my answer". The meter is Verified (exact rational sums); raga membership is only Consistent (no phrases, no gamakas).', input: 'check my answer', command: true },
+      { label: 'Command: "read the swara grid". Anga markers: 4 + 2 + 2.', input: 'read the swara grid', command: true },
+      { label: 'Command: "read the staff". The text description is generated from the same scene as the drawing.', input: 'read the staff', command: true },
+      { label: 'Command: "play the piece". WebAudio plays plain tones, without gamakas.', input: MUSIC_SCRIPT.play, command: true },
+      { label: 'Voice edit: "Change the fourth swara to Ma2". SCRIBE applies it and warns: Ma2 is an anya swara. It names both places and asks.', input: MUSIC_SCRIPT.anya, command: true },
+      { label: 'Command: "undo". The edit is reversed through its inverse ops.', input: 'undo', command: true },
+      { label: 'Staff edit: "Make the fourth note F sharp". Same event, same warning: F sharp is Ma2 with Sa = C.', input: MUSIC_SCRIPT.fSharp, command: true },
+      { label: 'The student decides: "Keep it as an anya swara". The warning clears, but SCRIBE does not call Ma2 a member of the raga.', input: MUSIC_SCRIPT.keep, command: true },
+      { label: 'Command: "undo the last two". Both edits are reversed.', input: 'undo the last two', command: true },
+      { label: 'Export MusicXML (Export button on the piece, or by voice).', input: MUSIC_SCRIPT.exportXml, command: true },
+      { label: 'Export MIDI.', input: MUSIC_SCRIPT.exportMidi, command: true },
+      { label: 'New attempt with only seven swaras. The meter check fails: the avartana is one akshara short. Nothing is auto-completed.', input: MUSIC_SCRIPT.short, reset: true },
+      { label: 'Switch to SCRIBE mode and dictate the full line: notation only, no checks, no hints.', input: MUSIC_SCRIPT.correct, reset: true, mode: 'scribe' },
+      { label: 'In scribe mode the same voice edit is applied, with no anya warning.', input: MUSIC_SCRIPT.anya, command: true },
+      { label: 'Back to practice mode: the raga check runs again on the same notation.', mode: 'practice' },
+    ],
+  },
   { id: 'code', title: 'Code: binary search', blurb: 'Demo 4. Planned (M7).', ready: false, steps: [], examples: [] },
   { id: 'writing', title: 'Writing: Green Revolution', blurb: 'Demo 5. Planned (M8).', ready: false, steps: [], examples: [] },
 ];

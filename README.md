@@ -56,7 +56,8 @@ make test          # or: cd web && npm test
 | M3 Speak-to-Edit (read ×3 levels, read what changed, change denominator, take X common, undo the last N, delete with confirmation, where am I) | Core built |
 | M4 Demo 1 Maths | Built, with a UI click-through test |
 | M5 Demo 2 Physics hero demo | Built, with a UI click-through test and a run in headless Edge |
-| M6–M9 Music, Code, Writing, Exam flow + exports | Planned |
+| M6 Demo 3 Music (swara grid, Western staff with Sa = C, WebAudio plain tones, meter Verified, raga Consistent, anya-swara warning, MusicXML + MIDI export) | Built, with engine, export and UI click-through tests. Exporters are hand-written and not yet opened in a notation app; one raga and one tala only; gamakas not modelled |
+| M7–M9 Code, Writing, Exam flow + exports | Planned |
 | Backend (FastAPI + SymPy + Pandoc, Ed25519 policy tokens), Supabase migration | Planned |
 
 ### What is real vs stubbed right now
@@ -67,7 +68,7 @@ make test          # or: cd web && npm test
 - **Stand-in:** the in-app microphone (L2) uses the browser's Web Speech API. Physics understands a fixed set of
   sentence patterns for one block on one slope; anything else is kept as typed, amber. Oral defence is keyword rules.
   Tamil uses sentence templates and an unreviewed glossary.
-- **Not built yet:** the SymPy backend cross-check, DOCX/PDF export, signed exam tokens, demos 3–5.
+- **Not built yet:** the SymPy backend cross-check, DOCX/PDF export, signed exam tokens, demos 4–5.
 
 ### What grounding guarantees in scribe and assessment modes
 

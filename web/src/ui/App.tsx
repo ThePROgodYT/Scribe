@@ -6,6 +6,7 @@ import { NodeView, VerdictBadge } from './NodeView';
 import { say, stopSpeaking, recogniserAvailable, startRecogniser, TtsSettings } from './speech';
 import { speak as speakMath } from '../core/math/print';
 import { MathPayload, mathExprOf } from '../demos/maths';
+import { performVoiceAction } from './musicActions';
 
 type LogLine = { id: number; who: 'you' | 'scribe'; text: string; kind?: Result['kind'] };
 
@@ -71,8 +72,16 @@ export function App() {
       const r = engine.handle(input, { asCommand: opts.asCommand ?? asCommand, layer: opts.layer ?? 'L1', source: opts.source ?? 'keyboard text' });
       push('scribe', r.say, r.kind);
       announce(r);
+      // the browser-only half of a music voice command: sound and file saving
+      if (demo.id === 'music' && r.ok && r.kind === 'command') {
+        const problem = performVoiceAction(engine.store, input.trim().replace(/^scribe[,:]?\s+/i, ''));
+        if (problem) {
+          push('scribe', problem, 'error');
+          announce({ say: problem, politeness: 'polite' });
+        }
+      }
     },
-    [engine, asCommand, announce],
+    [engine, asCommand, announce, demo.id],
   );
 
   const changeMode = (m: Mode) => {
@@ -195,6 +204,7 @@ export function App() {
         allChecks={allChecks}
         withheld={!!engine.store.withheld(n.id)}
         onSelect={() => (engine.store.lastTouched = n.id)}
+        onAnnounce={(m) => announce({ say: m, politeness: 'polite' })}
         onRead={() => {
           const r = { say: engine.describe(n), politeness: 'polite' as const };
           announce(r);
@@ -282,6 +292,9 @@ export function App() {
             <li><span className="tag tag-proven">Proven</span> KaTeX + MathML, browser TTS</li>
             <li><span className="tag tag-proposed">Proposed</span> Spoken-maths parser, CAS checks, ops ledger: built and tested in this prototype</li>
             <li><span className="tag tag-proposed">Proposed</span> Physics: rule-based claim extraction, derived FBD and v–t graph, M/L/T dimension checker, ΣF = ma check: built and tested here</li>
+            <li><span className="tag tag-proven">Proven</span> Music: WebAudio sine tones (labelled “plain tones, without gamakas”), the MusicXML and MIDI file formats</li>
+            <li><span className="tag tag-proposed">Proposed</span> Music: rational-sum meter check (Verified), one-raga rule table (membership is Consistent only), swara grid and staff renderers, hand-written MusicXML/MIDI exporters (not yet opened in a notation app)</li>
+            <li><span className="tag tag-experimental">Experimental</span> Music: Carnatic swara encoding (octave placement, ascending/descending expansion, “F sharp” → Ma2). Gamakas are not modelled</li>
             <li><span className="tag tag-experimental">Experimental</span> In-app speech for Indian languages (Web Speech API stand-in)</li>
             <li><span className="tag tag-experimental">Experimental</span> Oral defence (rule-based feedback, practice only); Tamil glossary (needs teacher review); prose ↔ claims lift (heuristic: Consistent at most)</li>
             <li><span className="tag tag-planned">Not built</span> SymPy backend cross-check, Ed25519 exam tokens</li>
