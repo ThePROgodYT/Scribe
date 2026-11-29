@@ -42,7 +42,7 @@ export class Ledger {
   }
 
   all(): readonly LedgerEntry[] {
-    return this.entries;
+    return [...this.entries];
   }
 
   head(): string {
@@ -52,9 +52,10 @@ export class Ledger {
   /** Recompute the whole chain; false if any entry was altered. */
   verify(): boolean {
     let prev = GENESIS;
-    for (const e of this.entries) {
+    for (let i = 0; i < this.entries.length; i++) {
+      const e = this.entries[i];
       const { seq, ts, layer, source, kind, text } = e;
-      if (e.prevHash !== prev) return false;
+      if (seq !== i + 1 || e.prevHash !== prev) return false;
       if (sha256(prev + JSON.stringify({ seq, ts, layer, source, kind, text })) !== e.hash) return false;
       prev = e.hash;
     }

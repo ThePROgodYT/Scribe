@@ -6,10 +6,12 @@ import { AirStore, ChangeSummary } from './air/store';
 import { AirNode, Mode, OpSpec, PolicyError } from './air/types';
 import { can, requireCap } from './air/policy';
 import { InputLayer } from './air/ledger';
-import { MathNode, findFirst, replaceById, assignIds, stripIds } from './math/ast';
+import { MathNode, stripIds } from './math/ast';
 import { parseMath, ParseError } from './math/parser';
 import { equivalent, factorOut } from './math/cas';
 import { speak, SpeechLevel, toPlain } from './math/print';
+import { GroundingRule } from './air/grounding';
+import { answerIndex, applyPartEdit, normaliseCommand, parsePartEdit, refNames, toInt } from './edit';
 
 export type Politeness = 'polite' | 'assertive';
 
@@ -20,6 +22,7 @@ export interface Result {
   kind: 'dictation' | 'command' | 'answer' | 'confirm' | 'error' | 'question';
   change?: ChangeSummary;
   code?: string; // RFC 9457-style problem code on errors
+  lang?: string; // BCP 47 language for read-back (e.g. 'ta-IN'); default is the TTS setting
 }
 
 /** A subject module plugs its compiler, validator and read-back into the engine. */
@@ -35,10 +38,13 @@ export interface SubjectModule {
   /** subject-specific commands; return undefined if not handled */
   command?: (text: string, engine: Engine) => Result | undefined;
   summary?: (store: AirStore) => string;
+  /** exam modes: how each node type is recomputed from the ledger (no rule: refused) */
+  grounding?: Record<string, GroundingRule>;
+  /** ops that recompile the document under a newly selected mode's rules */
+  onModeChange?: (store: AirStore) => OpSpec[];
+  /** subject-specific read-back after a dictation was applied; return undefined for the default */
+  afterDictation?: (change: ChangeSummary, engine: Engine) => Result | undefined;
 }
-
-const NUM_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
-const toInt = (s?: string) => (s ? NUM_WORDS[s] ?? parseInt(s, 10) : NaN);
 
 const VERDICT_WORD: Record<string, string> = {
   verified: 'Verified',
@@ -56,6 +62,7 @@ export class Engine {
   setSubject(m: SubjectModule) {
     this.subject = m;
     for (const p of m.validatorPrefix) this.store.registerValidator(p, m.validator);
+    for (const [type, rule] of Object.entries(m.grounding ?? {})) this.store.registerGrounding(type, rule);
   }
 
   get mode(): Mode {
@@ -63,7 +70,19 @@ export class Engine {
   }
 
   setMode(mode: Mode): Result {
+    const changed = mode !== this.store.mode;
     this.store.setMode(mode);
+    if (changed) {
+      const specs = this.subject?.onModeChange?.(this.store) ?? [];
+      // best effort: whatever cannot be recompiled stays withheld (store.withheld)
+      if (specs.length) {
+        try {
+          this.store.apply(specs, 'recompile for mode', { skipUndo: true });
+        } catch (e) {
+          if (!(e instanceof PolicyError)) throw e;
+        }
+      }
+    }
     const say =
       mode === 'practice'
         ? 'Practice mode. Checking and questions are on.'
@@ -109,6 +128,8 @@ export class Engine {
       const specs = this.subject.compile(text, entry, this.store);
       if (!specs.length) return { ok: true, say: 'Saved to the transcript. Nothing new to format.', politeness: 'polite', kind: 'dictation' };
       const change = this.store.apply(specs, 'dictation');
+      const custom = this.subject.afterDictation?.(change, this);
+      if (custom) return custom;
       const q = this.pendingQuestionNode();
       if (q) {
         const question = q.validation.checks.find((c) => c.question)?.question ?? 'Which did you mean?';
@@ -148,18 +169,13 @@ export class Engine {
   /** Resolve "step 3", "the final answer", "it", "equation 1", "the problem". */
   resolve(ref: string | undefined): AirNode | undefined {
     const nodes = this.store.all();
-    const r = (ref ?? '').toLowerCase().trim().replace(/^my\s+/, 'the ');
-    if (!r || /^(it|that|this|this one)$/.test(r)) return this.store.lastTouched ? this.store.get(this.store.lastTouched) : nodes[nodes.length - 1];
-    const m = r.match(/^(step|equation|line|answer|question)\s+(\w+)$/);
-    if (m) {
-      const want = `${m[1] === 'line' ? 'step' : m[1]} ${toInt(m[2])}`;
-      return nodes.find((n) => n.spoken_names.includes(want));
-    }
-    const norm = r.startsWith('the ') ? r : `the ${r}`;
-    return nodes.find((n) => n.spoken_names.includes(r) || n.spoken_names.includes(norm));
+    const names = refNames(ref);
+    if (!names) return this.store.lastTouched ? this.store.get(this.store.lastTouched) : nodes[nodes.length - 1];
+    return nodes.find((n) => names.some((x) => n.spoken_names.includes(x)));
   }
 
   describe(node: AirNode, level: SpeechLevel = 'brief', withVerdict = true): string {
+    if (this.store.withheld(node.id)) return `${cap(node.spoken_names[0] ?? 'This object')} is withheld in ${this.mode} mode, because it does not map to your own words.`;
     const base = this.subject?.describe(node, level, this.store) ?? node.type;
     if (!withVerdict) return base;
     const v = node.validation;
@@ -172,8 +188,7 @@ export class Engine {
   answer(node: AirNode, text: string, seq: number): Result {
     const p = node.payload as { pending?: { readings: { ast: MathNode; label: string }[] } };
     if (!p.pending) return { ok: false, say: 'There is no open question.', politeness: 'polite', kind: 'error' };
-    const second = /(second|two|2)/i.test(text);
-    const chosen = p.pending.readings[second ? 1 : 0];
+    const chosen = p.pending.readings[answerIndex(text)];
     const next = { ...(node.payload as object), expr: chosen.ast, pending: undefined };
     // the answer itself becomes a source of this node (grounding), via an op
     const source = { ...node.source, utterances: [...node.source.utterances, { id: seq, span: [0, text.length] as [number, number] }] };
@@ -188,9 +203,18 @@ export class Engine {
     return { ok: true, say: `Got it: ${chosen.label}. ${this.describe(n)}`, politeness: 'polite', kind: 'answer', change };
   }
 
+  /** A voice edit makes the command itself a source of the node, so the edit can be replayed. */
+  private citeCommand(node: AirNode): OpSpec {
+    const all = this.store.ledger.all();
+    const e = all[all.length - 1];
+    const source = { ...node.source, utterances: [...node.source.utterances, { id: e.seq, span: [0, e.text.length] as [number, number] }] };
+    return { kind: 'set_attr', target: node.id, attr: 'source', after: source, transform: 'T0', actor: 'student', label: 'record command as source' };
+  }
+
   // ------------------------------------------------------------------ commands
+  /** `text` must already be the last ledger entry (handle() appends it). */
   command(text: string): Result {
-    const t = text.trim().replace(/[.?!]+$/, '');
+    const t = normaliseCommand(text);
     try {
       const sub = this.subject?.command?.(t, this);
       if (sub) return sub;
@@ -242,24 +266,25 @@ export class Engine {
         return { ok: true, say: flagged.map((n) => this.describe(n)).join(' '), politeness: 'assertive', kind: 'command' };
       }
       // ---- change the denominator / numerator / exponent of X to Y
-      if ((m = t.match(/^(?:in (.+?),?\s+)?change the (denominator|numerator|exponent|power)(?: of (.+?))? to (.+)$/i))) {
-        const node = this.resolve(m[3] ?? m[1]);
+      const edit = parsePartEdit(t);
+      if (edit) {
+        const node = this.resolve(edit.ref);
         if (!node) return { ok: false, say: 'Which object do you mean?', politeness: 'assertive', kind: 'error', code: 'ambiguous_reference' };
         const expr = this.subject?.getExpr?.(node);
         if (!expr) return { ok: false, say: `${node.spoken_names[0]} has no expression to edit.`, politeness: 'polite', kind: 'error' };
-        const ided = assignIds(expr);
-        const role = m[2].toLowerCase();
-        const target = findFirst(ided, (x) => (role === 'denominator' || role === 'numerator' ? x.k === 'div' : x.k === 'pow'));
-        if (!target) return { ok: false, say: `${node.spoken_names[0]} has no ${role}.`, politeness: 'polite', kind: 'error', code: 'ambiguous_reference' };
-        const sub = target.k === 'div' ? (role === 'numerator' ? target.num : target.den) : target.k === 'pow' ? target.exp : target;
-        const replacement = parseMath(m[4]);
-        const next = stripIds(replaceById(ided, sub.id!, stripIds(replacement)));
+        const role = edit.role;
+        const done = applyPartEdit(expr, edit);
+        if (!done) return { ok: false, say: `${node.spoken_names[0]} has no ${role}.`, politeness: 'polite', kind: 'error', code: 'ambiguous_reference' };
+        const { next, replacement } = done;
         const change = this.store.apply(
-          [{ kind: 'replace_subtree', target: node.id, path: sub.id, after: this.subject!.setExpr!(node, next), transform: 'T0', actor: 'student', label: `${role} of ${node.spoken_names[0]} → ${toPlain(stripIds(replacement))}` }],
+          [
+            { kind: 'replace_subtree', target: node.id, path: done.subId, after: this.subject!.setExpr!(node, next), transform: 'T0', actor: 'student', label: `${role} of ${node.spoken_names[0]} → ${toPlain(replacement)}` },
+            this.citeCommand(node),
+          ],
           `change ${role}`,
         );
         const n = this.store.get(node.id)!;
-        return { ok: true, say: `${cap(node.spoken_names[0])}: ${role} is now ${speak(stripIds(replacement))}. ${this.describe(n)}`, politeness: 'polite', kind: 'command', change };
+        return { ok: true, say: `${cap(node.spoken_names[0])}: ${role} is now ${speak(replacement)}. ${this.describe(n)}`, politeness: 'polite', kind: 'command', change };
       }
       // ---- take X common / factor out X  (machine algebra: practice only)
       if ((m = t.match(/^(?:in (.+?),?\s+)?(?:take (.+?) common|factor out (.+?))(?: in (.+))?$/i))) {
@@ -274,7 +299,10 @@ export class Engine {
         const eqv = equivalent(stripIds(expr), next);
         if (eqv.verdict === 'conflict') return { ok: false, say: 'That rewrite would change the value, so I did not apply it.', politeness: 'assertive', kind: 'error' };
         const change = this.store.apply(
-          [{ kind: 'replace_subtree', target: node.id, after: this.subject!.setExpr!(node, next), transform: 'T1', actor: 'student', label: `take ${toPlain(factor)} common` }],
+          [
+            { kind: 'replace_subtree', target: node.id, after: this.subject!.setExpr!(node, next), transform: 'T1', actor: 'student', label: `take ${toPlain(factor)} common` },
+            this.citeCommand(node),
+          ],
           `take ${toPlain(factor)} common`,
         );
         const word = eqv.verdict === 'verified' ? 'Verified equivalent' : 'Equivalent at every probed point (numeric, not a proof)';

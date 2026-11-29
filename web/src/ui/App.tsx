@@ -29,30 +29,37 @@ export function App() {
   const [log, setLog] = useState<LogLine[]>([]);
   const [polite, setPolite] = useState('');
   const [assertive, setAssertive] = useState('');
-  const [tts, setTts] = useState<TtsSettings>({ enabled: true, rate: 1, lang: 'en-IN' });
+  const [tts, setTtsState] = useState<TtsSettings>({ enabled: true, rate: 1, lang: 'en-IN' });
+  // a ref so a scripted language switch applies to the read-back in the same step
+  const ttsRef = useRef(tts);
+  const setTts = (next: TtsSettings) => {
+    ttsRef.current = next;
+    setTtsState(next);
+  };
   const [listening, setListening] = useState<null | (() => void)>(null);
   const [aiOnly, setAiOnly] = useState(false);
   const [tab, setTab] = useState<'review' | 'layerA' | 'ops'>('review');
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const counter = useRef(0);
+  const logRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; // keep the newest line in view
+  }, [log]);
 
   useEffect(() => {
     if (demo.module) engine.setSubject(demo.module);
   }, [demo, engine]);
 
-  const announce = useCallback(
-    (r: Pick<Result, 'say' | 'politeness'>) => {
-      if (r.politeness === 'assertive') {
-        setAssertive('');
-        setTimeout(() => setAssertive(r.say), 30);
-      } else {
-        setPolite('');
-        setTimeout(() => setPolite(r.say), 30);
-      }
-      say(r.say, tts);
-    },
-    [tts],
-  );
+  const announce = useCallback((r: Pick<Result, 'say' | 'politeness' | 'lang'>) => {
+    if (r.politeness === 'assertive') {
+      setAssertive('');
+      setTimeout(() => setAssertive(r.say), 30);
+    } else {
+      setPolite('');
+      setTimeout(() => setPolite(r.say), 30);
+    }
+    say(r.say, r.lang ? { ...ttsRef.current, lang: r.lang } : ttsRef.current);
+  }, []);
 
   const push = (who: LogLine['who'], t: string, kind?: Result['kind']) =>
     setLog((l) => [...l.slice(-40), { id: ++counter.current, who, text: t, kind }]);
@@ -83,6 +90,7 @@ export function App() {
     const step = demo.steps[stepIdx];
     if (!step) return;
     if (step.reset) resetDoc();
+    if (step.ttsLang && step.ttsLang !== ttsRef.current.lang) setTts({ ...ttsRef.current, lang: step.ttsLang });
     if (step.mode && step.mode !== engine.mode) changeMode(step.mode);
     if (step.input) send(step.input, { asCommand: step.command ?? false, source: 'demo script' });
     setStepIdx((i) => i + 1);
@@ -136,6 +144,9 @@ export function App() {
 
   const nodes = engine.store.all();
   const shown = aiOnly ? nodes.filter((n) => n.aiTouched || ['T2', 'T3', 'T4'].includes(n.source.transform)) : nodes;
+  const mainNodes = shown.filter((n) => n.parent === null);
+  const claimNodes = shown.filter((n) => n.parent !== null); // semantic layer (claim set)
+  const allChecks = nodes.flatMap((n) => n.validation.checks);
   const review = engine.reviewQueue();
   const counts = useMemo(() => {
     const c: Record<string, number> = {};
@@ -150,7 +161,15 @@ export function App() {
 
   const restore = (n: AirNode) => {
     try {
-      const ch = engine.store.apply([{ kind: 'replace_subtree', target: n.id, after: n.original, transform: 'T0', actor: 'student', label: `restore original of ${n.spoken_names[0]}` }], 'restore original');
+      const label = `restore original of ${n.spoken_names[0]}`;
+      const ch = engine.store.apply(
+        [
+          { kind: 'replace_subtree', target: n.id, after: n.original, transform: 'T0', actor: 'student', label },
+          // the original came from the dictation alone, so its sources go back with it
+          { kind: 'set_attr', target: n.id, attr: 'source', after: { ...n.source, utterances: n.source.utterances.slice(0, 1) }, transform: 'T0', actor: 'student', label: 'restore original sources' },
+        ],
+        'restore original',
+      );
       const r = { say: `Restored the original. ${engine.readChange(ch)}`, politeness: 'polite' as const };
       push('scribe', r.say, 'command');
       announce(r);
@@ -162,6 +181,31 @@ export function App() {
   };
 
   const step = demo.steps[stepIdx];
+
+  const renderNode = (n: AirNode, i: number) => {
+    const maths = n.type.startsWith('math.') || n.type === 'text.raw';
+    return (
+      <NodeView
+        key={n.id}
+        node={n}
+        index={i}
+        selected={engine.store.lastTouched === n.id}
+        speech={nodeSpeech(n)}
+        description={maths ? undefined : engine.describe(n, 'brief', false)}
+        allChecks={allChecks}
+        withheld={!!engine.store.withheld(n.id)}
+        onSelect={() => (engine.store.lastTouched = n.id)}
+        onRead={() => {
+          const r = { say: engine.describe(n), politeness: 'polite' as const };
+          announce(r);
+        }}
+        onAnswer={(c) => send(c)}
+        // derived projections must never be "restored" out of step with their claims
+        canRestore={maths && JSON.stringify(n.payload) !== JSON.stringify(n.original) && (n.payload as MathPayload).kind !== 'equation'}
+        onRestore={() => restore(n)}
+      />
+    );
+  };
 
   return (
     <div className="app">
@@ -237,7 +281,9 @@ export function App() {
           <ul>
             <li><span className="tag tag-proven">Proven</span> KaTeX + MathML, browser TTS</li>
             <li><span className="tag tag-proposed">Proposed</span> Spoken-maths parser, CAS checks, ops ledger: built and tested in this prototype</li>
+            <li><span className="tag tag-proposed">Proposed</span> Physics: rule-based claim extraction, derived FBD and v–t graph, M/L/T dimension checker, ΣF = ma check: built and tested here</li>
             <li><span className="tag tag-experimental">Experimental</span> In-app speech for Indian languages (Web Speech API stand-in)</li>
+            <li><span className="tag tag-experimental">Experimental</span> Oral defence (rule-based feedback, practice only); Tamil glossary (needs teacher review); prose ↔ claims lift (heuristic: Consistent at most)</li>
             <li><span className="tag tag-planned">Not built</span> SymPy backend cross-check, Ed25519 exam tokens</li>
           </ul>
         </div>
@@ -324,28 +370,18 @@ export function App() {
               {aiOnly ? 'No AI-touched content. Every object here comes from your own words (T0/T1).' : 'Nothing yet. Press "Play next step" or dictate.'}
             </p>
           )}
-          {shown.map((n, i) => (
-            <NodeView
-              key={n.id}
-              node={n}
-              index={i}
-              selected={engine.store.lastTouched === n.id}
-              speech={nodeSpeech(n)}
-              onSelect={() => (engine.store.lastTouched = n.id)}
-              onRead={() => {
-                const r = { say: engine.describe(n), politeness: 'polite' as const };
-                announce(r);
-              }}
-              onAnswer={(c) => send(c)}
-              canRestore={JSON.stringify(n.payload) !== JSON.stringify(n.original) && (n.payload as MathPayload).kind !== 'equation'}
-              onRestore={() => restore(n)}
-            />
-          ))}
+          {mainNodes.map((n, i) => renderNode(n, i))}
+          {claimNodes.length > 0 && (
+            <details className="claimset">
+              <summary>Semantic layer: the claim set ({claimNodes.length} nodes). Every projection above is linked to these.</summary>
+              {claimNodes.map((n, i) => renderNode(n, mainNodes.length + i))}
+            </details>
+          )}
         </section>
 
         <section className="conversation" aria-label="Conversation log">
           <h2>Conversation</h2>
-          <ol>
+          <ol ref={logRef} tabIndex={0} aria-label="Conversation lines">
             {log.map((l) => (
               <li key={l.id} className={`msg ${l.who} kind-${l.kind ?? ''}`}>
                 <span className="who">{l.who === 'you' ? 'You' : 'SCRIBE'}</span> {l.text}

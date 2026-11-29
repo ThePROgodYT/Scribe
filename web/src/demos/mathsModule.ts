@@ -1,7 +1,8 @@
 import { SubjectModule } from '../core/engine';
 import { AirNode } from '../core/air/types';
 import { speak, numberWords } from '../core/math/print';
-import { compileMaths, validateMath, mathExprOf, MathPayload } from './maths';
+import { compileMaths, validateMath, mathExprOf, setMathExpr, MathPayload } from './maths';
+import { MATHS_GROUNDING } from './mathsGrounding';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -29,13 +30,8 @@ export const mathsModule: SubjectModule = {
     }
   },
   getExpr: mathExprOf,
-  setExpr(node, expr) {
-    const p = node.payload as MathPayload;
-    if (p.kind === 'step') return { ...p, rhs: expr };
-    if (p.kind === 'equation') return { ...p, expr };
-    if (p.kind === 'problem') return { ...p, expr };
-    return p;
-  },
+  setExpr: (node, expr) => setMathExpr(node.payload as MathPayload, expr),
+  grounding: MATHS_GROUNDING,
   summary(store) {
     const steps = store.all().filter((n) => n.role?.startsWith('derivation')).length;
     return steps ? `The derivation has ${numberWords(steps)} steps.` : '';

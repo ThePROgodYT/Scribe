@@ -1,13 +1,20 @@
 // AIR document store (blueprint §6 "The edit model", §13).
 // - Typed ops are the ONLY way state changes; the log is append-only.
 // - Every op stores its inverse, so undo/redo are just more ops.
-// - The op log is hash-chained like the ledger (tamper-evident).
+// - The op log is hash-chained like the ledger (tamper-evident): the hash covers
+//   every recorded field. Ops and nodes are deep-frozen, so logged content cannot
+//   be mutated through a shared reference.
+// - Starting a new document (reset) logs deletes; it never clears the op log.
+// - In exam modes every touched or downstream node must be reproducible from the
+//   words it cites (grounding.ts), or the whole group is refused.
 // - A dependency DAG (derived_from) means an edit re-validates and
 //   re-renders only the edited node and its downstream nodes.
 
 import { Ledger } from './ledger';
 import { sha256 } from './sha256';
 import { validateOp } from './policy';
+import { canonical, clone, deepFreeze } from './canonical';
+import { GroundingCtx, GroundingRule, groundingFault } from './grounding';
 import { AirNode, Check, Mode, Op, OpSpec, PolicyError, Verdict } from './types';
 
 export type Validator = (node: AirNode, store: AirStore) => { status: Verdict; checks: Check[] };
@@ -19,7 +26,13 @@ export interface ChangeSummary {
   refreshed: string[]; // nodes re-validated because they depend on a changed node
 }
 
-const clone = <T,>(x: T): T => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
+const GENESIS = '0'.repeat(64);
+
+/** Hash of EVERYTHING recorded about an op (all fields except the hash itself). */
+function opHash(op: Omit<Op, 'hash'>): string {
+  const { hash: _drop, ...rest } = op as Op;
+  return sha256(canonical(rest));
+}
 
 let idCounter = 0;
 export function newId(prefix = 'n'): string {
@@ -34,7 +47,9 @@ export class AirStore {
   private undoStack: number[] = []; // groups
   private redoStack: number[] = [];
   private groupCounter = 0;
+  private headHash = GENESIS; // anchors the tail: a truncated log no longer matches
   private validators = new Map<string, Validator>();
+  private grounding = new Map<string, GroundingRule>();
   private listeners = new Set<() => void>();
   lastChange?: ChangeSummary;
   lastTouched?: string;
@@ -53,7 +68,7 @@ export class AirStore {
     return this.all().filter((n) => n.parent === parent);
   }
   ops(): readonly Op[] {
-    return this.log;
+    return [...this.log];
   }
   headSeq(): number {
     return this.log.length;
@@ -73,7 +88,31 @@ export class AirStore {
     this.validators.set(typePrefix, v);
   }
 
+  /** Exam-mode content rule for one exact node type. Types without a rule are refused. */
+  registerGrounding(type: string, rule: GroundingRule) {
+    this.grounding.set(type, rule);
+  }
+
+  private groundingCtx(): GroundingCtx {
+    return { entry: (seq) => this.ledger.get(seq), entries: () => this.ledger.all(), nodes: () => this.all(), mode: this.mode };
+  }
+
+  /** Why a node may not be shown in this mode, or undefined. Practice mode withholds nothing. */
+  withheld(id: string): string | undefined {
+    const n = this.nodes.get(id);
+    if (!n || this.mode === 'practice') return undefined;
+    return groundingFault(n, this.grounding, this.groundingCtx());
+  }
+
+  /**
+   * Changing mode is an undo boundary: inverse ops recorded under one mode's
+   * rules must not bring content back under another's.
+   */
   setMode(mode: Mode) {
+    if (mode !== this.mode) {
+      this.undoStack = [];
+      this.redoStack = [];
+    }
     this.mode = mode;
     this.revalidate(this.all().map((n) => n.id));
     this.emit();
@@ -107,7 +146,7 @@ export class AirStore {
       const n = this.nodes.get(id);
       if (!n) continue;
       const v = [...this.validators.entries()].find(([prefix]) => n.type.startsWith(prefix))?.[1];
-      if (v) n.validation = v(n, this);
+      if (v) this.nodes.set(id, deepFreeze({ ...n, validation: clone(v(n, this)) }));
     }
   }
 
@@ -117,8 +156,9 @@ export class AirStore {
     switch (kind) {
       case 'insert': {
         if (!spec.node) throw new Error('insert needs a node');
+        if (spec.node.id !== target) throw new Error('insert target and node id differ');
         if (this.nodes.has(target)) throw new Error(`node ${target} exists`);
-        this.nodes.set(target, clone(spec.node));
+        this.nodes.set(target, deepFreeze(clone(spec.node)));
         return undefined;
       }
       case 'delete': {
@@ -130,25 +170,20 @@ export class AirStore {
       case 'replace_subtree': {
         const n = this.nodes.get(target);
         if (!n) throw new Error(`no node ${target}`);
-        const before = clone(n.payload);
-        n.payload = clone(spec.after);
-        n.version += 1;
-        return before;
+        this.nodes.set(target, deepFreeze({ ...n, payload: clone(spec.after), version: n.version + 1 }));
+        return clone(n.payload);
       }
       case 'set_attr': {
         const n = this.nodes.get(target);
         if (!n || !spec.attr) throw new Error(`bad set_attr on ${target}`);
-        const before = clone((n as unknown as Record<string, unknown>)[spec.attr]);
-        (n as unknown as Record<string, unknown>)[spec.attr] = clone(spec.after);
-        n.version += 1;
-        return before;
+        this.nodes.set(target, deepFreeze({ ...n, [spec.attr]: clone(spec.after), version: n.version + 1 }));
+        return clone((n as unknown as Record<string, unknown>)[spec.attr]);
       }
       case 'move': {
         const n = this.nodes.get(target);
         if (!n) throw new Error(`no node ${target}`);
-        const before = n.order;
-        n.order = String(spec.after);
-        return before;
+        this.nodes.set(target, deepFreeze({ ...n, order: String(spec.after) }));
+        return n.order;
       }
     }
   }
@@ -170,20 +205,18 @@ export class AirStore {
   }
 
   private record(spec: OpSpec, before: unknown, group: number): Op {
-    const prevHash = this.log.length ? this.log[this.log.length - 1].hash : '0'.repeat(64);
-    const seq = this.log.length + 1;
-    const op: Omit<Op, 'hash'> = {
-      ...clone(spec),
-      seq,
+    const op: Omit<Op, 'hash'> = clone({
+      ...spec,
+      seq: this.log.length + 1,
       group,
       before,
       inverse: this.inverseOf(spec, before),
       ts: Date.now(),
-      prevHash,
-    };
-    const hash = sha256(prevHash + JSON.stringify({ seq, kind: spec.kind, target: spec.target, transform: spec.transform, actor: spec.actor }));
-    const full = { ...op, hash } as Op;
+      prevHash: this.headHash,
+    });
+    const full = deepFreeze({ ...op, hash: opHash(op) }) as Op;
     this.log.push(full);
+    this.headHash = full.hash;
     return full;
   }
 
@@ -199,24 +232,47 @@ export class AirStore {
     const grounded = (seq: number) => !!this.ledger.get(seq);
     for (const s of specs) validateOp(s, this.mode, grounded);
 
-    const group = ++this.groupCounter;
-    const applied: Op[] = [];
+    // Apply to the working document, check the result, and only then write to
+    // the log. Nodes are immutable, so a shallow copy of the map is a full snapshot.
+    const saved = new Map(this.nodes);
+    const done: { spec: OpSpec; before: unknown }[] = [];
     try {
-      for (const s of specs) {
-        const before = this.applyRaw(s);
-        applied.push(this.record(s, before, group));
-      }
+      for (const s of specs) done.push({ spec: s, before: this.applyRaw(s) });
+      if (this.mode !== 'practice') this.requireGrounded(specs, saved);
     } catch (e) {
-      // roll back partial application
-      for (const op of applied.reverse()) this.applyRaw(op.inverse);
-      this.log.splice(this.log.length - applied.length, applied.length);
+      this.nodes = saved;
       throw e;
     }
+    const group = ++this.groupCounter;
+    for (const d of done) this.record(d.spec, d.before, group);
     if (!opts.skipUndo) {
       this.undoStack.push(group);
       this.redoStack = [];
     }
     return this.afterChange(group, label, specs.map((s) => s.target));
+  }
+
+  /** Exam modes: every node touched by these ops, or downstream of them, must be reproducible. */
+  private requireGrounded(specs: OpSpec[], saved: Map<string, AirNode>) {
+    for (const s of specs) {
+      const n = s.kind === 'insert' ? this.nodes.get(s.target) : undefined;
+      if (!n) continue;
+      if (n.original !== undefined && canonical(n.original) !== canonical(s.node!.payload)) {
+        throw new PolicyError('ungrounded', `Refused: "${n.type}" declares an original that differs from its content (grounding check).`);
+      }
+      // verdicts come from the validators, never from the caller
+      this.nodes.set(n.id, deepFreeze({ ...n, validation: { status: 'unchecked', checks: [] } }));
+    }
+    const touched = [...new Set(specs.map((s) => s.target))].filter((id) => this.nodes.has(id));
+    const ctx = this.groundingCtx();
+    for (const id of [...touched, ...this.downstream(touched)]) {
+      const n = this.nodes.get(id)!;
+      const fault = groundingFault(n, this.grounding, ctx);
+      if (!fault) continue;
+      // an untouched node that was already withheld stays withheld; it need not block the student
+      if (!touched.includes(id) && groundingFault(saved.get(id)!, this.grounding, { ...ctx, nodes: () => [...saved.values()] })) continue;
+      throw new PolicyError('ungrounded', `Refused in ${this.mode} mode. Every output must map to the student’s own words, and for "${n.type}" ${fault} (grounding check).`);
+    }
   }
 
   private afterChange(group: number, label: string, targets: string[]): ChangeSummary {
@@ -270,16 +326,15 @@ export class AirStore {
     return summary;
   }
 
-  /** Recompute the op-log hash chain. */
+  /** Recompute the op-log hash chain over every recorded field. */
   verifyLog(): boolean {
-    let prev = '0'.repeat(64);
-    for (const o of this.log) {
-      if (o.prevHash !== prev) return false;
-      const h = sha256(prev + JSON.stringify({ seq: o.seq, kind: o.kind, target: o.target, transform: o.transform, actor: o.actor }));
-      if (h !== o.hash) return false;
+    let prev = GENESIS;
+    for (let i = 0; i < this.log.length; i++) {
+      const o = this.log[i];
+      if (o.seq !== i + 1 || o.prevHash !== prev || opHash(o) !== o.hash) return false;
       prev = o.hash;
     }
-    return true;
+    return prev === this.headHash;
   }
 
   /** Deep snapshot of current nodes (for tests and AIR JSON export). */
@@ -287,10 +342,17 @@ export class AirStore {
     return clone(this.all());
   }
 
-  /** Remove everything (new document). Ledger is kept: Layer A is never edited. */
+  /**
+   * Start a new document. The removal is logged as ordinary delete ops, so the
+   * op log stays one unbroken chain beside the ledger, which is never edited.
+   * It is an undo boundary (the old document is in the log, not on the stack).
+   */
   reset(mode?: Mode) {
-    this.nodes.clear();
-    this.log = [];
+    const group = ++this.groupCounter;
+    for (const n of this.all()) {
+      const spec: OpSpec = { kind: 'delete', target: n.id, transform: 'T0', actor: 'student', label: 'new document' };
+      this.record(spec, this.applyRaw(spec), group);
+    }
     this.undoStack = [];
     this.redoStack = [];
     this.lastChange = undefined;

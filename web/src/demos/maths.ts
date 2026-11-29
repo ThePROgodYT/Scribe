@@ -199,6 +199,12 @@ export function mathExprOf(node: AirNode): MathNode | undefined {
   }
 }
 
+export function setMathExpr(p: MathPayload, expr: MathNode): MathPayload {
+  if (p.kind === 'step') return { ...p, rhs: expr };
+  if (p.kind === 'equation' || p.kind === 'problem') return { ...p, expr };
+  return p;
+}
+
 export const MATHS_SCRIPT = {
   correct:
     'Integrate x e to the x dx. By parts, u equals x, dv equals e to the x dx. So du is dx and v is e to the x. The integral is x e to the x minus the integral of e to the x dx, which is x e to the x minus e to the x plus C.',

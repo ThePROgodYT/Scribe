@@ -2,6 +2,8 @@ import { SubjectModule } from '../core/engine';
 import { Mode } from '../core/air/types';
 import { mathsModule } from '../demos/mathsModule';
 import { MATHS_SCRIPT } from '../demos/maths';
+import { physicsModule } from '../demos/physicsModule';
+import { PHYSICS_SCRIPT } from '../demos/physics';
 
 export interface ScriptStep {
   label: string; // what the presenter sees / says
@@ -9,6 +11,7 @@ export interface ScriptStep {
   command?: boolean; // send as a command (Command toggle)
   reset?: boolean; // start a fresh document first
   mode?: Mode; // switch mode first
+  ttsLang?: string; // set the read-back language selector first (e.g. 'ta-IN')
 }
 
 export interface DemoDef {
@@ -45,7 +48,32 @@ export const DEMOS: DemoDef[] = [
       { label: 'Back to practice mode.', mode: 'practice' },
     ],
   },
-  { id: 'physics', title: 'Physics: rough incline (hero)', blurb: 'Demo 2. Building next: FBD, v–t graph, conflict, cascade, oral defence.', ready: false, steps: [], examples: [] },
+  {
+    id: 'physics',
+    title: 'Physics: rough incline (hero)',
+    blurb: 'Demo 2. One explanation, five linked projections: prose, equations, free-body diagram, v–t graph, units table.',
+    ready: true,
+    module: physicsModule,
+    examples: [PHYSICS_SCRIPT.correct, PHYSICS_SCRIPT.conflict, PHYSICS_SCRIPT.tamil],
+    steps: [
+      { label: 'Student dictates the incline explanation (6 sentences, keyboard text, L1). Five linked projections appear.', input: PHYSICS_SCRIPT.correct, reset: true, mode: 'practice', ttsLang: 'en-IN' },
+      { label: 'Command: "check my answer". Units, ΣF = ma and graph slope are Verified; prose vs claims is only Consistent (heuristic).', input: 'check my answer', command: true },
+      { label: 'Command: "read the free-body diagram". The description is generated from the same scene graph as the SVG.', input: 'read the free-body diagram', command: true },
+      { label: 'New attempt: sentence 3 says friction acts DOWN the slope. SCRIBE names both sentences and asks; the diagram follows the student.', input: PHYSICS_SCRIPT.conflict, reset: true },
+      { label: 'The student decides: dictates "Friction acts up the slope." SCRIBE never auto-corrects.', input: PHYSICS_SCRIPT.resolve },
+      { label: 'Cascade (voice edit): "Add an applied force F up the slope at the centre". The derived FBD updates; the equations are flagged stale.', input: PHYSICS_SCRIPT.addForce, command: true },
+      { label: 'The student fixes the equation by dictating it, with values for F and m.', input: PHYSICS_SCRIPT.fixEquation },
+      { label: 'Voice edit: "Make the angle 30 degrees". Only the v–t graph and the variables table refresh.', input: PHYSICS_SCRIPT.angle, command: true },
+      { label: 'Command: "undo". The angle change is reversed through its inverse ops.', input: 'undo', command: true },
+      { label: 'Oral defence (Experimental, practice only): "Start oral defence".', input: PHYSICS_SCRIPT.oral, command: true },
+      { label: 'The student answers in text. The feedback quotes their words and lists what is present or missing. There is no score.', input: PHYSICS_SCRIPT.oralAnswer },
+      { label: 'Tamil variant: Tamil dictation in, English output. The glossary is marked "needs teacher review".', input: PHYSICS_SCRIPT.tamil, reset: true },
+      { label: 'Command: "read back in Tamil". The read-back language switches to Tamil (ta-IN).', input: PHYSICS_SCRIPT.tamilReadBack, command: true, ttsLang: 'ta-IN' },
+      { label: 'Switch to SCRIBE mode and dictate the friction-down version: no conflict, no hint, notation checks only.', input: PHYSICS_SCRIPT.conflict, reset: true, mode: 'scribe', ttsLang: 'en-IN' },
+      { label: 'In scribe mode, oral defence is refused (policy_forbidden).', input: PHYSICS_SCRIPT.oral, command: true },
+      { label: 'Back to practice mode.', mode: 'practice' },
+    ],
+  },
   { id: 'music', title: 'Music: Mayamalavagowla', blurb: 'Demo 3. Planned (M6).', ready: false, steps: [], examples: [] },
   { id: 'code', title: 'Code: binary search', blurb: 'Demo 4. Planned (M7).', ready: false, steps: [], examples: [] },
   { id: 'writing', title: 'Writing: Green Revolution', blurb: 'Demo 5. Planned (M8).', ready: false, steps: [], examples: [] },

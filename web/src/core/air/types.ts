@@ -37,6 +37,7 @@ export interface AirNode<P = unknown> {
   amber?: boolean; // kept raw text that did not parse (never lose words)
   original?: P; // payload as first compiled — "restore original"
   aiTouched?: boolean;
+  lang?: { source: string; render: string }; // blueprint §6 envelope: source language vs rendered language
 }
 
 export type OpKind = 'insert' | 'delete' | 'replace_subtree' | 'set_attr' | 'move';

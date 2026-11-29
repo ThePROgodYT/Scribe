@@ -45,10 +45,15 @@ export function requireCap(mode: Mode, cap: Capability, what: string): void {
 
 const EXAM_ALLOWED: Transform[] = ['T0', 'T1'];
 
+/** The only attributes an exam-mode op may set; the result is then content-checked. */
+export const EXAM_SETTABLE: readonly string[] = ['source', 'amber', 'spoken_names', 'lang'];
+
 /**
  * Op validator. Runs on EVERY op, whatever produced it (student, rules or a
- * model). Exam modes reject T3/T4 outright and require 100% grounding: every
- * inserted or replaced node must point at Layer A source spans.
+ * model). Exam modes reject T3/T4 outright, and content-bearing ops need
+ * citations. This is the first gate only: the transform label and the citation
+ * are the caller's claims, so the store then recomputes the resulting nodes from
+ * the cited words (grounding.ts) before committing anything.
  */
 export function validateOp(op: OpSpec, mode: Mode, groundedInLedger: (seq: number) => boolean): void {
   if (mode !== 'practice') {
@@ -60,6 +65,9 @@ export function validateOp(op: OpSpec, mode: Mode, groundedInLedger: (seq: numbe
     }
     if (op.actor === 'ai_proposal') {
       throw new PolicyError('policy_forbidden', `AI proposals are not allowed in ${mode} mode.`);
+    }
+    if (op.kind === 'set_attr' && !EXAM_SETTABLE.includes(op.attr ?? '')) {
+      throw new PolicyError('ungrounded', `"${op.attr}" cannot be set directly in ${mode} mode (grounding check).`);
     }
     if (op.kind === 'insert' && op.node) {
       const refs = op.node.source.utterances;
