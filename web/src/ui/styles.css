@@ -334,3 +334,52 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; paddi
 .diff ins { text-decoration: underline; color: var(--verified); background: var(--verified-bg); padding: 0 2px; border-radius: 3px; }
 .diff-block { margin: 4px 0; }
 .w-prov del { text-decoration: line-through; }
+
+/* ---------------- exam area (M9) */
+.app-exam { grid-template-columns: 280px minmax(0, 1fr); }
+@media (max-width: 760px) { .app-exam { grid-template-columns: 1fr; } }
+.exam-entry { border-style: dashed; }
+.exam-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.exam-title { font-size: 22px; margin: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.exam-state { display: inline-block; font-size: 14px; font-weight: 700; padding: 2px 10px; border-radius: 999px; border: 2px solid var(--ink-2); background: var(--surface); }
+.exam-state-live { border-color: var(--verified); color: var(--verified); }
+.exam-state-time_up, .exam-state-paused { border-color: var(--conflict); color: var(--conflict); }
+.exam-state-submitted, .exam-state-signed_off { border-color: var(--consistent); color: var(--consistent); }
+.exam-status { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.stage { display: flex; flex-direction: column; gap: 14px; }
+.candidate, .examiner, .handover, .confirm-box, .downloads, .verify-file { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.candidate h2, .examiner h2, .handover h2 { margin: 0; font-size: 19px; }
+.candidate h3, .examiner h3, .downloads h3 { margin: 4px 0; font-size: 16px; }
+.exam-banner { border: 2px solid var(--amber); background: var(--amber-bg); border-radius: 8px; padding: 10px 12px; margin: 0; }
+.exam-banner-strong { border-color: var(--conflict); background: var(--conflict-bg); font-weight: 600; }
+.exam-timer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.timer-text { margin: 0; font-size: 18px; }
+.exam-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.qnav { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.qnav button { width: 100%; text-align: left; }
+.qnav button.on { border: 2px solid var(--accent); font-weight: 700; }
+.question-box { border-left: 5px solid var(--accent); padding: 4px 14px; background: var(--bg); border-radius: 6px; }
+.question-text { font-size: 17px; }
+.confirm-box { border: 3px solid var(--accent); }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
+.field.wide { flex: 1 1 100%; }
+.field input[type='text'], .field input[type='number'], .field select { min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 16px; font-weight: 400; }
+.field-row, .exq-edit, .paper-form, .exq-add { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.exq-list, .int-list, .late-list, .demo-log { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.int-list, .late-list, .demo-log { font-size: 14px; }
+.demo-log { max-height: 260px; overflow: auto; white-space: pre-wrap; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--bg); }
+.exq { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: var(--bg); }
+.exq h4 { margin: 0 0 6px; }
+.aprv { font-size: 13px; font-weight: 700; margin-left: 8px; }
+.aprv.yes { color: var(--verified); }
+.aprv.no { color: var(--conflict); }
+.exam-notice { margin: 0; min-height: 1.5em; }
+.exam-notice.ok { color: var(--verified); }
+.exam-notice.bad { color: var(--invalid); font-weight: 600; }
+.rule { background: var(--surface-2); padding: 8px 10px; border-radius: 8px; font-size: 14px; }
+.hash-full { word-break: break-all; font-size: 12.5px; }
+.docview-code { background: var(--surface-2); padding: 8px 10px; border-radius: 8px; overflow-x: auto; }
+.docview-img { max-width: 100%; height: auto; background: #fff; border-radius: 8px; border: 1px solid var(--line); }
+.dialog-back { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: grid; place-items: center; z-index: 20; padding: 16px; }
+.dialog { background: var(--surface); border: 3px solid var(--accent); border-radius: var(--radius); padding: 18px; max-width: 560px; width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.demo-runner { flex-direction: column; align-items: stretch; }

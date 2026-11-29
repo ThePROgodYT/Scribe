@@ -743,15 +743,15 @@ describe('writing: exports are the answer only, and escaped', () => {
     expect(exportHtml([])).toMatch(/<title>Answer<\/title>/);
   });
 
-  it('the voice command says what the file is, and DOCX and PDF are honestly not built', () => {
+  it('the voice command says what the file is, and points to the Export panel for Word and PDF', () => {
     const e = demo();
     const r = say(e, 'export as Markdown');
     expect(r.say).toMatch(/Markdown file is ready: your answer only, \d+ words, with no held changes, diffs, cut plan or checks/);
-    expect(r.say).toMatch(/DOCX and PDF come in M9/);
+    expect(r.say).toMatch(/LaTeX, Word and PDF are in the Export panel/);
     expect(say(e, 'export as HTML').ok).toBe(true);
     const d = say(e, 'export as DOCX');
-    expect(d.ok).toBe(false);
-    expect(d.say).toMatch(/not built yet \(planned for M9\)/);
+    expect(d.ok).toBe(true);
+    expect(d.say).toMatch(/export service/);
     expect(say(fresh(), 'export as Markdown').ok).toBe(false);
   });
 });

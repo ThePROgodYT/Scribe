@@ -65,7 +65,7 @@ export interface Op extends OpSpec {
 }
 
 export class PolicyError extends Error {
-  constructor(public code: 'policy_forbidden' | 'ungrounded' | 'stale_base' | 'ambiguous_reference', message: string) {
+  constructor(public code: 'policy_forbidden' | 'ungrounded' | 'stale_base' | 'ambiguous_reference' | 'session_closed', message: string) {
     super(message);
   }
 }

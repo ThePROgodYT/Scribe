@@ -6,6 +6,7 @@ import { AirStore, ChangeSummary } from './air/store';
 import { AirNode, Mode, OpSpec, PolicyError } from './air/types';
 import { can, requireCap } from './air/policy';
 import { InputLayer } from './air/ledger';
+import { StoreLock } from './air/lock';
 import { MathNode, stripIds } from './math/ast';
 import { parseMath, ParseError } from './math/parser';
 import { equivalent, factorOut } from './math/cas';
@@ -54,15 +55,39 @@ const VERDICT_WORD: Record<string, string> = {
   invalid: 'Invalid',
 };
 
+/** Commands that only read, so they stay available when an exam's input is closed. */
+export const isReadOnlyCommand = (t: string): boolean => /^(read( .*)?|where am i|status|what'?s left to review|what is left to review|review)$/i.test(normaliseCommand(t));
+
 export class Engine {
   store = new AirStore('practice');
   pendingConfirm?: { say: string; run: () => Result };
   private subject?: SubjectModule;
 
   setSubject(m: SubjectModule) {
+    this.store.requireUnlocked('Changing the subject');
     this.subject = m;
     for (const p of m.validatorPrefix) this.store.registerValidator(p, m.validator);
     for (const [type, rule] of Object.entries(m.grounding ?? {})) this.store.registerGrounding(type, rule);
+  }
+
+  /** Lock this engine to an exam session (air/lock.ts). The store and subject can no longer be swapped. */
+  lock(lock: StoreLock) {
+    this.store.attachLock(lock);
+    for (const k of ['store', 'subject'] as const) Object.defineProperty(this, k, { value: this[k], writable: false, configurable: false, enumerable: true });
+  }
+
+  /** Runs a user action, or refuses it (keeping the words) when an exam's input is closed. */
+  private guarded(text: string, meta: { channel: 'dictation' | 'command' | 'answer'; layer?: InputLayer; source?: string }, run: () => Result): Result {
+    const why = this.store.closedReason();
+    if (!why) return this.store.admit(run);
+    this.store.refuseWords({ text, ...meta });
+    return {
+      ok: false,
+      say: `${why} Your words were kept in the session record as a refused attempt. They are not part of your answer.`,
+      politeness: 'assertive',
+      kind: 'error',
+      code: 'session_closed',
+    };
   }
 
   get mode(): Mode {
@@ -71,7 +96,12 @@ export class Engine {
 
   setMode(mode: Mode): Result {
     const changed = mode !== this.store.mode;
-    this.store.setMode(mode);
+    try {
+      this.store.setMode(mode);
+    } catch (e) {
+      if (!(e instanceof PolicyError)) throw e;
+      return this.fail(e);
+    }
     if (changed) {
       const specs = this.subject?.onModeChange?.(this.store) ?? [];
       // best effort: whatever cannot be recompiled stays withheld (store.withheld)
@@ -97,6 +127,12 @@ export class Engine {
     if (!trimmed) return { ok: false, say: 'Nothing to add.', politeness: 'polite', kind: 'error' };
     const prefixed = /^scribe[,:]?\s+/i.test(trimmed);
     const body = trimmed.replace(/^scribe[,:]?\s+/i, '');
+    const isCommand = !!opts.asCommand || prefixed;
+    if (isCommand && isReadOnlyCommand(body) && this.store.closedReason()) return this.commandNow(body);
+    return this.guarded(text, { channel: isCommand ? 'command' : 'dictation', layer: opts.layer, source: opts.source }, () => this.route(trimmed, body, isCommand, opts));
+  }
+
+  private route(trimmed: string, body: string, isCommand: boolean, opts: { layer?: InputLayer; source?: string }): Result {
     const pendingQ = this.pendingQuestionNode();
     const isAnswer = /^(the )?(first|second|one|two|1|2|option (one|two|1|2))\b/i.test(body);
 
@@ -114,7 +150,7 @@ export class Engine {
       const entry = this.store.ledger.append(body, { kind: 'answer', layer: opts.layer, source: opts.source });
       return this.answer(pendingQ, body, entry.seq);
     }
-    if (opts.asCommand || prefixed) {
+    if (isCommand) {
       this.store.ledger.append(body, { kind: 'command', layer: opts.layer, source: opts.source });
       return this.command(body);
     }
@@ -122,6 +158,10 @@ export class Engine {
   }
 
   dictate(text: string, layer: InputLayer = 'L1', source = 'keyboard text'): Result {
+    return this.guarded(text, { channel: 'dictation', layer, source }, () => this.dictateNow(text, layer, source));
+  }
+
+  private dictateNow(text: string, layer: InputLayer, source: string): Result {
     if (!this.subject) return { ok: false, say: 'Choose a demo first.', politeness: 'polite', kind: 'error' };
     const entry = this.store.ledger.append(text, { kind: 'dictation', layer, source });
     try {
@@ -186,6 +226,10 @@ export class Engine {
 
   // ------------------------------------------------------------------ answers to clarification
   answer(node: AirNode, text: string, seq: number): Result {
+    return this.guarded(text, { channel: 'answer' }, () => this.answerNow(node, text, seq));
+  }
+
+  private answerNow(node: AirNode, text: string, seq: number): Result {
     const p = node.payload as { pending?: { readings: { ast: MathNode; label: string }[] } };
     if (!p.pending) return { ok: false, say: 'There is no open question.', politeness: 'polite', kind: 'error' };
     const chosen = p.pending.readings[answerIndex(text)];
@@ -214,6 +258,11 @@ export class Engine {
   // ------------------------------------------------------------------ commands
   /** `text` must already be the last ledger entry (handle() appends it). */
   command(text: string): Result {
+    if (isReadOnlyCommand(text) && this.store.closedReason()) return this.commandNow(text);
+    return this.guarded(text, { channel: 'command' }, () => this.commandNow(text));
+  }
+
+  private commandNow(text: string): Result {
     const t = normaliseCommand(text);
     try {
       const sub = this.subject?.command?.(t, this);

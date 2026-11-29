@@ -2,6 +2,7 @@
 // typed or said, and which input layer delivered it. Nothing ever edits it.
 
 import { sha256 } from './sha256';
+import { PolicyError } from './types';
 
 export type InputLayer = 'L1' | 'L2' | 'L3' | 'L4';
 
@@ -18,10 +19,43 @@ export interface LedgerEntry {
 
 export const GENESIS = '0'.repeat(64);
 
+export interface AppendOpts {
+  layer?: InputLayer;
+  source?: string;
+  kind?: LedgerEntry['kind'];
+  ts?: number;
+}
+
+const ENTRY_KEYS = new Set(['seq', 'ts', 'layer', 'source', 'kind', 'text', 'prevHash', 'hash']);
+
+/** What is wrong with a chain of entries (recomputed from the entries alone), or undefined. */
+export function ledgerFault(entries: readonly LedgerEntry[], head?: string): string | undefined {
+  let prev = GENESIS;
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    const { seq, ts, layer, source, kind, text } = e;
+    const extra = Object.keys(e).find((k) => !ENTRY_KEYS.has(k));
+    if (extra) return `entry ${i + 1} has an unknown field "${extra}"`;
+    if (seq !== i + 1) return `entry ${i + 1} is numbered ${seq}`;
+    if (e.prevHash !== prev) return `entry ${i + 1} does not follow the entry before it`;
+    if (sha256(prev + JSON.stringify({ seq, ts, layer, source, kind, text })) !== e.hash) return `entry ${i + 1} was altered`;
+    prev = e.hash;
+  }
+  return head !== undefined && head !== prev ? 'it does not end at the recorded head' : undefined;
+}
+
 export class Ledger {
   private entries: LedgerEntry[] = [];
+  #guard?: (text: string, opts: AppendOpts) => void;
 
-  append(text: string, opts: { layer?: InputLayer; source?: string; kind?: LedgerEntry['kind']; ts?: number } = {}): LedgerEntry {
+  /** Exam lock: called before every append, and throws to refuse it. Set once, never removed. */
+  attachGuard(guard: (text: string, opts: AppendOpts) => void) {
+    if (this.#guard) throw new PolicyError('policy_forbidden', 'This ledger is already locked to an exam session.');
+    this.#guard = guard;
+  }
+
+  append(text: string, opts: AppendOpts = {}): LedgerEntry {
+    this.#guard?.(text, opts);
     const prevHash = this.entries.length ? this.entries[this.entries.length - 1].hash : GENESIS;
     const body = {
       seq: this.entries.length + 1,
@@ -51,14 +85,6 @@ export class Ledger {
 
   /** Recompute the whole chain; false if any entry was altered. */
   verify(): boolean {
-    let prev = GENESIS;
-    for (let i = 0; i < this.entries.length; i++) {
-      const e = this.entries[i];
-      const { seq, ts, layer, source, kind, text } = e;
-      if (seq !== i + 1 || e.prevHash !== prev) return false;
-      if (sha256(prev + JSON.stringify({ seq, ts, layer, source, kind, text })) !== e.hash) return false;
-      prev = e.hash;
-    }
-    return true;
+    return ledgerFault(this.entries) === undefined;
   }
 }

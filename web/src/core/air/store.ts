@@ -14,6 +14,7 @@ import { Ledger } from './ledger';
 import { sha256 } from './sha256';
 import { validateOp } from './policy';
 import { canonical, clone, deepFreeze } from './canonical';
+import type { StoreLock } from './lock';
 import { GroundingCtx, GroundingRule, groundingFault } from './grounding';
 import { AirNode, Check, Mode, Op, OpSpec, PolicyError, Verdict } from './types';
 
@@ -33,6 +34,21 @@ function opHash(op: Omit<Op, 'hash'>): string {
   const { hash: _drop, ...rest } = op as Op;
   return sha256(canonical(rest));
 }
+
+/** What is wrong with an op log (recomputed from the ops alone), or undefined. */
+export function opLogFault(ops: readonly Op[], head?: string): string | undefined {
+  let prev = GENESIS;
+  for (let i = 0; i < ops.length; i++) {
+    const o = ops[i];
+    if (o.seq !== i + 1) return `op ${i + 1} is numbered ${o.seq}`;
+    if (o.prevHash !== prev) return `op ${i + 1} does not follow the op before it`;
+    if (opHash(o) !== o.hash) return `op ${i + 1} was altered`;
+    prev = o.hash;
+  }
+  return head !== undefined && head !== prev ? 'it does not end at the recorded head' : undefined;
+}
+
+const NO_VERDICT = { status: 'unchecked' as Verdict, checks: [] as Check[] };
 
 let idCounter = 0;
 export function newId(prefix = 'n'): string {
@@ -55,7 +71,71 @@ export class AirStore {
   lastTouched?: string;
   version = 0;
 
-  constructor(public mode: Mode = 'practice') {}
+  #mode: Mode;
+  #lock?: StoreLock;
+  #admitted = 0;
+
+  constructor(mode: Mode = 'practice') {
+    this.#mode = mode;
+  }
+
+  get mode(): Mode {
+    return this.#mode;
+  }
+  set mode(mode: Mode) {
+    this.requireUnlocked('Changing the mode');
+    this.#mode = mode;
+  }
+
+  // ------------------------------------------------------------ exam lock
+  /** Lock this store to an exam session (see lock.ts). It cannot be undone. */
+  attachLock(lock: StoreLock) {
+    this.requireUnlocked('Replacing the exam lock');
+    this.ledger.attachGuard((text, opts) => {
+      const why = this.closedReason();
+      if (!why) return;
+      lock.late({ text, channel: opts.kind ?? 'dictation', layer: opts.layer, source: opts.source });
+      throw new PolicyError('session_closed', why);
+    });
+    Object.defineProperty(this, 'ledger', { value: this.ledger, writable: false, configurable: false, enumerable: true });
+    this.#lock = Object.freeze({ ...lock });
+  }
+  get locked(): boolean {
+    return !!this.#lock;
+  }
+  /** Why input is closed, or undefined when it is open (or nothing is locked). */
+  closedReason(): string | undefined {
+    return this.#admitted ? undefined : this.#lock?.closed();
+  }
+  /** Keep words that were refused (session log, not the answer). */
+  refuseWords(input: Parameters<StoreLock['late']>[0]) {
+    this.#lock?.late(input);
+  }
+  /**
+   * Run one synchronous user action that began while input was open. It is judged
+   * once, at the start, so the clock cannot run out between saving the words and
+   * formatting them.
+   */
+  admit<T>(run: () => T): T {
+    this.requireOpen('input');
+    this.#admitted++;
+    try {
+      return run();
+    } finally {
+      this.#admitted--;
+    }
+  }
+  requireUnlocked(what: string) {
+    if (!this.#lock) return;
+    this.#lock.refused(what);
+    throw new PolicyError('policy_forbidden', `${what} is not allowed in an exam.`);
+  }
+  private requireOpen(what: string) {
+    const why = this.closedReason();
+    if (!why) return;
+    this.#lock!.refused(what);
+    throw new PolicyError('session_closed', why);
+  }
 
   // ------------------------------------------------------------ reading
   get(id: string): AirNode | undefined {
@@ -73,6 +153,10 @@ export class AirStore {
   headSeq(): number {
     return this.log.length;
   }
+  /** Hash of the last op: the head of the op-log chain. */
+  head(): string {
+    return this.headHash;
+  }
 
   // ------------------------------------------------------------ subscriptions
   subscribe(fn: () => void): () => void {
@@ -85,11 +169,13 @@ export class AirStore {
   }
 
   registerValidator(typePrefix: string, v: Validator) {
+    this.requireUnlocked('Changing the checks');
     this.validators.set(typePrefix, v);
   }
 
   /** Exam-mode content rule for one exact node type. Types without a rule are refused. */
   registerGrounding(type: string, rule: GroundingRule) {
+    this.requireUnlocked('Changing the grounding rules');
     this.grounding.set(type, rule);
   }
 
@@ -109,6 +195,7 @@ export class AirStore {
    * rules must not bring content back under another's.
    */
   setMode(mode: Mode) {
+    this.requireUnlocked('Changing the mode');
     if (mode !== this.mode) {
       this.undoStack = [];
       this.redoStack = [];
@@ -165,7 +252,8 @@ export class AirStore {
         const n = this.nodes.get(target);
         if (!n) throw new Error(`no node ${target}`);
         this.nodes.delete(target);
-        return clone(n);
+        // a locked exam log records content only, never a verdict on it
+        return clone(this.#lock ? { ...n, validation: NO_VERDICT } : n);
       }
       case 'replace_subtree': {
         const n = this.nodes.get(target);
@@ -226,6 +314,8 @@ export class AirStore {
    * `baseSeq` (optional) guards against stale edits.
    */
   apply(specs: OpSpec[], label: string, opts: { baseSeq?: number; skipUndo?: boolean } = {}): ChangeSummary {
+    this.requireOpen(`change "${label}"`);
+    if (this.#lock) specs = specs.map((s) => (s.kind === 'insert' && s.node ? { ...s, node: { ...s.node, validation: NO_VERDICT } } : s));
     if (opts.baseSeq !== undefined && opts.baseSeq !== this.log.length) {
       throw new PolicyError('stale_base', `Your edit was based on version ${opts.baseSeq}, but the document is at ${this.log.length}.`);
     }
@@ -294,6 +384,7 @@ export class AirStore {
 
   /** Undo the last `count` user actions by appending their inverse ops. */
   undo(count = 1): ChangeSummary | undefined {
+    this.requireOpen('undo');
     let summary: ChangeSummary | undefined;
     for (let i = 0; i < count && this.undoStack.length; i++) {
       const g = this.undoStack.pop()!;
@@ -310,6 +401,7 @@ export class AirStore {
   }
 
   redo(count = 1): ChangeSummary | undefined {
+    this.requireOpen('redo');
     let summary: ChangeSummary | undefined;
     for (let i = 0; i < count && this.redoStack.length; i++) {
       const g = this.redoStack.pop()!;
@@ -328,13 +420,7 @@ export class AirStore {
 
   /** Recompute the op-log hash chain over every recorded field. */
   verifyLog(): boolean {
-    let prev = GENESIS;
-    for (let i = 0; i < this.log.length; i++) {
-      const o = this.log[i];
-      if (o.seq !== i + 1 || o.prevHash !== prev || opHash(o) !== o.hash) return false;
-      prev = o.hash;
-    }
-    return prev === this.headHash;
+    return opLogFault(this.log, this.headHash) === undefined;
   }
 
   /** Deep snapshot of current nodes (for tests and AIR JSON export). */
@@ -348,6 +434,7 @@ export class AirStore {
    * It is an undo boundary (the old document is in the log, not on the stack).
    */
   reset(mode?: Mode) {
+    this.requireUnlocked('Starting a new document');
     const group = ++this.groupCounter;
     for (const n of this.all()) {
       const spec: OpSpec = { kind: 'delete', target: n.id, transform: 'T0', actor: 'student', label: 'new document' };

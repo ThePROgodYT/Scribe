@@ -1,0 +1,167 @@
+"""SCRIBE export service (M9). Run: uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+Document content is never logged: no request bodies, no pandoc/typst stderr, no exception text
+containing student input.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import threading
+import unicodedata
+from urllib.parse import quote
+
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from . import tools
+from .config import LIMITS, cors_origins
+from .errors import ProblemError
+from .export import export
+from .models import ExportRequest
+
+PROBLEM = "application/problem+json"
+
+app = FastAPI(title="SCRIBE export service", version="0.1.0", docs_url="/docs", redoc_url=None)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins(),
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
+    expose_headers=["Content-Disposition", "X-Content-SHA256"],
+    max_age=600,
+)
+
+
+def problem(status: int, code: str, title: str, detail: str, **extra) -> JSONResponse:
+    return JSONResponse(ProblemError(status, code, title, detail, **extra).body(), status_code=status,
+                        media_type=PROBLEM)
+
+
+class _TooLarge(Exception):
+    pass
+
+
+class BodyLimitMiddleware:
+    """Reject oversized bodies by Content-Length, and while streaming when it is absent or lies."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] not in ("POST", "PUT", "PATCH"):
+            return await self.app(scope, receive, send)
+        limit = LIMITS.max_request_bytes
+        declared = dict(scope["headers"]).get(b"content-length")
+        too_big = problem(413, "payload_too_large", "Request too large",
+                          f"Request body is larger than {limit} bytes.")
+        if declared and declared.isdigit() and int(declared) > limit:
+            return await too_big(scope, receive, send)
+        seen = 0
+        exceeded = False
+
+        async def limited():
+            nonlocal seen, exceeded
+            msg = await receive()
+            if msg["type"] == "http.request":
+                seen += len(msg.get("body", b""))
+                if seen > limit:
+                    exceeded = True
+                    raise _TooLarge()
+            return msg
+
+        replaced = False
+
+        async def guarded_send(m):
+            # FastAPI turns a failed body read into its own 400; report the real cause instead.
+            nonlocal replaced
+            if exceeded:
+                if not replaced:
+                    replaced = True
+                    await too_big(scope, receive, send)
+                return
+            await send(m)
+
+        try:
+            await self.app(scope, limited, guarded_send)
+        except _TooLarge:
+            if not replaced:
+                await too_big(scope, receive, send)
+
+
+app.add_middleware(BodyLimitMiddleware)
+
+
+@app.exception_handler(ProblemError)
+async def _problem(_: Request, e: ProblemError):
+    return JSONResponse(e.body(), status_code=e.status, media_type=PROBLEM)
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation(_: Request, e: RequestValidationError):
+    errors = []
+    for err in e.errors()[:20]:
+        # Report where and why, never the offending value (it is student content).
+        errors.append({"loc": [str(p) for p in err.get("loc", ())][:12], "msg": str(err.get("msg", ""))[:200],
+                       "type": err.get("type")})
+    first = errors[0] if errors else {"loc": [], "msg": "invalid request"}
+    where = ".".join(first["loc"][1:]) or "body"
+    return problem(422, "validation_error", "Request validation failed", f"{where}: {first['msg']}",
+                   errors=errors)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http(_: Request, e: StarletteHTTPException):
+    codes = {404: "not_found", 405: "method_not_allowed", 415: "unsupported_media_type"}
+    return problem(e.status_code, codes.get(e.status_code, "http_error"), "HTTP error", str(e.detail))
+
+
+@app.exception_handler(RecursionError)
+async def _deep(_: Request, e: RecursionError):
+    return problem(422, "validation_error", "Request validation failed", "JSON is nested too deeply.")
+
+
+@app.exception_handler(Exception)
+async def _unexpected(_: Request, e: Exception):
+    # Deliberately no message and no traceback: they could quote document content.
+    return problem(500, "export_failed", "Export failed", "Unexpected error while exporting.")
+
+
+_slots = threading.BoundedSemaphore(LIMITS.max_concurrent)
+
+
+def _filename(title: str, ext: str) -> tuple[str, str]:
+    ascii_ = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode()
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", ascii_).strip("-._")[:60] or "document"
+    return f"{slug}.{ext}", f"{quote(title[:80].strip() or 'document')}.{ext}"
+
+
+@app.get("/v1/health")
+def health():
+    pandoc_version, api = tools.pandoc_info()
+    return {"status": "ok", "pandoc": {"version": pandoc_version, "api_version": api},
+            "typst": tools.typst_info()}
+
+
+@app.post("/v1/exports")
+def create_export(req: ExportRequest):
+    if not _slots.acquire(blocking=False):
+        raise ProblemError(503, "busy", "Export service busy", "Too many exports in progress; retry shortly.")
+    try:
+        res = export(req.doc, req.format)
+    finally:
+        _slots.release()
+    plain, utf8 = _filename(req.doc.title, res.ext)
+    return Response(
+        res.data, media_type=res.content_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{plain}"; filename*=UTF-8\'\'{utf8}',
+            "X-Content-SHA256": hashlib.sha256(res.data).hexdigest(),
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

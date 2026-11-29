@@ -1,5 +1,5 @@
 // Demo 5, Writing: exports. The ANSWER only: no held changes, no diffs, no cut plan, no checks. Text is escaped for the
-// format it goes into. DOCX and PDF wait for M9.
+// format it goes into. LaTeX, Word and PDF are made by the Export panel (ui/exports).
 
 import { Block, WDoc } from './writingTypes';
 

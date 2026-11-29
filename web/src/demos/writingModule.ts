@@ -291,9 +291,9 @@ function writingCommand(t: string, engine: Engine): Result | undefined {
   // ---- exports (the file itself is made by the UI from the stored answer)
   if ((m = t.match(/^export(?: (?:it|this|the|my answer))?(?: as)?(?: an?)?(?: the)? (markdown|md|html|web ?page|page|docx|word|pdf)$/i))) {
     if (!doc.blocks.length) return bad('Dictate the answer first.');
-    if (/docx|word|pdf/i.test(m[1])) return bad('DOCX and PDF export are not built yet (planned for M9). Markdown and HTML work now.');
+    if (/docx|word|pdf/i.test(m[1])) return ok('Word and PDF files are made by the Export buttons, through the export service (it must be running; the other formats work without it). This command made no file.');
     const md = /markdown|md/i.test(m[1]);
-    return ok(`The ${md ? 'Markdown' : 'HTML'} file is ready: your answer only, ${countWords(doc)} words, with no held changes, diffs, cut plan or checks. Use the Export ${md ? 'Markdown' : 'HTML'} button to download it. DOCX and PDF come in M9.`);
+    return ok(`The ${md ? 'Markdown' : 'HTML'} file is ready: your answer only, ${countWords(doc)} words, with no held changes, diffs, cut plan or checks. Use the Export ${md ? 'Markdown' : 'HTML'} button to download it. LaTeX, Word and PDF are in the Export panel.`);
   }
 
   // ---- reading

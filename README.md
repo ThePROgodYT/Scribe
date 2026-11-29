@@ -14,7 +14,7 @@ npm run dev        # → http://localhost:5173
 
 Pick **Physics: rough incline** (the hero demo), **Maths: integration by parts** or **Writing: Green Revolution**, and press **Play next
 step** (or Alt+Enter) to present it live.
-Everything runs in the browser, offline. There is no backend or API key.
+Everything runs in the browser, offline. There is no API key. The optional export service (see "Exam flow and exports (M9)" below) is needed only for Word and PDF files.
 
 ## Physics hero demo: 3-minute script
 
@@ -59,8 +59,9 @@ make test          # or: cd web && npm test
 | M6 Demo 3 Music (swara grid, Western staff with Sa = C, WebAudio plain tones, meter Verified, raga Consistent, anya-swara warning, MusicXML + MIDI export) | Built, with engine, export and UI click-through tests. Exporters are hand-written and not yet opened in a notation app; one raga and one tala only; gamakas not modelled |
 | M7 Demo 4 Code (binary search in plain English: one IR, pseudocode + Python + flowchart views, CFG comparison, in-browser interpreter, student/AI tests, Ochiai localisation, voice edits, .py and HTML export) | Built, with engine, grounding, mutation, CPython-comparison and UI click-through tests (all three modes). The interpreter runs a Python subset, not CPython; fault localisation is a heuristic |
 | M8 Demo 5 Writing (self-correction, headings/paragraphs/list from your words, simulated polish with a claim-diff meaning lock, held T3 changes, a 150-word cut plan you approve cut by cut, Markdown + HTML export) | Built, with parser golden and false-positive tests, a 50-pair claim-diff mutation table (each pair both ways), random (fuzz) checks, grounding-forgery tests in both exam modes a UI click-through in all three modes and a run of the whole demo script in headless Edge (practice and scribe). Polish is a **simulator with fixed rules, not an AI model**; the claim diff is a word-level heuristic |
-| M9 Exam flow + exports (examiner console, timer, DOCX/PDF, answer-script export) | Planned |
-| Backend (FastAPI + SymPy + Pandoc, Ed25519 policy tokens), Supabase migration | Planned |
+| M9 Exam flow + exports (examiner console stub, candidate view, session clock with compensatory time, locked exam sessions, integrity events, hash-chained answer bundle and verifier, answer script / transcript / report, LaTeX, HTML, Markdown and AIR JSON in the browser, DOCX and PDF through the export service, scripted exam demo) | Built and tested: 1170 vitest tests, plus a run in headless Edge (all 5 demos in all 3 modes with their full scripts, the whole exam script, 90 real exports opened and checked, with real Word equations and figures in DOCX and PDF). The QR code on the answer script is **not** built |
+| Backend: export service (FastAPI + Pandoc + Typst: DOCX with real equations, PDF) | Built and tested (see `backend/README.md`) |
+| Backend: SymPy cross-check, Ed25519 policy tokens, Supabase migration | Planned |
 
 ### What is real vs stubbed right now
 
@@ -80,8 +81,7 @@ make test          # or: cd web && npm test
   "Simulated polish (fixed rules, no AI model)" is a handful of string rules (fillers, doubled function words, a/an, a few
   agreement and spelling fixes, capital letter and full stop) plus ONE deliberately unsafe rule ("many farmers" -> "most farmers")
   that exists so the meaning lock can be seen working. It says so everywhere it shows up.
-- **Not built yet:** the SymPy backend cross-check, DOCX/PDF export (M9; the writing demo says so), signed exam tokens, the
-  examiner console and the timer.
+- **Not built yet:** the SymPy backend cross-check, signed exam tokens, examiner login, and a QR code on the answer script (see M9 below).
 
 ### What grounding guarantees in scribe and assessment modes
 
@@ -193,8 +193,8 @@ random repair markers: output words + struck words + marker words = dictated wor
   once needs a spoken yes), "restore the original of sentence N", read sentence / paragraph / heading / item / the list / what
   changed, undo and redo. X twice in the scope is asked about (ambiguous_reference) and nothing changes; a missing sentence or word
   is an error.
-- **Exports.** Markdown and HTML of the answer only (no held changes, diffs, plan or checks), escaped for the format. DOCX and PDF
-  wait for M9, and the UI and the voice command say so.
+- **Exports.** Markdown and HTML of the answer only (no held changes, diffs, plan or checks), escaped for the format. The Export
+  panel (M9) adds LaTeX, AIR JSON, Word and PDF for this and every other demo.
 
 #### Known weaknesses (writing)
 
@@ -260,4 +260,75 @@ It is a sample, not a proof of equivalence.
 - "Otherwise" after a postfix if ("return zero if ... . Otherwise ...") is kept unread.
 - Flowchart layout handles structured control flow (if, elif, else, while); it has been checked by eye on binary
   search and a nested example, not on every shape.
-- The HTML print page has not been opened in a printer or PDF pipeline; PDF waits for M9.
+- The HTML print page has not been opened in a printer. The Export panel (M9) makes a PDF of the three views through the export service.
+
+
+## Exam flow and exports (M9)
+
+### Export service (optional, for Word and PDF only)
+
+```bash
+make backend-setup      # once: backend/.venv + requirements
+make backend            # http://127.0.0.1:8000  (bind to 127.0.0.1 only; there is no authentication)
+```
+
+Port 8000 may belong to something else on your machine. Run SCRIBE's service on a free port and tell the page where it is:
+
+```bash
+cd backend && .venv/Scripts/python -m uvicorn app.main:app --host 127.0.0.1 --port 8765     # .venv/bin/python on Unix
+cd web && VITE_SCRIBE_API=http://127.0.0.1:8765 npm run dev     # set SCRIBE_CORS_ORIGINS for the service if the page is not on :5173 or :4173
+```
+
+Before any content is sent the page calls `/v1/health` and checks that the answer has SCRIBE's shape (`status: "ok"`, a pandoc version, typst).
+If something else answers, or nothing does, nothing is sent, and the page says so and that everything else works offline. The service's
+problem+json `detail` is shown as it is. LaTeX, HTML, Markdown and AIR JSON are made in the browser and never need the service; exam sessions
+never need it either.
+
+### Exam script (about 3 minutes: "Exam" in the left rail, then "Scripted demo" and "Play next step", or Alt+Enter)
+
+The demo runs on its own session with a fake clock that moves in jumps. It is labelled as a scripted demo and shares nothing with a real sitting.
+
+1. The examiner tries to start before approving: refused. Approves each question, starts.
+2. The candidate dictates question 1 (a 4-step derivation). Nothing is checked or hinted.
+3. "check my answer": refused. "switch to practice mode": refused, it is for the examiner.
+4. 30 minutes pass; "how much time is left" answers. The examiner gives 10 extra minutes with a reason.
+5. Time runs out: input is closed and nothing is submitted. A late attempt is refused and kept outside the answer.
+6. "submit" asks for confirmation; "confirm submit" hands in. The examiner signs off (every chain is checked).
+7. The bundle is exported and verifies; one changed word in a copy is detected and named.
+
+For a real sitting use **Exam**, "Real sitting". The examiner console (a stub: no login, names are not authenticated) edits, adds and removes
+questions, approves each, shows the compensatory-time rule (20 minutes an hour, rounded up, or an override), starts, pauses with a reason, gives
+extra time with a reason, shows the integrity log, and signs off. Hand-over between the roles is an explicit step in both directions. While the
+sitting is live, paused or past time (until it is handed in), the practice demos, the mode switch, the script runner, example dictations,
+checking and every keyboard shortcut of the practice view are not on the page at all. Leaving needs the examiner's name and a confirmation that says
+it ends the sitting. Navigating away from the page warns, because nothing is saved.
+
+After hand-in the examiner downloads the answer script, the original-intent transcript and the transformation report (HTML, Markdown, LaTeX, Word,
+PDF) and the bundle JSON, and can verify any bundle file. The bundle is **hash-chained, not signed**; the notice inside it says what that does and
+does not show.
+
+### Real vs stubbed (M9)
+
+- **Real:** the session state machine and clock (monotonic: a clock change cannot add or remove time), compensatory time, the exam lock on every engine
+  and store, the hash-chained session log, the refused-attempt record, the bundle builder and verifier, per-subject exports, SVG figures turned into PNG
+  by the browser's canvas (the text description is kept when the canvas cannot draw), real Word equations and PDF through Pandoc and Typst.
+- **Stubbed:** examiner login and the signed policy token (names are typed, not authenticated, and anyone holding the device can press any button);
+  persistence (closing the page loses the session; there is a warning).
+- **Not built:** the QR code on the answer script. No encoder was shipped because it could not be checked against an independent one here; the hash is
+  printed in full instead.
+
+### Known weaknesses (M9)
+
+- The exam lock stops every path through the program's API; it cannot stop someone who edits the program in the browser. That needs the signed backend.
+- Integrity events are what the browser reports: window blur and focus, page hidden, offline and online, and a change of input source for words typed or
+  spoken in the app. A keyboard dictation tool outside the page cannot be seen. In headless Edge a real tab switch was logged as "lost focus", but
+  "regained" needs the page to be both visible and focused and headless Edge never reported focus back, so that half was only tested with synthetic events.
+  Offline and online were tested with synthetic events too.
+- The wrong-service and offline behaviour of the export client was tested with a mocked `fetch`; in the real browser it was only run against the real service.
+- The PDF service first refused `\qquad`, `\;` and `\!` (422 `unsafe_content`); that is fixed and tested. Other TeX the service refuses
+  will show its message as given. PDF fonts for Tamil and Hindi come from the machine (see `backend/README.md`); Tamil export was not exercised.
+- Voice "export as HTML" or "Markdown" in the writing demo, and "export as HTML" in the code demo, still make those demos' own answer-only files. Every other
+  export command uses the Export panel.
+- Markdown files with figures embed the PNG as a data URI, so they are large (about 200 KB for the code demo). LaTeX with figures is a .zip with the PNGs.
+- The microphone uses the Web Speech API where the browser has it (not in jsdom or headless Edge); it was not exercised with real speech.
+- The web bundle is about 960 kB because the figure renderer uses `react-dom/server`; it is not code-split.

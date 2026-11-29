@@ -159,7 +159,7 @@ export const DEMOS: DemoDef[] = [
       { label: 'Command: "plan the cuts again". New suggestions, with the sentences you kept protected.', input: 'plan the cuts again', command: true },
       { label: 'A self-correction SCRIBE cannot place with certainty (“in Punjab in 1966, no wait in Haryana”): every word is kept as typed (amber) and goes to the review queue.', input: WRITING_SCRIPT.ambiguous },
       { label: 'Command: "export as Markdown". The answer only: no held changes, diffs, cut plan or checks.', input: WRITING_SCRIPT.exportMd, command: true },
-      { label: 'Command: "export as HTML". DOCX and PDF come in M9.', input: WRITING_SCRIPT.exportHtml, command: true },
+      { label: 'Command: "export as HTML". LaTeX, Word and PDF are in the Export panel.', input: WRITING_SCRIPT.exportHtml, command: true },
       { label: 'Switch to SCRIBE mode and dictate the same words: the self-correction is still applied (T0, you said it), but there is no feedback and no hint.', input: WRITING_SCRIPT.dictation, reset: true, mode: 'scribe' },
       { label: 'In scribe mode, "polish my answer" is refused (policy_forbidden).', input: WRITING_SCRIPT.polish, command: true },
       { label: 'In scribe mode, "Make it a 150-word exam answer" is refused (policy_forbidden).', input: WRITING_SCRIPT.cut150, command: true },

@@ -12,6 +12,11 @@ import { downloadWriting, performWritingVoiceAction } from './writingActions';
 import { WritingToolbar } from './WritingViews';
 import { TYPES as WTYPES } from '../demos/writingTypes';
 import { skippedEdits } from '../demos/writing';
+import { ExamApp, isSitting } from './exam/ExamApp';
+import type { ExamSession } from '../core/exam';
+import { ExportPanel } from './exports/ExportPanel';
+import { exportDemo } from './exports/demoExport';
+import { parseExportCommand } from './exports/formats';
 
 type LogLine = { id: number; who: 'you' | 'scribe'; text: string; kind?: Result['kind'] };
 
@@ -28,6 +33,10 @@ export function App() {
   const [, force] = useReducer((x: number) => x + 1, 0);
   useEffect(() => engine.store.subscribe(force), [engine]);
 
+  const [view, setView] = useState<'practice' | 'exam'>('practice');
+  const [examState, setExamState] = useState<string | undefined>();
+  const examHolder = useRef<ExamSession | undefined>(undefined);
+  const locked = view === 'exam' && isSitting(examState);
   const [demo, setDemo] = useState<DemoDef>(DEMOS[0]);
   const [stepIdx, setStepIdx] = useState(0);
   const [text, setText] = useState('');
@@ -74,6 +83,18 @@ export function App() {
     (input: string, opts: { asCommand?: boolean; layer?: 'L1' | 'L2'; source?: string } = {}) => {
       if (!input.trim()) return;
       push('you', input);
+      // "export as Word / PDF / LaTeX / HTML / Markdown / JSON": made here, for every demo. The writing and code
+      // demos keep their own HTML and Markdown files (their engine commands, below).
+      const isCmd = opts.asCommand ?? asCommand;
+      const fmt = isCmd || /^scribe[,:]?\s/i.test(input) ? parseExportCommand(input) : undefined;
+      const own = (demo.id === 'writing' && (fmt === 'html' || fmt === 'markdown')) || (demo.id === 'code' && fmt === 'html');
+      if (fmt && !own) {
+        void exportDemo(engine.store, demo.title, fmt).then((res) => {
+          push('scribe', res.message, res.ok ? 'command' : 'error');
+          announce({ say: res.message, politeness: res.ok ? 'polite' : 'assertive' });
+        });
+        return;
+      }
       const r = engine.handle(input, { asCommand: opts.asCommand ?? asCommand, layer: opts.layer ?? 'L1', source: opts.source ?? 'keyboard text' });
       push('scribe', r.say, r.kind);
       announce(r);
@@ -127,6 +148,7 @@ export function App() {
   // keyboard shortcuts: Alt+Enter = play next step, Ctrl+M = toggle Dictate/Command
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (view !== 'practice') return; // in the exam area nothing here is reachable by shortcut
       if (e.altKey && e.key === 'Enter') {
         e.preventDefault();
         playNext();
@@ -205,6 +227,55 @@ export function App() {
 
   const step = demo.steps[stepIdx];
 
+  if (view === 'exam') {
+    return (
+      <div className="app app-exam">
+        <a className="skip" href="#main">Skip to the exam</a>
+        <div aria-live="polite" className="sr-only" role="status">{polite}</div>
+        <div aria-live="assertive" className="sr-only" role="alert">{assertive}</div>
+        <nav className="rail" aria-label="Exam">
+          <div className="brand">
+            <span className="logo" aria-hidden="true">S</span>
+            <div>
+              <div className="brand-name">SCRIBE 3.0</div>
+              <div className="brand-sub">exam area</div>
+            </div>
+          </div>
+          {locked && <p className="exam-banner" role="note"><span aria-hidden="true">●</span> A sitting is in progress. The practice demos, the mode switch, the script runner, example dictations and every kind of checking are not available until it is handed in.</p>}
+          <fieldset className="tts">
+            <legend className="rail-h">Read-back</legend>
+            <label className="row">
+              <input type="checkbox" checked={tts.enabled} onChange={(e) => setTts({ ...tts, enabled: e.target.checked })} /> Speak aloud
+            </label>
+            <label className="row">
+              Rate <input type="range" min={0.5} max={2} step={0.1} value={tts.rate} onChange={(e) => setTts({ ...tts, rate: +e.target.value })} aria-valuetext={`${tts.rate} times`} />
+              <span>{tts.rate.toFixed(1)}×</span>
+            </label>
+            <label className="row">
+              Language
+              <select value={tts.lang} onChange={(e) => setTts({ ...tts, lang: e.target.value })}>
+                <option value="en-IN">English (India)</option>
+                <option value="ta-IN">Tamil</option>
+                <option value="hi-IN">Hindi</option>
+              </select>
+            </label>
+          </fieldset>
+          <p className="fine">Real here: the session clock, the locks, the hash-chained logs, the bundle verifier, offline exports. Stubbed: examiner login, signed policy tokens, a saved copy of the session (closing this page loses it).</p>
+        </nav>
+        <ExamApp
+          holder={examHolder}
+          announce={announce}
+          lang={tts.lang}
+          onState={setExamState}
+          onClose={() => {
+            stopSpeaking();
+            setView('practice');
+          }}
+        />
+      </div>
+    );
+  }
+
   const renderNode = (n: AirNode, i: number) => {
     const maths = n.type.startsWith('math.') || n.type === 'text.raw';
     return (
@@ -279,6 +350,12 @@ export function App() {
           ))}
         </ul>
 
+        <h2 className="rail-h">Exam</h2>
+        <button type="button" className="demo-btn exam-entry" onClick={() => setView('exam')}>
+          <span className="demo-title">Exam: examiner console and candidate view</span>
+          <span className="demo-blurb">Approve questions, run a timed sitting, sign off, download the answer script.</span>
+        </button>
+
         <fieldset className="modes">
           <legend className="rail-h">Mode</legend>
           {(['practice', 'scribe', 'assessment'] as Mode[]).map((m) => (
@@ -325,7 +402,8 @@ export function App() {
             <li><span className="tag tag-experimental">Experimental</span> Writing: self-correction (“no wait”) applied only when the replaced words can be found with certainty, otherwise kept as typed; <strong>Simulated polish (fixed rules, no AI model)</strong>, which includes one deliberately unsafe rewrite to show the lock; the cut suggestion rule. Facts are never checked</li>
             <li><span className="tag tag-experimental">Experimental</span> In-app speech for Indian languages (Web Speech API stand-in)</li>
             <li><span className="tag tag-experimental">Experimental</span> Oral defence (rule-based feedback, practice only); Tamil glossary (needs teacher review); prose ↔ claims lift (heuristic: Consistent at most)</li>
-            <li><span className="tag tag-planned">Not built</span> SymPy backend cross-check, Ed25519 exam tokens</li>
+            <li><span className="tag tag-proposed">Proposed</span> Exam flow: examiner console stub, session clock with compensatory time, locked exam sessions, hash-chained answer bundle and a verifier (hash-chained, not signed); exports to LaTeX, HTML, Markdown and AIR JSON in the browser, Word and PDF through the export service</li>
+            <li><span className="tag tag-planned">Not built</span> SymPy backend cross-check, Ed25519 exam tokens, examiner login, a QR code on the answer script</li>
           </ul>
         </div>
       </nav>
@@ -406,6 +484,14 @@ export function App() {
               <input type="checkbox" checked={aiOnly} onChange={(e) => setAiOnly(e.target.checked)} /> Show only AI-touched
             </label>
           </div>
+          <ExportPanel
+            store={engine.store}
+            title={demo.title}
+            onResult={(ok, m) => {
+              push('scribe', m, ok ? 'command' : 'error');
+              announce({ say: m, politeness: ok ? 'polite' : 'assertive' });
+            }}
+          />
           {shown.length === 0 && (
             <p className="empty">
               {aiOnly ? 'No AI-touched content. Every object here comes from your own words (T0/T1).' : 'Nothing yet. Press "Play next step" or dictate.'}

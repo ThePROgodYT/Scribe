@@ -90,7 +90,7 @@ describe('App: writing demo click-through (all three modes)', () => {
     const tools = within(doc()).getByRole('region', { name: 'Answer tools' });
     expect(tools.textContent).toMatch(/252 words in the answer \(an exact count\)/);
     expect(tools.textContent).toMatch(/Simulated polish \(fixed rules, no AI model\): it has no AI model\./);
-    expect(tools.textContent).toMatch(/DOCX and PDF export arrive in M9 and are not built yet\./);
+    expect(tools.textContent).toMatch(/LaTeX, Word and PDF are in the Export panel; Word and PDF need the export service\./);
     expect(lastScribe()).toMatch(/Applied your self-correction \(“no wait”\)/);
 
     // 2-3 check, read
@@ -183,7 +183,7 @@ describe('App: writing demo click-through (all three modes)', () => {
     play(2);
     expect(created.map((b) => b.type)).toEqual(['text/markdown', 'text/html']);
     expect(saved).toEqual(['answer.md', 'answer.html']);
-    expect(lastScribe()).toMatch(/DOCX and PDF come in M9/);
+    expect(lastScribe()).toMatch(/LaTeX, Word and PDF are in the Export panel/);
     const md = await readBlob(created[0]);
     const html = await readBlob(created[1]);
     for (const f of [md, html]) {
@@ -329,15 +329,16 @@ describe('App: writing demo click-through (all three modes)', () => {
     expect(article(/Paragraph 2/).querySelectorAll(".w-sentences li")).toHaveLength(2);
   });
 
-  it('keyboard path: typed dictation, the Command toggle, and a clear message for DOCX', () => {
+  it('keyboard path: typed dictation, the Command toggle, and a clear message for DOCX', async () => {
     openWriting();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Heading: Plain. One two three. Four five six.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(articles()).toHaveLength(2);
     asCommand('read sentence 2');
     expect(lastScribe()).toMatch(/Sentence 2: Four five six\./);
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
     asCommand('export as DOCX');
-    expect(lastScribe()).toMatch(/DOCX and PDF export are not built yet \(planned for M9\)/);
+    await waitFor(() => expect(lastScribe()).toMatch(/not reachable.*Everything else works offline/));
     // with no file support the export button says so
     (URL as unknown as { createObjectURL?: unknown }).createObjectURL = undefined;
     click('Export Markdown (.md)');

@@ -244,7 +244,7 @@ export function WritingToolbar({ nodes, mode, onCommand, onExport, skipped = [] 
         <button type="button" onClick={() => onExport('html')}>Export HTML</button>
       </div>
       <p className="fine" id="w-practice-note">
-        Polish and shortening are practice-only{mode === 'practice' ? '' : ` and are refused in ${mode} mode`}.{mode === 'practice' ? ` ${SIMULATED_LABEL}: it has no AI model. ${UNSAFE_NOTE}` : ''} Exports hold the answer only. DOCX and PDF export arrive in M9 and are not built yet.
+        Polish and shortening are practice-only{mode === 'practice' ? '' : ` and are refused in ${mode} mode`}.{mode === 'practice' ? ` ${SIMULATED_LABEL}: it has no AI model. ${UNSAFE_NOTE}` : ''} Exports hold the answer only. LaTeX, Word and PDF are in the Export panel; Word and PDF need the export service.
       </p>
     </section>
   );
