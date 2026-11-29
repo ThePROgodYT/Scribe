@@ -1,0 +1,2650 @@
+{
+ "generatedBy": "web/src/core/air/parity.test.ts",
+ "comp": [
+  {
+   "minutes": 1,
+   "extra": 1,
+   "rule": "20 minutes for every hour of the paper: 1 minutes gives 1 extra minutes (rounded up).",
+   "override": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 1.)"
+  },
+  {
+   "minutes": 10,
+   "extra": 4,
+   "rule": "20 minutes for every hour of the paper: 10 minutes gives 4 extra minutes (rounded up).",
+   "override": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 4.)"
+  },
+  {
+   "minutes": 15,
+   "extra": 5,
+   "rule": "20 minutes for every hour of the paper: 15 minutes gives 5 extra minutes (rounded up).",
+   "override": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 5.)"
+  },
+  {
+   "minutes": 20,
+   "extra": 7,
+   "rule": "20 minutes for every hour of the paper: 20 minutes gives 7 extra minutes (rounded up).",
+   "override": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 7.)"
+  },
+  {
+   "minutes": 30,
+   "extra": 10,
+   "rule": "20 minutes for every hour of the paper: 30 minutes gives 10 extra minutes (rounded up).",
+   "override": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 10.)"
+  },
+  {
+   "minutes": 45,
+   "extra": 15,
+   "rule": "20 minutes for every hour of the paper: 45 minutes gives 15 extra minutes (rounded up).",
+   "override": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 15.)"
+  },
+  {
+   "minutes": 50,
+   "extra": 17,
+   "rule": "20 minutes for every hour of the paper: 50 minutes gives 17 extra minutes (rounded up).",
+   "override": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 17.)"
+  },
+  {
+   "minutes": 60,
+   "extra": 20,
+   "rule": "20 minutes for every hour of the paper: 60 minutes gives 20 extra minutes (rounded up).",
+   "override": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 20.)"
+  },
+  {
+   "minutes": 61,
+   "extra": 21,
+   "rule": "20 minutes for every hour of the paper: 61 minutes gives 21 extra minutes (rounded up).",
+   "override": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 21.)"
+  },
+  {
+   "minutes": 90,
+   "extra": 30,
+   "rule": "20 minutes for every hour of the paper: 90 minutes gives 30 extra minutes (rounded up).",
+   "override": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 30.)"
+  },
+  {
+   "minutes": 120,
+   "extra": 40,
+   "rule": "20 minutes for every hour of the paper: 120 minutes gives 40 extra minutes (rounded up).",
+   "override": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 40.)"
+  },
+  {
+   "minutes": 150,
+   "extra": 50,
+   "rule": "20 minutes for every hour of the paper: 150 minutes gives 50 extra minutes (rounded up).",
+   "override": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 50.)"
+  },
+  {
+   "minutes": 180,
+   "extra": 60,
+   "rule": "20 minutes for every hour of the paper: 180 minutes gives 60 extra minutes (rounded up).",
+   "override": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 60.)"
+  },
+  {
+   "minutes": 37.5,
+   "extra": 13,
+   "rule": "20 minutes for every hour of the paper: 37.5 minutes gives 13 extra minutes (rounded up).",
+   "override": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 13.)"
+  },
+  {
+   "minutes": 0.5,
+   "extra": 1,
+   "rule": "20 minutes for every hour of the paper: 0.5 minutes gives 1 extra minutes (rounded up).",
+   "override": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 1.)"
+  }
+ ],
+ "scenarios": [
+  {
+   "name": "full sitting with pause, extra time, warnings and time up",
+   "paper": {
+    "title": "வினாத்தாள்",
+    "examiningBody": "Internal",
+    "mode": "scribe",
+    "baseMinutes": 60,
+    "questions": [
+     {
+      "number": "1",
+      "text": "Write y as a square.",
+      "marks": 2,
+      "module": "maths"
+     },
+     {
+      "number": "2a",
+      "text": "பசுமைப் புரட்சி",
+      "module": "writing"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "do": "start",
+     "args": [
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "approveQuestion",
+     "args": [
+      "q1",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "approveQuestion",
+     "args": [
+      "q2",
+      ""
+     ]
+    },
+    {
+     "do": "approveQuestion",
+     "args": [
+      "q2",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "approveQuestion",
+     "args": [
+      "q2",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "editQuestion",
+     "args": [
+      "q1",
+      {
+       "text": "Write y as a perfect square."
+      },
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "start",
+     "args": [
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "approveQuestion",
+     "args": [
+      "q9",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "approveQuestion",
+     "args": [
+      "q1",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "requestSubmit"
+    },
+    {
+     "wait": 1234
+    },
+    {
+     "do": "start",
+     "args": [
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "start",
+     "args": [
+      "Ms Rao"
+     ]
+    },
+    {
+     "wait": 600000
+    },
+    {
+     "do": "pause",
+     "args": [
+      "fire drill",
+      "Ms Rao"
+     ]
+    },
+    {
+     "wait": 900000
+    },
+    {
+     "do": "pause",
+     "args": [
+      "again",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "resume",
+     "args": [
+      "Ms Rao"
+     ]
+    },
+    {
+     "wait": 1800001
+    },
+    {
+     "do": "tick"
+    },
+    {
+     "do": "addExtraTime",
+     "args": [
+      5,
+      "noise",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "addExtraTime",
+     "args": [
+      0,
+      "noise",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "addExtraTime",
+     "args": [
+      5,
+      " ",
+      "Ms Rao"
+     ]
+    },
+    {
+     "wait": 2160000
+    },
+    {
+     "do": "tick"
+    },
+    {
+     "do": "requestSubmit"
+    },
+    {
+     "do": "cancelSubmit"
+    },
+    {
+     "do": "cancelSubmit"
+    },
+    {
+     "wait": 300000
+    },
+    {
+     "do": "tick"
+    },
+    {
+     "wait": 60000000
+    },
+    {
+     "do": "tick"
+    },
+    {
+     "do": "signOff",
+     "args": [
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "addExtraTime",
+     "args": [
+      2.5,
+      "late start",
+      "Ms Rao"
+     ]
+    },
+    {
+     "wait": 60000
+    },
+    {
+     "do": "requestSubmit"
+    },
+    {
+     "wait": 100000
+    },
+    {
+     "do": "tick"
+    },
+    {
+     "do": "confirmSubmit"
+    },
+    {
+     "do": "requestSubmit"
+    },
+    {
+     "do": "confirmSubmit"
+    },
+    {
+     "do": "confirmSubmit"
+    },
+    {
+     "do": "addExtraTime",
+     "args": [
+      5,
+      "x",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "pause",
+     "args": [
+      "x",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "recordIntegrity",
+     "args": [
+      "focus_lost",
+      "tab"
+     ]
+    },
+    {
+     "do": "signOff",
+     "args": [
+      ""
+     ]
+    },
+    {
+     "do": "signOff",
+     "args": [
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "signOff",
+     "args": [
+      "Ms Rao"
+     ]
+    }
+   ],
+   "start": {
+    "mono": 5000,
+    "wall": 1800000000000
+   },
+   "trace": [
+    {
+     "state": "draft",
+     "totalMs": 4800000,
+     "usedMs": 0,
+     "remainingMs": 4800000,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: You cannot start before every question is approved now (draft).",
+     "entries": 3
+    },
+    {
+     "state": "draft",
+     "totalMs": 4800000,
+     "usedMs": 0,
+     "remainingMs": 4800000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 4
+    },
+    {
+     "state": "draft",
+     "totalMs": 4800000,
+     "usedMs": 0,
+     "remainingMs": 4800000,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: An examiner action needs the examiner’s name.",
+     "entries": 4
+    },
+    {
+     "state": "questions_approved",
+     "totalMs": 4800000,
+     "usedMs": 0,
+     "remainingMs": 4800000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 6
+    },
+    {
+     "state": "questions_approved",
+     "totalMs": 4800000,
+     "usedMs": 0,
+     "remainingMs": 4800000,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: You cannot approve a question now (questions approved).",
+     "entries": 6
+    },
+    {
+     "state": "draft",
+     "totalMs": 4800000,
+     "usedMs": 0,
+     "remainingMs": 4800000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 7
+    },
+    {
+     "state": "draft",
+     "totalMs": 4800000,
+     "usedMs": 0,
+     "remainingMs": 4800000,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: You cannot start before every question is approved now (draft).",
+     "entries": 7
+    },
+    {
+     "state": "draft",
+     "totalMs": 4800000,
+     "usedMs": 0,
+     "remainingMs": 4800000,
+     "running": false,
+     "pending": false,
+     "error": "ambiguous_reference: There is no question with id q9.",
+     "entries": 7
+    },
+    {
+     "state": "questions_approved",
+     "totalMs": 4800000,
+     "usedMs": 0,
+     "remainingMs": 4800000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 9
+    },
+    {
+     "state": "questions_approved",
+     "totalMs": 4800000,
+     "usedMs": 0,
+     "remainingMs": 4800000,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: You cannot submit now (questions approved).",
+     "entries": 9
+    },
+    {
+     "state": "questions_approved",
+     "totalMs": 4800000,
+     "usedMs": 0,
+     "remainingMs": 4800000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 9
+    },
+    {
+     "state": "live",
+     "totalMs": 4800000,
+     "usedMs": 0,
+     "remainingMs": 4800000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 10
+    },
+    {
+     "state": "live",
+     "totalMs": 4800000,
+     "usedMs": 0,
+     "remainingMs": 4800000,
+     "running": true,
+     "pending": false,
+     "error": "policy_forbidden: You cannot start before every question is approved now (live).",
+     "entries": 10
+    },
+    {
+     "state": "live",
+     "totalMs": 4800000,
+     "usedMs": 600000,
+     "remainingMs": 4200000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 10
+    },
+    {
+     "state": "paused",
+     "totalMs": 4800000,
+     "usedMs": 600000,
+     "remainingMs": 4200000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 11
+    },
+    {
+     "state": "paused",
+     "totalMs": 4800000,
+     "usedMs": 600000,
+     "remainingMs": 4200000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 11
+    },
+    {
+     "state": "paused",
+     "totalMs": 4800000,
+     "usedMs": 600000,
+     "remainingMs": 4200000,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: You cannot pause now (paused).",
+     "entries": 11
+    },
+    {
+     "state": "live",
+     "totalMs": 4800000,
+     "usedMs": 600000,
+     "remainingMs": 4200000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 12
+    },
+    {
+     "state": "live",
+     "totalMs": 4800000,
+     "usedMs": 2400001,
+     "remainingMs": 2399999,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 13
+    },
+    {
+     "state": "live",
+     "totalMs": 4800000,
+     "usedMs": 2400001,
+     "remainingMs": 2399999,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 13
+    },
+    {
+     "state": "live",
+     "totalMs": 5100000,
+     "usedMs": 2400001,
+     "remainingMs": 2699999,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 14
+    },
+    {
+     "state": "live",
+     "totalMs": 5100000,
+     "usedMs": 2400001,
+     "remainingMs": 2699999,
+     "running": true,
+     "pending": false,
+     "error": "policy_forbidden: Extra time must be more than zero minutes.",
+     "entries": 14
+    },
+    {
+     "state": "live",
+     "totalMs": 5100000,
+     "usedMs": 2400001,
+     "remainingMs": 2699999,
+     "running": true,
+     "pending": false,
+     "error": "policy_forbidden: Extra time needs a reason.",
+     "entries": 14
+    },
+    {
+     "state": "live",
+     "totalMs": 5100000,
+     "usedMs": 4560001,
+     "remainingMs": 539999,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 15
+    },
+    {
+     "state": "live",
+     "totalMs": 5100000,
+     "usedMs": 4560001,
+     "remainingMs": 539999,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 15
+    },
+    {
+     "state": "live",
+     "totalMs": 5100000,
+     "usedMs": 4560001,
+     "remainingMs": 539999,
+     "running": true,
+     "pending": true,
+     "error": null,
+     "entries": 16
+    },
+    {
+     "state": "live",
+     "totalMs": 5100000,
+     "usedMs": 4560001,
+     "remainingMs": 539999,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 17
+    },
+    {
+     "state": "live",
+     "totalMs": 5100000,
+     "usedMs": 4560001,
+     "remainingMs": 539999,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 17
+    },
+    {
+     "state": "live",
+     "totalMs": 5100000,
+     "usedMs": 4860001,
+     "remainingMs": 239999,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 18
+    },
+    {
+     "state": "live",
+     "totalMs": 5100000,
+     "usedMs": 4860001,
+     "remainingMs": 239999,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 18
+    },
+    {
+     "state": "time_up",
+     "totalMs": 5100000,
+     "usedMs": 5100000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 19
+    },
+    {
+     "state": "time_up",
+     "totalMs": 5100000,
+     "usedMs": 5100000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 19
+    },
+    {
+     "state": "time_up",
+     "totalMs": 5100000,
+     "usedMs": 5100000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: You cannot sign off now (time up).",
+     "entries": 19
+    },
+    {
+     "state": "live",
+     "totalMs": 5250000,
+     "usedMs": 5100000,
+     "remainingMs": 150000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 20
+    },
+    {
+     "state": "live",
+     "totalMs": 5250000,
+     "usedMs": 5160000,
+     "remainingMs": 90000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 20
+    },
+    {
+     "state": "live",
+     "totalMs": 5250000,
+     "usedMs": 5160000,
+     "remainingMs": 90000,
+     "running": true,
+     "pending": true,
+     "error": null,
+     "entries": 21
+    },
+    {
+     "state": "time_up",
+     "totalMs": 5250000,
+     "usedMs": 5250000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 23
+    },
+    {
+     "state": "time_up",
+     "totalMs": 5250000,
+     "usedMs": 5250000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 23
+    },
+    {
+     "state": "time_up",
+     "totalMs": 5250000,
+     "usedMs": 5250000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: Nothing was submitted. Say “submit” first, then “confirm submit”.",
+     "entries": 23
+    },
+    {
+     "state": "time_up",
+     "totalMs": 5250000,
+     "usedMs": 5250000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": true,
+     "error": null,
+     "entries": 24
+    },
+    {
+     "state": "submitted",
+     "totalMs": 5250000,
+     "usedMs": 5250000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 25
+    },
+    {
+     "state": "submitted",
+     "totalMs": 5250000,
+     "usedMs": 5250000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": "session_closed: You cannot submit now (submitted).",
+     "entries": 25
+    },
+    {
+     "state": "submitted",
+     "totalMs": 5250000,
+     "usedMs": 5250000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": "session_closed: You cannot add extra time now (submitted).",
+     "entries": 25
+    },
+    {
+     "state": "submitted",
+     "totalMs": 5250000,
+     "usedMs": 5250000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": "session_closed: You cannot pause now (submitted).",
+     "entries": 25
+    },
+    {
+     "state": "submitted",
+     "totalMs": 5250000,
+     "usedMs": 5250000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 26
+    },
+    {
+     "state": "submitted",
+     "totalMs": 5250000,
+     "usedMs": 5250000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: An examiner action needs the examiner’s name.",
+     "entries": 26
+    },
+    {
+     "state": "signed_off",
+     "totalMs": 5250000,
+     "usedMs": 5250000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 27
+    },
+    {
+     "state": "signed_off",
+     "totalMs": 5250000,
+     "usedMs": 5250000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": "session_closed: You cannot sign off now (signed off).",
+     "entries": 27
+    }
+   ],
+   "log": [
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "system",
+     "kind": "created",
+     "data": {
+      "title": "வினாத்தாள்",
+      "examiningBody": "Internal",
+      "mode": "scribe",
+      "baseMinutes": 60,
+      "compensatoryMinutes": 20,
+      "compensatoryRule": "20 minutes for every hour of the paper: 60 minutes gives 20 extra minutes (rounded up)."
+     },
+     "seq": 1,
+     "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+     "hash": "16fddcbe81119886dad35c8317e6b4bade3d7e1ec33014221f312a0c35e74ee1"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "system",
+     "kind": "question_added",
+     "data": {
+      "question": {
+       "id": "q1",
+       "number": "1",
+       "text": "Write y as a square.",
+       "marks": 2,
+       "module": "maths"
+      }
+     },
+     "seq": 2,
+     "prevHash": "16fddcbe81119886dad35c8317e6b4bade3d7e1ec33014221f312a0c35e74ee1",
+     "hash": "f9565b0f71f1268e4e954f7caf7cb1a7e2e1671eee5fd5351bf8d4351a752d72"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "system",
+     "kind": "question_added",
+     "data": {
+      "question": {
+       "id": "q2",
+       "number": "2a",
+       "text": "பசுமைப் புரட்சி",
+       "module": "writing"
+      }
+     },
+     "seq": 3,
+     "prevHash": "f9565b0f71f1268e4e954f7caf7cb1a7e2e1671eee5fd5351bf8d4351a752d72",
+     "hash": "2168bd8588b4f089dfd9b7e7262e8a0624bb1c13168be43a92818f9c2f31598b"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "question_approved",
+     "data": {
+      "id": "q1",
+      "number": "1",
+      "hash": "c6ffaf79825cfc021f4e8a7f99c8c7c32708db87c58b380e50aed66c0c3aeb5c"
+     },
+     "seq": 4,
+     "prevHash": "2168bd8588b4f089dfd9b7e7262e8a0624bb1c13168be43a92818f9c2f31598b",
+     "hash": "0082d41f05b73f900c3b4e854986491baaee92702074d99bae9129416678670d"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "question_approved",
+     "data": {
+      "id": "q2",
+      "number": "2a",
+      "hash": "aa1eab587ef505974e7f953274815e6f50b919d5b704ca3c156ce7fa7ae2de61"
+     },
+     "seq": 5,
+     "prevHash": "0082d41f05b73f900c3b4e854986491baaee92702074d99bae9129416678670d",
+     "hash": "ef06c810748f879d74b5dcd0cdc4befa0c56f660730809065a8b4777de936323"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "all_approved",
+     "data": {
+      "count": 2
+     },
+     "seq": 6,
+     "prevHash": "ef06c810748f879d74b5dcd0cdc4befa0c56f660730809065a8b4777de936323",
+     "hash": "20438abda3bf7093196310cc97f4b50d1cd973e1a326fe044cb69ad0344e0a63"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "question_edited",
+     "data": {
+      "question": {
+       "id": "q1",
+       "number": "1",
+       "text": "Write y as a perfect square.",
+       "marks": 2,
+       "module": "maths"
+      },
+      "approvalRevoked": true
+     },
+     "seq": 7,
+     "prevHash": "20438abda3bf7093196310cc97f4b50d1cd973e1a326fe044cb69ad0344e0a63",
+     "hash": "614bc1c2665d7498f0b904119abeee6ce6b98e875ce0f18a1acfafae5edb2a5b"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "question_approved",
+     "data": {
+      "id": "q1",
+      "number": "1",
+      "hash": "6a75dbd0d7da1497d1563db6d7e25f095bc53b8f1fe34281651bad17c22af851"
+     },
+     "seq": 8,
+     "prevHash": "614bc1c2665d7498f0b904119abeee6ce6b98e875ce0f18a1acfafae5edb2a5b",
+     "hash": "5ab567a62797951791793f233f3b0f8b27d4523d0384eedb2e9ad935a267c5eb"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "all_approved",
+     "data": {
+      "count": 2
+     },
+     "seq": 9,
+     "prevHash": "5ab567a62797951791793f233f3b0f8b27d4523d0384eedb2e9ad935a267c5eb",
+     "hash": "e35c4d3458927e76f00921e145d385886b516ca368a20eb1a86d1f46d27e03dc"
+    },
+    {
+     "ts": 1800000001234,
+     "elapsed": 1234,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "start",
+     "data": {
+      "paper": {
+       "title": "வினாத்தாள்",
+       "examiningBody": "Internal",
+       "mode": "scribe",
+       "baseMinutes": 60,
+       "compensatoryMinutes": 20,
+       "compensatoryRule": "20 minutes for every hour of the paper: 60 minutes gives 20 extra minutes (rounded up).",
+       "questions": [
+        {
+         "id": "q1",
+         "number": "1",
+         "text": "Write y as a perfect square.",
+         "marks": 2,
+         "module": "maths"
+        },
+        {
+         "id": "q2",
+         "number": "2a",
+         "text": "பசுமைப் புரட்சி",
+         "module": "writing"
+        }
+       ]
+      },
+      "question": "q1"
+     },
+     "seq": 10,
+     "prevHash": "e35c4d3458927e76f00921e145d385886b516ca368a20eb1a86d1f46d27e03dc",
+     "hash": "bc79e9f790bd5a999f84609bfed1c0d9e2d9c5b4ca7085af7f63e8c12ddde449"
+    },
+    {
+     "ts": 1800000601234,
+     "elapsed": 601234,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "pause",
+     "data": {
+      "reason": "fire drill",
+      "remainingMs": 4200000
+     },
+     "seq": 11,
+     "prevHash": "bc79e9f790bd5a999f84609bfed1c0d9e2d9c5b4ca7085af7f63e8c12ddde449",
+     "hash": "6b75a005b869c39490a9c83d305f9b53630833f25fdc7ded67c3e0a7512a6694"
+    },
+    {
+     "ts": 1800001501234,
+     "elapsed": 1501234,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "resume",
+     "data": {
+      "remainingMs": 4200000
+     },
+     "seq": 12,
+     "prevHash": "6b75a005b869c39490a9c83d305f9b53630833f25fdc7ded67c3e0a7512a6694",
+     "hash": "ea87764f19c75260d390cbab480932d1ea1e9d0c04dfa73cf2eddf862e5099ae"
+    },
+    {
+     "ts": 1800003301235,
+     "elapsed": 3301235,
+     "actor": "system",
+     "kind": "time_warning",
+     "data": {
+      "thresholds": [
+       "half"
+      ],
+      "remainingMs": 2399999
+     },
+     "seq": 13,
+     "prevHash": "ea87764f19c75260d390cbab480932d1ea1e9d0c04dfa73cf2eddf862e5099ae",
+     "hash": "598999ce549cdb14da79acfa9e98b50e20574135341248745584e2f9ccb66232"
+    },
+    {
+     "ts": 1800003301235,
+     "elapsed": 3301235,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "extra_time",
+     "data": {
+      "minutes": 5,
+      "reason": "noise",
+      "from": "live",
+      "remainingMs": 2699999
+     },
+     "seq": 14,
+     "prevHash": "598999ce549cdb14da79acfa9e98b50e20574135341248745584e2f9ccb66232",
+     "hash": "67c84ec77d57ec23899569b809e1eed1b4f8e26cd37e7568cca78e253b9aa366"
+    },
+    {
+     "ts": 1800005461235,
+     "elapsed": 5461235,
+     "actor": "system",
+     "kind": "time_warning",
+     "data": {
+      "thresholds": [
+       "10"
+      ],
+      "remainingMs": 539999
+     },
+     "seq": 15,
+     "prevHash": "67c84ec77d57ec23899569b809e1eed1b4f8e26cd37e7568cca78e253b9aa366",
+     "hash": "f796069e0587cbbe674a595bc4192f2ade803575d319978ba403abf05e000659"
+    },
+    {
+     "ts": 1800005461235,
+     "elapsed": 5461235,
+     "actor": "candidate",
+     "kind": "submit_requested",
+     "data": {
+      "state": "live",
+      "unanswered": [
+       "1",
+       "2a"
+      ]
+     },
+     "seq": 16,
+     "prevHash": "f796069e0587cbbe674a595bc4192f2ade803575d319978ba403abf05e000659",
+     "hash": "50bdc208ccd3e0c891c098fd324b41a1e7e7f40476dd2c6fd44bafb4202ab209"
+    },
+    {
+     "ts": 1800005461235,
+     "elapsed": 5461235,
+     "actor": "candidate",
+     "kind": "submit_cancelled",
+     "data": {
+      "why": "cancelled"
+     },
+     "seq": 17,
+     "prevHash": "50bdc208ccd3e0c891c098fd324b41a1e7e7f40476dd2c6fd44bafb4202ab209",
+     "hash": "c854618ba46d27a3adc97b1c2253e5fb0e94c26f6f9564cc762767331851d9a6"
+    },
+    {
+     "ts": 1800005761235,
+     "elapsed": 5761235,
+     "actor": "system",
+     "kind": "time_warning",
+     "data": {
+      "thresholds": [
+       "5"
+      ],
+      "remainingMs": 239999
+     },
+     "seq": 18,
+     "prevHash": "c854618ba46d27a3adc97b1c2253e5fb0e94c26f6f9564cc762767331851d9a6",
+     "hash": "bada0fc0dd89f80b347443026e97cc49bc9bb6845f7a8832eb6558c611089855"
+    },
+    {
+     "ts": 1800065761235,
+     "elapsed": 65761235,
+     "actor": "system",
+     "kind": "time_up",
+     "data": {
+      "submitted": false
+     },
+     "seq": 19,
+     "prevHash": "bada0fc0dd89f80b347443026e97cc49bc9bb6845f7a8832eb6558c611089855",
+     "hash": "79e23a485bc8b1039ddcc32c403348072fc93e77a78a657c285384bfd1871d8f"
+    },
+    {
+     "ts": 1800065761235,
+     "elapsed": 65761235,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "extra_time",
+     "data": {
+      "minutes": 2.5,
+      "reason": "late start",
+      "from": "time_up",
+      "remainingMs": 150000
+     },
+     "seq": 20,
+     "prevHash": "79e23a485bc8b1039ddcc32c403348072fc93e77a78a657c285384bfd1871d8f",
+     "hash": "360586ab1112231759a82796dea43f1c3458eaf8e3e308bcefeebb312661f3dd"
+    },
+    {
+     "ts": 1800065821235,
+     "elapsed": 65821235,
+     "actor": "candidate",
+     "kind": "submit_requested",
+     "data": {
+      "state": "live",
+      "unanswered": [
+       "1",
+       "2a"
+      ]
+     },
+     "seq": 21,
+     "prevHash": "360586ab1112231759a82796dea43f1c3458eaf8e3e308bcefeebb312661f3dd",
+     "hash": "1f9a93d42d934ed63de62c9e95014b2f53f9ac1d931d53132448a84a77ff0828"
+    },
+    {
+     "ts": 1800065921235,
+     "elapsed": 65921235,
+     "actor": "candidate",
+     "kind": "submit_cancelled",
+     "data": {
+      "why": "time up"
+     },
+     "seq": 22,
+     "prevHash": "1f9a93d42d934ed63de62c9e95014b2f53f9ac1d931d53132448a84a77ff0828",
+     "hash": "07a746e9ba8a4f90a16d98a131e711646a2383f43c7c45e3363c6bffabfe5828"
+    },
+    {
+     "ts": 1800065921235,
+     "elapsed": 65921235,
+     "actor": "system",
+     "kind": "time_up",
+     "data": {
+      "submitted": false
+     },
+     "seq": 23,
+     "prevHash": "07a746e9ba8a4f90a16d98a131e711646a2383f43c7c45e3363c6bffabfe5828",
+     "hash": "106123f18f0ddcd9cd035d0e261dc8110c4285ee678433b7f01807121d327fb9"
+    },
+    {
+     "ts": 1800065921235,
+     "elapsed": 65921235,
+     "actor": "candidate",
+     "kind": "submit_requested",
+     "data": {
+      "state": "time_up",
+      "unanswered": [
+       "1",
+       "2a"
+      ]
+     },
+     "seq": 24,
+     "prevHash": "106123f18f0ddcd9cd035d0e261dc8110c4285ee678433b7f01807121d327fb9",
+     "hash": "aceeabe765903bdf200ff226c9fce4e5c6d9fd2ceb72cc5e2ef343f24c5fbf06"
+    },
+    {
+     "ts": 1800065921235,
+     "elapsed": 65921235,
+     "actor": "candidate",
+     "kind": "submit",
+     "data": {
+      "heads": [
+       {
+        "id": "q1",
+        "ledgerCount": 0,
+        "ledgerHead": "0000000000000000000000000000000000000000000000000000000000000000",
+        "opCount": 0,
+        "opHead": "0000000000000000000000000000000000000000000000000000000000000000"
+       },
+       {
+        "id": "q2",
+        "ledgerCount": 0,
+        "ledgerHead": "0000000000000000000000000000000000000000000000000000000000000000",
+        "opCount": 0,
+        "opHead": "0000000000000000000000000000000000000000000000000000000000000000"
+       }
+      ],
+      "withheld": []
+     },
+     "seq": 25,
+     "prevHash": "aceeabe765903bdf200ff226c9fce4e5c6d9fd2ceb72cc5e2ef343f24c5fbf06",
+     "hash": "939572e825f9383ad93269ff2fa22a1761582dca13ed18b3d339fdd328d6c9de"
+    },
+    {
+     "ts": 1800065921235,
+     "elapsed": 65921235,
+     "actor": "system",
+     "kind": "focus_lost",
+     "data": {
+      "detail": "tab",
+      "state": "submitted"
+     },
+     "seq": 26,
+     "prevHash": "939572e825f9383ad93269ff2fa22a1761582dca13ed18b3d339fdd328d6c9de",
+     "hash": "b9c59b4d25c0e41c3629615100d2c73ec5e98e5001e232b44bf2898a9fade27d"
+    },
+    {
+     "ts": 1800065921235,
+     "elapsed": 65921235,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "sign_off",
+     "data": {
+      "heads": [
+       {
+        "id": "q1",
+        "ledgerCount": 0,
+        "ledgerHead": "0000000000000000000000000000000000000000000000000000000000000000",
+        "opCount": 0,
+        "opHead": "0000000000000000000000000000000000000000000000000000000000000000"
+       },
+       {
+        "id": "q2",
+        "ledgerCount": 0,
+        "ledgerHead": "0000000000000000000000000000000000000000000000000000000000000000",
+        "opCount": 0,
+        "opHead": "0000000000000000000000000000000000000000000000000000000000000000"
+       }
+      ],
+      "withheld": []
+     },
+     "seq": 27,
+     "prevHash": "b9c59b4d25c0e41c3629615100d2c73ec5e98e5001e232b44bf2898a9fade27d",
+     "hash": "795e6903c1135ceeb15e7d8d1c13efe2fd5dca5f96fda8c778121810b550196c"
+    }
+   ]
+  },
+  {
+   "name": "override, wall clock jump, pause drops a pending submit",
+   "paper": {
+    "title": "T",
+    "examiningBody": "",
+    "mode": "assessment",
+    "baseMinutes": 45,
+    "compensatoryMinutes": 0,
+    "questions": [
+     {
+      "text": "A",
+      "module": "maths"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "do": "editPaper",
+     "args": [
+      {
+       "baseMinutes": 50,
+       "compensatoryMinutes": null
+      },
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "addQuestion",
+     "args": [
+      {
+       "text": "B",
+       "module": "writing",
+       "marks": 3
+      },
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "addQuestion",
+     "args": [
+      {
+       "text": "B",
+       "number": " 2 ",
+       "module": "writing"
+      },
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "addQuestion",
+     "args": [
+      {
+       "text": "B",
+       "module": "law"
+      },
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "approveQuestion",
+     "args": [
+      "q1",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "removeQuestion",
+     "args": [
+      "q2",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "editPaper",
+     "args": [
+      {
+       "baseMinutes": -1
+      },
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "editPaper",
+     "args": [
+      {
+       "compensatoryMinutes": 7
+      },
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "recordIntegrity",
+     "args": [
+      "offline",
+      ""
+     ]
+    },
+    {
+     "do": "recordIntegrity",
+     "args": [
+      "hacked",
+      ""
+     ]
+    },
+    {
+     "do": "start",
+     "args": [
+      "Ms Rao"
+     ]
+    },
+    {
+     "wait": 1000
+    },
+    {
+     "jump": 3600000
+    },
+    {
+     "do": "tick"
+    },
+    {
+     "jump": -3600000
+    },
+    {
+     "wait": 500
+    },
+    {
+     "do": "tick"
+    },
+    {
+     "do": "requestSubmit"
+    },
+    {
+     "do": "pause",
+     "args": [
+      "ill",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "confirmSubmit"
+    },
+    {
+     "wait": 5000
+    },
+    {
+     "do": "resume",
+     "args": [
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "confirmSubmit"
+    },
+    {
+     "do": "requestSubmit"
+    },
+    {
+     "wait": 10
+    },
+    {
+     "do": "confirmSubmit"
+    },
+    {
+     "do": "signOff",
+     "args": [
+      "Ms Rao"
+     ]
+    }
+   ],
+   "start": {
+    "mono": 5000,
+    "wall": 1800000000000
+   },
+   "trace": [
+    {
+     "state": "draft",
+     "totalMs": 4020000,
+     "usedMs": 0,
+     "remainingMs": 4020000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 3
+    },
+    {
+     "state": "draft",
+     "totalMs": 4020000,
+     "usedMs": 0,
+     "remainingMs": 4020000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 4
+    },
+    {
+     "state": "draft",
+     "totalMs": 4020000,
+     "usedMs": 0,
+     "remainingMs": 4020000,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: There is already a question 2.",
+     "entries": 4
+    },
+    {
+     "state": "draft",
+     "totalMs": 4020000,
+     "usedMs": 0,
+     "remainingMs": 4020000,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: There is no subject module \"law\".",
+     "entries": 4
+    },
+    {
+     "state": "draft",
+     "totalMs": 4020000,
+     "usedMs": 0,
+     "remainingMs": 4020000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 5
+    },
+    {
+     "state": "questions_approved",
+     "totalMs": 4020000,
+     "usedMs": 0,
+     "remainingMs": 4020000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 7
+    },
+    {
+     "state": "questions_approved",
+     "totalMs": 4020000,
+     "usedMs": 0,
+     "remainingMs": 4020000,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: The base time must be more than zero minutes.",
+     "entries": 7
+    },
+    {
+     "state": "questions_approved",
+     "totalMs": 3420000,
+     "usedMs": 0,
+     "remainingMs": 3420000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 8
+    },
+    {
+     "state": "questions_approved",
+     "totalMs": 3420000,
+     "usedMs": 0,
+     "remainingMs": 3420000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 9
+    },
+    {
+     "state": "questions_approved",
+     "totalMs": 3420000,
+     "usedMs": 0,
+     "remainingMs": 3420000,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: Unknown integrity event.",
+     "entries": 9
+    },
+    {
+     "state": "live",
+     "totalMs": 3420000,
+     "usedMs": 0,
+     "remainingMs": 3420000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 10
+    },
+    {
+     "state": "live",
+     "totalMs": 3420000,
+     "usedMs": 1000,
+     "remainingMs": 3419000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 10
+    },
+    {
+     "state": "live",
+     "totalMs": 3420000,
+     "usedMs": 1000,
+     "remainingMs": 3419000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 11
+    },
+    {
+     "state": "live",
+     "totalMs": 3420000,
+     "usedMs": 1000,
+     "remainingMs": 3419000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 11
+    },
+    {
+     "state": "live",
+     "totalMs": 3420000,
+     "usedMs": 1000,
+     "remainingMs": 3419000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 12
+    },
+    {
+     "state": "live",
+     "totalMs": 3420000,
+     "usedMs": 1500,
+     "remainingMs": 3418500,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 12
+    },
+    {
+     "state": "live",
+     "totalMs": 3420000,
+     "usedMs": 1500,
+     "remainingMs": 3418500,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 12
+    },
+    {
+     "state": "live",
+     "totalMs": 3420000,
+     "usedMs": 1500,
+     "remainingMs": 3418500,
+     "running": true,
+     "pending": true,
+     "error": null,
+     "entries": 13
+    },
+    {
+     "state": "paused",
+     "totalMs": 3420000,
+     "usedMs": 1500,
+     "remainingMs": 3418500,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 15
+    },
+    {
+     "state": "paused",
+     "totalMs": 3420000,
+     "usedMs": 1500,
+     "remainingMs": 3418500,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: You cannot submit now (paused).",
+     "entries": 15
+    },
+    {
+     "state": "paused",
+     "totalMs": 3420000,
+     "usedMs": 1500,
+     "remainingMs": 3418500,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 15
+    },
+    {
+     "state": "live",
+     "totalMs": 3420000,
+     "usedMs": 1500,
+     "remainingMs": 3418500,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 16
+    },
+    {
+     "state": "live",
+     "totalMs": 3420000,
+     "usedMs": 1500,
+     "remainingMs": 3418500,
+     "running": true,
+     "pending": false,
+     "error": "policy_forbidden: Nothing was submitted. Say “submit” first, then “confirm submit”.",
+     "entries": 16
+    },
+    {
+     "state": "live",
+     "totalMs": 3420000,
+     "usedMs": 1500,
+     "remainingMs": 3418500,
+     "running": true,
+     "pending": true,
+     "error": null,
+     "entries": 17
+    },
+    {
+     "state": "live",
+     "totalMs": 3420000,
+     "usedMs": 1510,
+     "remainingMs": 3418490,
+     "running": true,
+     "pending": true,
+     "error": null,
+     "entries": 17
+    },
+    {
+     "state": "submitted",
+     "totalMs": 3420000,
+     "usedMs": 1510,
+     "remainingMs": 3418490,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 18
+    },
+    {
+     "state": "signed_off",
+     "totalMs": 3420000,
+     "usedMs": 1510,
+     "remainingMs": 3418490,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 19
+    }
+   ],
+   "log": [
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "system",
+     "kind": "created",
+     "data": {
+      "title": "T",
+      "examiningBody": "",
+      "mode": "assessment",
+      "baseMinutes": 45,
+      "compensatoryMinutes": 0,
+      "compensatoryRule": "Set by the examiner: 0 minutes. (The default rule of 20 minutes an hour would give 15.)"
+     },
+     "seq": 1,
+     "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+     "hash": "d1d9d0202a33f58ba24b759ca5e60e06fa21d6f362d3ebd8ddae295f5fb91299"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "system",
+     "kind": "question_added",
+     "data": {
+      "question": {
+       "id": "q1",
+       "number": "1",
+       "text": "A",
+       "module": "maths"
+      }
+     },
+     "seq": 2,
+     "prevHash": "d1d9d0202a33f58ba24b759ca5e60e06fa21d6f362d3ebd8ddae295f5fb91299",
+     "hash": "2ce6958bd834a6619a12e13dbb5efa551c4a2188521daa5a0fea610b2bc45a53"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "paper_edited",
+     "data": {
+      "title": "T",
+      "examiningBody": "",
+      "mode": "assessment",
+      "baseMinutes": 50,
+      "compensatoryMinutes": 17,
+      "compensatoryRule": "20 minutes for every hour of the paper: 50 minutes gives 17 extra minutes (rounded up)."
+     },
+     "seq": 3,
+     "prevHash": "2ce6958bd834a6619a12e13dbb5efa551c4a2188521daa5a0fea610b2bc45a53",
+     "hash": "d82ce1717e88f3eb128561fe89412578b3eb455db32a9a1cece492b9d4eb3f32"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "question_added",
+     "data": {
+      "question": {
+       "id": "q2",
+       "number": "2",
+       "text": "B",
+       "marks": 3,
+       "module": "writing"
+      }
+     },
+     "seq": 4,
+     "prevHash": "d82ce1717e88f3eb128561fe89412578b3eb455db32a9a1cece492b9d4eb3f32",
+     "hash": "44f8435205e08b8d5b8d69ef30b777971ce833df8e3b6707aef1d3016bbdd186"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "question_approved",
+     "data": {
+      "id": "q1",
+      "number": "1",
+      "hash": "fa02d69db5a49620221e078231e29d8fd82a68aa05ac4023bdaf49451d4ff3f9"
+     },
+     "seq": 5,
+     "prevHash": "44f8435205e08b8d5b8d69ef30b777971ce833df8e3b6707aef1d3016bbdd186",
+     "hash": "d7750285a46526db7e705f824d75fe83a1522a305508a9461f2408bb560d8801"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "question_removed",
+     "data": {
+      "question": {
+       "id": "q2",
+       "number": "2",
+       "text": "B",
+       "marks": 3,
+       "module": "writing"
+      }
+     },
+     "seq": 6,
+     "prevHash": "d7750285a46526db7e705f824d75fe83a1522a305508a9461f2408bb560d8801",
+     "hash": "5dd4a5cf9d15ca95bdc56447f954c7c5c4b8fc3d212c610549057fc11d8fe06c"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "all_approved",
+     "data": {
+      "count": 1
+     },
+     "seq": 7,
+     "prevHash": "5dd4a5cf9d15ca95bdc56447f954c7c5c4b8fc3d212c610549057fc11d8fe06c",
+     "hash": "322e59629eefcbc4b7e7af4c70645ca33aaa50b319a0ca7ca793ca24e88cf022"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "paper_edited",
+     "data": {
+      "title": "T",
+      "examiningBody": "",
+      "mode": "assessment",
+      "baseMinutes": 50,
+      "compensatoryMinutes": 7,
+      "compensatoryRule": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 17.)"
+     },
+     "seq": 8,
+     "prevHash": "322e59629eefcbc4b7e7af4c70645ca33aaa50b319a0ca7ca793ca24e88cf022",
+     "hash": "978b25182e4e1b194fde818733887f00df7a5ec408e6a0ae2daae71764dfeabd"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "system",
+     "kind": "offline",
+     "data": {
+      "detail": "",
+      "state": "questions_approved"
+     },
+     "seq": 9,
+     "prevHash": "978b25182e4e1b194fde818733887f00df7a5ec408e6a0ae2daae71764dfeabd",
+     "hash": "b93aba517cd489e659c8ed754092238317b7d9bed37a4ccb18a28e0f8985e161"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "start",
+     "data": {
+      "paper": {
+       "title": "T",
+       "examiningBody": "",
+       "mode": "assessment",
+       "baseMinutes": 50,
+       "compensatoryMinutes": 7,
+       "compensatoryRule": "Set by the examiner: 7 minutes. (The default rule of 20 minutes an hour would give 17.)",
+       "questions": [
+        {
+         "id": "q1",
+         "number": "1",
+         "text": "A",
+         "module": "maths"
+        }
+       ]
+      },
+      "question": "q1"
+     },
+     "seq": 10,
+     "prevHash": "b93aba517cd489e659c8ed754092238317b7d9bed37a4ccb18a28e0f8985e161",
+     "hash": "eb668fd33adf6fd11c4ccb31493b86c9ecafe83e3bd467c5099b4e4061f5caf6"
+    },
+    {
+     "ts": 1800003601000,
+     "elapsed": 1000,
+     "actor": "system",
+     "kind": "clock_drift",
+     "data": {
+      "byMs": 3600000,
+      "note": "The device clock and the exam timer disagree (clock changed, or the device slept). The timer was not adjusted."
+     },
+     "seq": 11,
+     "prevHash": "eb668fd33adf6fd11c4ccb31493b86c9ecafe83e3bd467c5099b4e4061f5caf6",
+     "hash": "38c06c7e95599b8fe176ac6afd9e3b06dff23dbabdb7c0d507625ee28cb84c06"
+    },
+    {
+     "ts": 1800000001000,
+     "elapsed": 1000,
+     "actor": "system",
+     "kind": "clock_drift",
+     "data": {
+      "byMs": -3600000,
+      "note": "The device clock and the exam timer disagree (clock changed, or the device slept). The timer was not adjusted."
+     },
+     "seq": 12,
+     "prevHash": "38c06c7e95599b8fe176ac6afd9e3b06dff23dbabdb7c0d507625ee28cb84c06",
+     "hash": "9957f8554d168c12bcd9b109f04d26c2245330231ec408c54839c766456aa7eb"
+    },
+    {
+     "ts": 1800000001500,
+     "elapsed": 1500,
+     "actor": "candidate",
+     "kind": "submit_requested",
+     "data": {
+      "state": "live",
+      "unanswered": [
+       "1"
+      ]
+     },
+     "seq": 13,
+     "prevHash": "9957f8554d168c12bcd9b109f04d26c2245330231ec408c54839c766456aa7eb",
+     "hash": "de66c9648a169e41942e727d8c6a3f0d445b08586c990382534ddfcccb9da634"
+    },
+    {
+     "ts": 1800000001500,
+     "elapsed": 1500,
+     "actor": "candidate",
+     "kind": "submit_cancelled",
+     "data": {
+      "why": "paused"
+     },
+     "seq": 14,
+     "prevHash": "de66c9648a169e41942e727d8c6a3f0d445b08586c990382534ddfcccb9da634",
+     "hash": "62e2a83618ffb1a9b94e3a4b60c1e8971c02203346502665cb670213da1c824e"
+    },
+    {
+     "ts": 1800000001500,
+     "elapsed": 1500,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "pause",
+     "data": {
+      "reason": "ill",
+      "remainingMs": 3418500
+     },
+     "seq": 15,
+     "prevHash": "62e2a83618ffb1a9b94e3a4b60c1e8971c02203346502665cb670213da1c824e",
+     "hash": "a7db56154257697c06c04149d58a468fa87daec0cf2fc47c06c2886fbeb51384"
+    },
+    {
+     "ts": 1800000006500,
+     "elapsed": 6500,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "resume",
+     "data": {
+      "remainingMs": 3418500
+     },
+     "seq": 16,
+     "prevHash": "a7db56154257697c06c04149d58a468fa87daec0cf2fc47c06c2886fbeb51384",
+     "hash": "d5133dae2307e8d39e3c787868a623460c882b722962f6ced871400369f08e35"
+    },
+    {
+     "ts": 1800000006500,
+     "elapsed": 6500,
+     "actor": "candidate",
+     "kind": "submit_requested",
+     "data": {
+      "state": "live",
+      "unanswered": [
+       "1"
+      ]
+     },
+     "seq": 17,
+     "prevHash": "d5133dae2307e8d39e3c787868a623460c882b722962f6ced871400369f08e35",
+     "hash": "cc5b93900073fe9ab4d45df53dbc56760279bbf2fc100f33f1ded05f6be348ed"
+    },
+    {
+     "ts": 1800000006510,
+     "elapsed": 6510,
+     "actor": "candidate",
+     "kind": "submit",
+     "data": {
+      "heads": [
+       {
+        "id": "q1",
+        "ledgerCount": 0,
+        "ledgerHead": "0000000000000000000000000000000000000000000000000000000000000000",
+        "opCount": 0,
+        "opHead": "0000000000000000000000000000000000000000000000000000000000000000"
+       }
+      ],
+      "withheld": []
+     },
+     "seq": 18,
+     "prevHash": "cc5b93900073fe9ab4d45df53dbc56760279bbf2fc100f33f1ded05f6be348ed",
+     "hash": "d8db12eac096de6203446a56ba0a4ad224d6abde5cb997944265d4e7892ef609"
+    },
+    {
+     "ts": 1800000006510,
+     "elapsed": 6510,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "sign_off",
+     "data": {
+      "heads": [
+       {
+        "id": "q1",
+        "ledgerCount": 0,
+        "ledgerHead": "0000000000000000000000000000000000000000000000000000000000000000",
+        "opCount": 0,
+        "opHead": "0000000000000000000000000000000000000000000000000000000000000000"
+       }
+      ],
+      "withheld": []
+     },
+     "seq": 19,
+     "prevHash": "d8db12eac096de6203446a56ba0a4ad224d6abde5cb997944265d4e7892ef609",
+     "hash": "dd4242226b6be2ae47ef9a22e302f5595e8482caec65987d9fdde7d827710d95"
+    }
+   ]
+  },
+  {
+   "name": "short paper: thresholds at or above the total never fire",
+   "paper": {
+    "title": "Quiz",
+    "examiningBody": "X",
+    "mode": "scribe",
+    "baseMinutes": 4,
+    "questions": [
+     {
+      "text": "A",
+      "module": "maths"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "do": "approveQuestion",
+     "args": [
+      "q1",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "start",
+     "args": [
+      "Ms Rao"
+     ]
+    },
+    {
+     "wait": 200000
+    },
+    {
+     "do": "tick"
+    },
+    {
+     "wait": 130000
+    },
+    {
+     "do": "tick"
+    },
+    {
+     "do": "addExtraTime",
+     "args": [
+      3,
+      "reader late",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "tick"
+    },
+    {
+     "wait": 150000
+    },
+    {
+     "do": "tick"
+    },
+    {
+     "wait": 60000
+    },
+    {
+     "do": "tick"
+    },
+    {
+     "do": "pause",
+     "args": [
+      "x",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "resume",
+     "args": [
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "addExtraTime",
+     "args": [
+      1,
+      "y",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "pause",
+     "args": [
+      "x",
+      "Ms Rao"
+     ]
+    },
+    {
+     "wait": 3600000
+    },
+    {
+     "do": "addExtraTime",
+     "args": [
+      1,
+      "z",
+      "Ms Rao"
+     ]
+    },
+    {
+     "do": "resume",
+     "args": [
+      "Ms Rao"
+     ]
+    },
+    {
+     "wait": 120000
+    },
+    {
+     "do": "tick"
+    }
+   ],
+   "start": {
+    "mono": 5000,
+    "wall": 1800000000000
+   },
+   "trace": [
+    {
+     "state": "questions_approved",
+     "totalMs": 360000,
+     "usedMs": 0,
+     "remainingMs": 360000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 4
+    },
+    {
+     "state": "live",
+     "totalMs": 360000,
+     "usedMs": 0,
+     "remainingMs": 360000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 5
+    },
+    {
+     "state": "live",
+     "totalMs": 360000,
+     "usedMs": 200000,
+     "remainingMs": 160000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 6
+    },
+    {
+     "state": "live",
+     "totalMs": 360000,
+     "usedMs": 200000,
+     "remainingMs": 160000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 6
+    },
+    {
+     "state": "live",
+     "totalMs": 360000,
+     "usedMs": 330000,
+     "remainingMs": 30000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 7
+    },
+    {
+     "state": "live",
+     "totalMs": 360000,
+     "usedMs": 330000,
+     "remainingMs": 30000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 7
+    },
+    {
+     "state": "live",
+     "totalMs": 540000,
+     "usedMs": 330000,
+     "remainingMs": 210000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 8
+    },
+    {
+     "state": "live",
+     "totalMs": 540000,
+     "usedMs": 330000,
+     "remainingMs": 210000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 8
+    },
+    {
+     "state": "live",
+     "totalMs": 540000,
+     "usedMs": 480000,
+     "remainingMs": 60000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 9
+    },
+    {
+     "state": "live",
+     "totalMs": 540000,
+     "usedMs": 480000,
+     "remainingMs": 60000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 9
+    },
+    {
+     "state": "time_up",
+     "totalMs": 540000,
+     "usedMs": 540000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 10
+    },
+    {
+     "state": "time_up",
+     "totalMs": 540000,
+     "usedMs": 540000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 10
+    },
+    {
+     "state": "time_up",
+     "totalMs": 540000,
+     "usedMs": 540000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: You cannot pause now (time up).",
+     "entries": 10
+    },
+    {
+     "state": "time_up",
+     "totalMs": 540000,
+     "usedMs": 540000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": "policy_forbidden: You cannot resume now (time up).",
+     "entries": 10
+    },
+    {
+     "state": "live",
+     "totalMs": 600000,
+     "usedMs": 540000,
+     "remainingMs": 60000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 11
+    },
+    {
+     "state": "paused",
+     "totalMs": 600000,
+     "usedMs": 540000,
+     "remainingMs": 60000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 12
+    },
+    {
+     "state": "paused",
+     "totalMs": 600000,
+     "usedMs": 540000,
+     "remainingMs": 60000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 12
+    },
+    {
+     "state": "paused",
+     "totalMs": 660000,
+     "usedMs": 540000,
+     "remainingMs": 120000,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 13
+    },
+    {
+     "state": "live",
+     "totalMs": 660000,
+     "usedMs": 540000,
+     "remainingMs": 120000,
+     "running": true,
+     "pending": false,
+     "error": null,
+     "entries": 15
+    },
+    {
+     "state": "time_up",
+     "totalMs": 660000,
+     "usedMs": 660000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 16
+    },
+    {
+     "state": "time_up",
+     "totalMs": 660000,
+     "usedMs": 660000,
+     "remainingMs": 0,
+     "running": false,
+     "pending": false,
+     "error": null,
+     "entries": 16
+    }
+   ],
+   "log": [
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "system",
+     "kind": "created",
+     "data": {
+      "title": "Quiz",
+      "examiningBody": "X",
+      "mode": "scribe",
+      "baseMinutes": 4,
+      "compensatoryMinutes": 2,
+      "compensatoryRule": "20 minutes for every hour of the paper: 4 minutes gives 2 extra minutes (rounded up)."
+     },
+     "seq": 1,
+     "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+     "hash": "7fdfb1cbd4fc96a4ce64f1d844c55a01c61f5e6d44e030bab7b4e8d3cc06c1f9"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "system",
+     "kind": "question_added",
+     "data": {
+      "question": {
+       "id": "q1",
+       "number": "1",
+       "text": "A",
+       "module": "maths"
+      }
+     },
+     "seq": 2,
+     "prevHash": "7fdfb1cbd4fc96a4ce64f1d844c55a01c61f5e6d44e030bab7b4e8d3cc06c1f9",
+     "hash": "2cb55b8dc50e20459d184b0f7dc05cc8882b2848a1c77e672c2ac5b5ea081413"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "question_approved",
+     "data": {
+      "id": "q1",
+      "number": "1",
+      "hash": "fa02d69db5a49620221e078231e29d8fd82a68aa05ac4023bdaf49451d4ff3f9"
+     },
+     "seq": 3,
+     "prevHash": "2cb55b8dc50e20459d184b0f7dc05cc8882b2848a1c77e672c2ac5b5ea081413",
+     "hash": "729dd056b310e429775c925e3ac9338cd6ed6bb7d39712a987917df072f296ea"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "all_approved",
+     "data": {
+      "count": 1
+     },
+     "seq": 4,
+     "prevHash": "729dd056b310e429775c925e3ac9338cd6ed6bb7d39712a987917df072f296ea",
+     "hash": "2bb57767b3f005c4f82d4471f76c97a61ff8f0e0038a144219166066f8b6fec4"
+    },
+    {
+     "ts": 1800000000000,
+     "elapsed": 0,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "start",
+     "data": {
+      "paper": {
+       "title": "Quiz",
+       "examiningBody": "X",
+       "mode": "scribe",
+       "baseMinutes": 4,
+       "compensatoryMinutes": 2,
+       "compensatoryRule": "20 minutes for every hour of the paper: 4 minutes gives 2 extra minutes (rounded up).",
+       "questions": [
+        {
+         "id": "q1",
+         "number": "1",
+         "text": "A",
+         "module": "maths"
+        }
+       ]
+      },
+      "question": "q1"
+     },
+     "seq": 5,
+     "prevHash": "2bb57767b3f005c4f82d4471f76c97a61ff8f0e0038a144219166066f8b6fec4",
+     "hash": "3d07a7d6ff497ef260dbfbbee98f09d55d8123bb219ae76d8abe9fb812cca56d"
+    },
+    {
+     "ts": 1800000200000,
+     "elapsed": 200000,
+     "actor": "system",
+     "kind": "time_warning",
+     "data": {
+      "thresholds": [
+       "5",
+       "half"
+      ],
+      "remainingMs": 160000
+     },
+     "seq": 6,
+     "prevHash": "3d07a7d6ff497ef260dbfbbee98f09d55d8123bb219ae76d8abe9fb812cca56d",
+     "hash": "ae84841ff5882f1f0929032ca195eb3ca7ecd208972ff04e1b5cf4f55501452a"
+    },
+    {
+     "ts": 1800000330000,
+     "elapsed": 330000,
+     "actor": "system",
+     "kind": "time_warning",
+     "data": {
+      "thresholds": [
+       "1"
+      ],
+      "remainingMs": 30000
+     },
+     "seq": 7,
+     "prevHash": "ae84841ff5882f1f0929032ca195eb3ca7ecd208972ff04e1b5cf4f55501452a",
+     "hash": "869dd50b950f580b58e8610fd9517dbfcc35397c24a257b4493ba87bc5e505db"
+    },
+    {
+     "ts": 1800000330000,
+     "elapsed": 330000,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "extra_time",
+     "data": {
+      "minutes": 3,
+      "reason": "reader late",
+      "from": "live",
+      "remainingMs": 210000
+     },
+     "seq": 8,
+     "prevHash": "869dd50b950f580b58e8610fd9517dbfcc35397c24a257b4493ba87bc5e505db",
+     "hash": "63c6b6aa60d45e3c2d00ad1f6c7b419bcc8fc432b2028140b1d4444c5ff499ca"
+    },
+    {
+     "ts": 1800000480000,
+     "elapsed": 480000,
+     "actor": "system",
+     "kind": "time_warning",
+     "data": {
+      "thresholds": [
+       "1"
+      ],
+      "remainingMs": 60000
+     },
+     "seq": 9,
+     "prevHash": "63c6b6aa60d45e3c2d00ad1f6c7b419bcc8fc432b2028140b1d4444c5ff499ca",
+     "hash": "5e19d8b97a01b4458e2f4fd4fd4d01535dcbee3ad41d3c5f35d457fedc1e79ba"
+    },
+    {
+     "ts": 1800000540000,
+     "elapsed": 540000,
+     "actor": "system",
+     "kind": "time_up",
+     "data": {
+      "submitted": false
+     },
+     "seq": 10,
+     "prevHash": "5e19d8b97a01b4458e2f4fd4fd4d01535dcbee3ad41d3c5f35d457fedc1e79ba",
+     "hash": "d449d0f0b39a7397c85df4ed1292512338d120839781ded3a83984113501c76b"
+    },
+    {
+     "ts": 1800000540000,
+     "elapsed": 540000,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "extra_time",
+     "data": {
+      "minutes": 1,
+      "reason": "y",
+      "from": "time_up",
+      "remainingMs": 60000
+     },
+     "seq": 11,
+     "prevHash": "d449d0f0b39a7397c85df4ed1292512338d120839781ded3a83984113501c76b",
+     "hash": "ff51326ad035775484823aca19fb9fef50c3845a2b933b788bcb416473c1ad03"
+    },
+    {
+     "ts": 1800000540000,
+     "elapsed": 540000,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "pause",
+     "data": {
+      "reason": "x",
+      "remainingMs": 60000
+     },
+     "seq": 12,
+     "prevHash": "ff51326ad035775484823aca19fb9fef50c3845a2b933b788bcb416473c1ad03",
+     "hash": "3fc3dcd5709c92c3a542ed66662726c920ea87d20bebedb7db618f2a78b748b4"
+    },
+    {
+     "ts": 1800004140000,
+     "elapsed": 4140000,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "extra_time",
+     "data": {
+      "minutes": 1,
+      "reason": "z",
+      "from": "paused",
+      "remainingMs": 120000
+     },
+     "seq": 13,
+     "prevHash": "3fc3dcd5709c92c3a542ed66662726c920ea87d20bebedb7db618f2a78b748b4",
+     "hash": "8394eac538b71092c3e0f57553efda12d6c19ddfad7403c0cb701a9194099bf2"
+    },
+    {
+     "ts": 1800004140000,
+     "elapsed": 4140000,
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "kind": "resume",
+     "data": {
+      "remainingMs": 120000
+     },
+     "seq": 14,
+     "prevHash": "8394eac538b71092c3e0f57553efda12d6c19ddfad7403c0cb701a9194099bf2",
+     "hash": "4ba288fc1ca45ec0ccc5f53c0c60ab7b9e3f3f63cf5ac9eb24ba4cf9e7919fa9"
+    },
+    {
+     "ts": 1800004140000,
+     "elapsed": 4140000,
+     "actor": "system",
+     "kind": "time_warning",
+     "data": {
+      "thresholds": [
+       "10"
+      ],
+      "remainingMs": 120000
+     },
+     "seq": 15,
+     "prevHash": "4ba288fc1ca45ec0ccc5f53c0c60ab7b9e3f3f63cf5ac9eb24ba4cf9e7919fa9",
+     "hash": "a27fbcc526e9d6ee6be81131a67b6ebbb988322ea6af9bd01072e603c1eed1c9"
+    },
+    {
+     "ts": 1800004260000,
+     "elapsed": 4260000,
+     "actor": "system",
+     "kind": "time_up",
+     "data": {
+      "submitted": false
+     },
+     "seq": 16,
+     "prevHash": "a27fbcc526e9d6ee6be81131a67b6ebbb988322ea6af9bd01072e603c1eed1c9",
+     "hash": "6bd26508a998ea9b81a94cc4b81d18142bb300419b8542e2110df7b5ad155344"
+    }
+   ]
+  }
+ ]
+}

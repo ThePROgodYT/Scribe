@@ -1,4 +1,4 @@
-.PHONY: test web-test backend-test dev typecheck backend-setup backend-deps backend
+.PHONY: test web-test backend-test sql-test dev typecheck backend-setup backend-deps backend
 
 # Python used to create the venv. Override on Windows if needed: make backend-setup PY="py -3.12"
 PY ?= python
@@ -18,6 +18,10 @@ backend-test:
 	$(need_venv)
 	cd backend && "$(BPY)" -m pytest -q
 
+# Optional: the Supabase migration on an in-process Postgres (PGlite). Downloads one npm package the first time.
+sql-test:
+	cd supabase/tests && npm ci && npm test
+
 typecheck:
 	cd web && npx tsc --noEmit
 
@@ -32,7 +36,8 @@ backend-deps:
 	$(need_venv)
 	"$(BPY)" -m pip install -r backend/requirements.txt
 
-# Bound to loopback only. Do not expose this service on a public interface.
+# Bound to loopback only. Do not expose this service on a public interface. One process only: a second worker
+# would keep a second exam clock. Exam calls also need SCRIBE_EXAMINER_SECRET (see backend/README.md).
 backend:
 	$(need_venv)
 	cd backend && "$(BPY)" -m uvicorn app.main:app --host 127.0.0.1 --port 8000

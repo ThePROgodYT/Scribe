@@ -580,8 +580,7 @@ export function unitsCheck(st: PhysState): Check {
   for (let i = 0; i < lines.length; i++) {
     const r = checkDimensions(lines[i].expr, env);
     if (!r.ok) {
-      const unknown = /^No unit is known/.test(r.detail);
-      return { checker: 'units.dimensions@1', verdict: unknown ? 'unchecked' : 'invalid', detail: `Equation ${i + 1}: ${r.detail}` };
+      return { checker: 'units.dimensions@1', verdict: r.unchecked ? 'unchecked' : 'invalid', detail: `Equation ${i + 1}: ${r.detail}` };
     }
     parts.push(`${toPlain(lines[i].expr)} [${formatUnit(r.dim)}]`);
   }

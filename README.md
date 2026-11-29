@@ -44,7 +44,8 @@ Press **Play next step** for each line (16 steps).
 ## Test
 
 ```bash
-make test          # or: cd web && npm test
+make test          # web (vitest) and backend (pytest)
+make sql-test      # optional: the Supabase migration on in-process Postgres (PGlite)
 ```
 
 ## Status
@@ -61,7 +62,8 @@ make test          # or: cd web && npm test
 | M8 Demo 5 Writing (self-correction, headings/paragraphs/list from your words, simulated polish with a claim-diff meaning lock, held T3 changes, a 150-word cut plan you approve cut by cut, Markdown + HTML export) | Built, with parser golden and false-positive tests, a 50-pair claim-diff mutation table (each pair both ways), random (fuzz) checks, grounding-forgery tests in both exam modes a UI click-through in all three modes and a run of the whole demo script in headless Edge (practice and scribe). Polish is a **simulator with fixed rules, not an AI model**; the claim diff is a word-level heuristic |
 | M9 Exam flow + exports (examiner console stub, candidate view, session clock with compensatory time, locked exam sessions, integrity events, hash-chained answer bundle and verifier, answer script / transcript / report, LaTeX, HTML, Markdown and AIR JSON in the browser, DOCX and PDF through the export service, scripted exam demo) | Built and tested: 1171 vitest tests and 147 pytest tests, plus a run in headless Edge (all 5 demos in all 3 modes with their full scripts, the whole exam script, 90 real exports opened and checked, with real Word equations and figures in DOCX and PDF). The QR code on the answer script is **not** built |
 | Backend: export service (FastAPI + Pandoc + Typst: DOCX with real equations, PDF) | Built and tested (see `backend/README.md`) |
-| Backend: SymPy cross-check, Ed25519 policy tokens, Supabase migration | Planned |
+| M10 Backend trust layer (SQLite behind a repository with append-only and exam-guard triggers, Python ports of the hash chains, policy and exam clock checked against shared vectors, Ed25519 policy tokens, SymPy checks in killable workers, signed record) | Built and tested; **no page uses it yet** (M11). The server checks citations, not full grounding (see `backend/README.md`) |
+| Supabase migration (`supabase/migrations/001_init.sql`) | Written; tested on in-process Postgres 17.5 (PGlite) with a stand-in auth schema; never applied to a real Supabase |
 
 ### What is real vs stubbed right now
 
@@ -81,7 +83,12 @@ make test          # or: cd web && npm test
   "Simulated polish (fixed rules, no AI model)" is a handful of string rules (fillers, doubled function words, a/an, a few
   agreement and spelling fixes, capital letter and full stop) plus ONE deliberately unsafe rule ("many farmers" -> "most farmers")
   that exists so the meaning lock can be seen working. It says so everywhere it shows up.
-- **Not built yet:** the SymPy backend cross-check, signed exam tokens, examiner login, and a QR code on the answer script (see M9 below).
+- **Backend (M10), real:** server-fixed modes, signed and revocable policy tokens checked on every exam call, separate examiner and candidate
+  authority, server-held clock, append-only storage refused by the database itself, SymPy verdicts with a hard 2 s budget, a signed record the
+  TypeScript verifier accepts. **Not established by the server:** that an answer is what the words compile to (the compiler runs only in the
+  client), or that the ledger holds what was really said. **Stand-in:** the examiner is whoever holds `SCRIBE_EXAMINER_SECRET`.
+- **Not built yet:** the web app talking to the M10 backend (exams in the page still run offline, unsigned), examiner accounts, the Claude parse
+  path, and a QR code on the answer script (see M9 below).
 
 ### What grounding guarantees in scribe and assessment modes
 
@@ -99,7 +106,7 @@ registered rule rolls the whole group back. The T0/T1 label and the citation are
 It does **not** guarantee:
 
 - that the ledger holds what was really said. The client is trusted to append to it and to hold the mode, until the
-  signed backend exists. Hashes detect edits to a log, not a client that rebuilds the whole log;
+  page uses the signed backend (M10, not wired yet). Hashes detect edits to a log, not a client that rebuilds the whole log;
 - that the parser understood correctly. It shows the content follows deterministically from the words;
 - that a voice edit on "it" targeted the right object (explicit names are checked);
 - op labels, node ids and ordering, which are audit or layout data. Labels are hashed but not grounded.
@@ -223,7 +230,7 @@ random repair markers: output words + struck words + marker words = dictated wor
 - A block removed behind the module's back (a direct store delete) is not refused at that moment; the remaining blocks are then
   withheld because the answer no longer matches the words, but nothing stops the delete itself.
 - The word count in the toolbar is shown in every mode (it is an exact count, not feedback on content). Ledger trust is as
-  everywhere else: the client is trusted to hold the real words until the signed backend exists.
+  everywhere else: the client is trusted to hold the real words until the page uses the signed backend (M10, not wired yet).
 
 ### Code demo (M7): what is checked, and what is not
 
@@ -269,7 +276,7 @@ It is a sample, not a proof of equivalence.
 
 ```bash
 make backend-setup      # once: backend/.venv + requirements
-make backend            # http://127.0.0.1:8000  (bind to 127.0.0.1 only; there is no authentication)
+make backend            # http://127.0.0.1:8000  (bind to 127.0.0.1 only; exports need no authentication; exam calls need SCRIBE_EXAMINER_SECRET, see backend/README.md)
 ```
 
 Port 8000 may belong to something else on your machine. Run SCRIBE's service on a free port and tell the page where it is:
@@ -319,7 +326,7 @@ does not show.
 
 ### Known weaknesses (M9)
 
-- The exam lock stops every path through the program's API; it cannot stop someone who edits the program in the browser. That needs the signed backend.
+- The exam lock stops every path through the program's API; it cannot stop someone who edits the program in the browser. That needs the page to use the signed backend (M10, not wired yet).
 - Integrity events are what the browser reports: window blur and focus, page hidden, offline and online, and a change of input source for words typed or
   spoken in the app. A keyboard dictation tool outside the page cannot be seen. In headless Edge a real tab switch was logged as "lost focus", but
   "regained" needs the page to be both visible and focused and headless Edge never reported focus back, so that half was only tested with synthetic events.

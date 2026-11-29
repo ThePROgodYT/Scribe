@@ -5,6 +5,8 @@ uvicorn==0.55.0
 pypandoc_binary==1.17
 typst==0.15.2
 fonttools==4.63.0
+cryptography==50.0.2
+sympy==1.14.0
 # Tests only
 pytest==9.2.0
 httpx==0.29.0

@@ -1,4 +1,4 @@
-"""SCRIBE export service (M9). Run: uvicorn app.main:app --host 127.0.0.1 --port 8000
+"""SCRIBE backend: exports (M9) and the trust layer (M10). Run: uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Document content is never logged: no request bodies, no pandoc/typst stderr, no exception text
 containing student input.
@@ -6,6 +6,7 @@ containing student input.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import threading
 import unicodedata
@@ -22,24 +23,33 @@ from .config import LIMITS, cors_origins
 from .errors import ProblemError
 from .export import export
 from .models import ExportRequest
+from .trust.api import router as trust_router
+from .trust.repo import StorageRefused
 
 PROBLEM = "application/problem+json"
 
-app = FastAPI(title="SCRIBE export service", version="0.1.0", docs_url="/docs", redoc_url=None)
+app = FastAPI(title="SCRIBE backend", version="0.2.0", docs_url="/docs", redoc_url=None)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins(),
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Scribe-Policy", "X-Scribe-Examiner", "X-Scribe-Document-Key", "Idempotency-Key"],
     expose_headers=["Content-Disposition", "X-Content-SHA256"],
     max_age=600,
 )
 
 
+class ProblemResponse(JSONResponse):
+    """ASCII on the wire, so a lone surrogate echoed in a field name cannot break the error itself."""
+    media_type = PROBLEM
+
+    def render(self, content) -> bytes:
+        return json.dumps(content, ensure_ascii=True, allow_nan=False).encode("ascii")
+
+
 def problem(status: int, code: str, title: str, detail: str, **extra) -> JSONResponse:
-    return JSONResponse(ProblemError(status, code, title, detail, **extra).body(), status_code=status,
-                        media_type=PROBLEM)
+    return ProblemResponse(ProblemError(status, code, title, detail, **extra).body(), status_code=status)
 
 
 class _TooLarge(Exception):
@@ -55,7 +65,7 @@ class BodyLimitMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope["method"] not in ("POST", "PUT", "PATCH"):
             return await self.app(scope, receive, send)
-        limit = LIMITS.max_request_bytes
+        limit = LIMITS.max_request_bytes if scope["path"].startswith("/v1/exports") else LIMITS.max_api_bytes
         declared = dict(scope["headers"]).get(b"content-length")
         too_big = problem(413, "payload_too_large", "Request too large",
                           f"Request body is larger than {limit} bytes.")
@@ -98,7 +108,7 @@ app.add_middleware(BodyLimitMiddleware)
 
 @app.exception_handler(ProblemError)
 async def _problem(_: Request, e: ProblemError):
-    return JSONResponse(e.body(), status_code=e.status, media_type=PROBLEM)
+    return ProblemResponse(e.body(), status_code=e.status)
 
 
 @app.exception_handler(RequestValidationError)
@@ -125,9 +135,17 @@ async def _deep(_: Request, e: RecursionError):
     return problem(422, "validation_error", "Request validation failed", "JSON is nested too deeply.")
 
 
+@app.exception_handler(StorageRefused)
+async def _storage(_: Request, e: StorageRefused):
+    # A database trigger stopped a write that the validators had let through.
+    return problem(403, "policy_forbidden", "Not allowed", "The database refused this write.", reason="storage_refused")
+
+
 @app.exception_handler(Exception)
-async def _unexpected(_: Request, e: Exception):
+async def _unexpected(request: Request, e: Exception):
     # Deliberately no message and no traceback: they could quote document content.
+    if not request.url.path.startswith("/v1/exports"):
+        return problem(500, "internal_error", "Unexpected error", "The call failed and nothing was stored.")
     return problem(500, "export_failed", "Export failed", "Unexpected error while exporting.")
 
 
@@ -145,6 +163,9 @@ def health():
     pandoc_version, api = tools.pandoc_info()
     return {"status": "ok", "pandoc": {"version": pandoc_version, "api_version": api},
             "typst": tools.typst_info()}
+
+
+app.include_router(trust_router)
 
 
 @app.post("/v1/exports")

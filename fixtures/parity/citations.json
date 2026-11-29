@@ -1,0 +1,1748 @@
+{
+ "generatedBy": "web/src/core/air/parity.test.ts",
+ "ledger": [
+  {
+   "seq": 1,
+   "ts": 1,
+   "layer": "L1",
+   "source": "keyboard text",
+   "kind": "dictation",
+   "text": "x squared plus one",
+   "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+   "hash": "841dde5bc1343365c55deb3994f3437dac53df868bfd1b5daac4942bd0960899"
+  },
+  {
+   "seq": 2,
+   "ts": 2,
+   "layer": "L1",
+   "source": "keyboard text",
+   "kind": "dictation",
+   "text": "😀அக",
+   "prevHash": "841dde5bc1343365c55deb3994f3437dac53df868bfd1b5daac4942bd0960899",
+   "hash": "f5ec499161d298a07be868c58fe2f9f451bf76a537d1fbe84757498f4a660fa5"
+  }
+ ],
+ "cases": [
+  {
+   "name": "ok",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": null
+  },
+  {
+   "name": "ok two",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        18
+       ]
+      },
+      {
+       "id": 2,
+       "span": [
+        0,
+        4
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": null
+  },
+  {
+   "name": "no words",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites no words"
+  },
+  {
+   "name": "not an array",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": "1",
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites no words"
+  },
+  {
+   "name": "missing entry",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 3,
+       "span": [
+        0,
+        1
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites Layer A #3, which does not exist"
+  },
+  {
+   "name": "entry 0",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 0,
+       "span": [
+        0,
+        1
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites Layer A #0, which does not exist"
+  },
+  {
+   "name": "entry -1",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": -1,
+       "span": [
+        0,
+        1
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites Layer A #-1, which does not exist"
+  },
+  {
+   "name": "entry 1.5",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1.5,
+       "span": [
+        0,
+        1
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites Layer A #1.5, which does not exist"
+  },
+  {
+   "name": "past the end",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        19
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites a span outside Layer A #1"
+  },
+  {
+   "name": "utf-16 end",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 2,
+       "span": [
+        0,
+        4
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": null
+  },
+  {
+   "name": "past utf-16 end",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 2,
+       "span": [
+        0,
+        5
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites a span outside Layer A #2"
+  },
+  {
+   "name": "empty span",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        2,
+        2
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites a span outside Layer A #1"
+  },
+  {
+   "name": "backwards",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        3,
+        2
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites a span outside Layer A #1"
+  },
+  {
+   "name": "negative",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        -1,
+        2
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites a span outside Layer A #1"
+  },
+  {
+   "name": "fraction",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        1.5
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites a span outside Layer A #1"
+  },
+  {
+   "name": "string span",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        "0",
+        1
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites a span outside Layer A #1"
+  },
+  {
+   "name": "null span",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": null
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites a span outside Layer A #1"
+  },
+  {
+   "name": "no span",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites a span outside Layer A #1"
+  },
+  {
+   "name": "short span",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites a span outside Layer A #1"
+  },
+  {
+   "name": "bool span",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        false,
+        true
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites a span outside Layer A #1"
+  },
+  {
+   "name": "second bad",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        1
+       ]
+      },
+      {
+       "id": 2,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it cites a span outside Layer A #2"
+  },
+  {
+   "name": "source extra",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        1
+       ]
+      }
+     ],
+     "transform": "T0",
+     "note": "x"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "its source record has unknown fields"
+  },
+  {
+   "name": "T2",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        1
+       ]
+      }
+     ],
+     "transform": "T2"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "its source is classed T2"
+  },
+  {
+   "name": "T4",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        1
+       ]
+      }
+     ],
+     "transform": "T4"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "its source is classed T4"
+  },
+  {
+   "name": "t0",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        1
+       ]
+      }
+     ],
+     "transform": "t0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "its source is classed t0"
+  },
+  {
+   "name": "T1",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        1
+       ]
+      }
+     ],
+     "transform": "T1"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": null
+  },
+  {
+   "name": "ai",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1,
+    "aiTouched": true
+   },
+   "want": "it is AI-touched"
+  },
+  {
+   "name": "ai false",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1,
+    "aiTouched": false
+   },
+   "want": null
+  },
+  {
+   "name": "ai empty array",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1,
+    "aiTouched": []
+   },
+   "want": "it is AI-touched"
+  },
+  {
+   "name": "ai zero",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1,
+    "aiTouched": 0
+   },
+   "want": null
+  },
+  {
+   "name": "ai empty string",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1,
+    "aiTouched": ""
+   },
+   "want": null
+  },
+  {
+   "name": "unknown field",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1,
+    "hint": "use parts"
+   },
+   "want": "it has an unknown field \"hint\""
+  },
+  {
+   "name": "bad id",
+   "node": {
+    "id": "N_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "its id, parent or order is malformed"
+  },
+  {
+   "name": "id newline",
+   "node": {
+    "id": "n_a\n",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "its id, parent or order is malformed"
+  },
+  {
+   "name": "id arabic digit",
+   "node": {
+    "id": "n_٣",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "its id, parent or order is malformed"
+  },
+  {
+   "name": "bad parent",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": "x",
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "its id, parent or order is malformed"
+  },
+  {
+   "name": "good parent",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": "n_p",
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": null
+  },
+  {
+   "name": "bad order",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "b1",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "its id, parent or order is malformed"
+  },
+  {
+   "name": "order newline",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a1\n",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "its id, parent or order is malformed"
+  },
+  {
+   "name": "order tamil digit",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a௧",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "its id, parent or order is malformed"
+  },
+  {
+   "name": "claims",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [
+     "c1"
+    ],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "it carries claims outside its payload"
+  },
+  {
+   "name": "bad derived",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [
+     "n_b",
+     "bad"
+    ],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": "its derived_from edges are malformed"
+  },
+  {
+   "name": "good derived",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [
+     "n_b"
+    ],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "want": null
+  },
+  {
+   "name": "lang",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1,
+    "lang": {
+     "source": "ta",
+     "render": "en"
+    }
+   },
+   "want": null
+  },
+  {
+   "name": "original",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "x"
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        9
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1,
+    "original": {
+     "text": "x"
+    }
+   },
+   "want": null
+  }
+ ]
+}

@@ -1,0 +1,2480 @@
+{
+ "generatedBy": "web/src/core/air/parity.test.ts",
+ "units": {
+  "v": {
+   "M": 0,
+   "L": 1,
+   "T": -1
+  },
+  "u": {
+   "M": 0,
+   "L": 1,
+   "T": -1
+  },
+  "x": {
+   "M": 0,
+   "L": 1,
+   "T": 0
+  },
+  "t": {
+   "M": 0,
+   "L": 0,
+   "T": 1
+  },
+  "m": {
+   "M": 1,
+   "L": 0,
+   "T": 0
+  },
+  "a": {
+   "M": 0,
+   "L": 1,
+   "T": -2
+  },
+  "F": {
+   "M": 1,
+   "L": 1,
+   "T": -2
+  },
+  "N": {
+   "M": 1,
+   "L": 1,
+   "T": -2
+  },
+  "theta": {
+   "M": 0,
+   "L": 0,
+   "T": 0
+  },
+  "mu": {
+   "M": 0,
+   "L": 0,
+   "T": 0
+  }
+ },
+ "cases": [
+  {
+   "name": "v = 0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "num",
+     "v": 0
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "0 = v",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "num",
+     "v": 0
+    },
+    "rhs": {
+     "k": "sym",
+     "name": "v"
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "0 = 0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "num",
+     "v": 0
+    },
+    "rhs": {
+     "k": "num",
+     "v": 0
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "0",
+   "expr": {
+    "k": "num",
+    "v": 0
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = -0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "neg",
+     "arg": {
+      "k": "num",
+      "v": 0
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = --0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "neg",
+     "arg": {
+      "k": "neg",
+      "arg": {
+       "k": "num",
+       "v": 0
+      }
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = v + 0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "sym",
+       "name": "v"
+      },
+      {
+       "k": "num",
+       "v": 0
+      }
+     ]
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = 0 + v",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "sym",
+       "name": "v"
+      }
+     ]
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = 0 + v + 0 + u",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "sym",
+       "name": "v"
+      },
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "sym",
+       "name": "u"
+      }
+     ]
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v + 0 = v + 0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "sym",
+       "name": "v"
+      },
+      {
+       "k": "num",
+       "v": 0
+      }
+     ]
+    },
+    "rhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "sym",
+       "name": "v"
+      },
+      {
+       "k": "num",
+       "v": 0
+      }
+     ]
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "F - N = 0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "sym",
+       "name": "F"
+      },
+      {
+       "k": "neg",
+       "arg": {
+        "k": "sym",
+        "name": "N"
+       }
+      }
+     ]
+    },
+    "rhs": {
+     "k": "num",
+     "v": 0
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "F = 0 + 0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "F"
+    },
+    "rhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "num",
+       "v": 0
+      }
+     ]
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "F = 0 - 0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "F"
+    },
+    "rhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "neg",
+       "arg": {
+        "k": "num",
+        "v": 0
+       }
+      }
+     ]
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = 0 m",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "mul",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "sym",
+       "name": "m"
+      }
+     ]
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = m 0 t",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "mul",
+     "args": [
+      {
+       "k": "sym",
+       "name": "m"
+      },
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "sym",
+       "name": "t"
+      }
+     ]
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = 0 x 5",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "mul",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "num",
+       "v": 5
+      }
+     ]
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = 0 / t",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "div",
+     "num": {
+      "k": "num",
+      "v": 0
+     },
+     "den": {
+      "k": "sym",
+      "name": "t"
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = 0 m / t",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "div",
+     "num": {
+      "k": "mul",
+      "args": [
+       {
+        "k": "num",
+        "v": 0
+       },
+       {
+        "k": "sym",
+        "name": "m"
+       }
+      ]
+     },
+     "den": {
+      "k": "sym",
+      "name": "t"
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = x/t + 0 m",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "div",
+       "num": {
+        "k": "sym",
+        "name": "x"
+       },
+       "den": {
+        "k": "sym",
+        "name": "t"
+       }
+      },
+      {
+       "k": "mul",
+       "args": [
+        {
+         "k": "num",
+         "v": 0
+        },
+        {
+         "k": "sym",
+         "name": "m"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = 0 (x + x)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "mul",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "add",
+       "args": [
+        {
+         "k": "sym",
+         "name": "x"
+        },
+        {
+         "k": "sym",
+         "name": "x"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = 0^2",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "pow",
+     "base": {
+      "k": "num",
+      "v": 0
+     },
+     "exp": {
+      "k": "num",
+      "v": 2
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = sqrt 0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "fn",
+     "name": "sqrt",
+     "arg": {
+      "k": "num",
+      "v": 0
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = d/dt 0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "deriv",
+     "body": {
+      "k": "num",
+      "v": 0
+     },
+     "v": "t"
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = d/dt (x + 0)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "deriv",
+     "body": {
+      "k": "add",
+      "args": [
+       {
+        "k": "sym",
+        "name": "x"
+       },
+       {
+        "k": "num",
+        "v": 0
+       }
+      ]
+     },
+     "v": "t"
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "x = integral of 0 dt (a constant of any unit)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "x"
+    },
+    "rhs": {
+     "k": "int",
+     "body": {
+      "k": "num",
+      "v": 0
+     },
+     "v": "t"
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "sin 0",
+   "expr": {
+    "k": "fn",
+    "name": "sin",
+    "arg": {
+     "k": "num",
+     "v": 0
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "mu = cos 0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "mu"
+    },
+    "rhs": {
+     "k": "fn",
+     "name": "cos",
+     "arg": {
+      "k": "num",
+      "v": 0
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "mu = sin(0 m)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "mu"
+    },
+    "rhs": {
+     "k": "fn",
+     "name": "sin",
+     "arg": {
+      "k": "mul",
+      "args": [
+       {
+        "k": "num",
+        "v": 0
+       },
+       {
+        "k": "sym",
+        "name": "m"
+       }
+      ]
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "mu = sin(theta + 0)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "mu"
+    },
+    "rhs": {
+     "k": "fn",
+     "name": "sin",
+     "arg": {
+      "k": "add",
+      "args": [
+       {
+        "k": "sym",
+        "name": "theta"
+       },
+       {
+        "k": "num",
+        "v": 0
+       }
+      ]
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "mu = x^0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "mu"
+    },
+    "rhs": {
+     "k": "pow",
+     "base": {
+      "k": "sym",
+      "name": "x"
+     },
+     "exp": {
+      "k": "num",
+      "v": 0
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "mu = 2^(0 t)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "mu"
+    },
+    "rhs": {
+     "k": "pow",
+     "base": {
+      "k": "num",
+      "v": 2
+     },
+     "exp": {
+      "k": "mul",
+      "args": [
+       {
+        "k": "num",
+        "v": 0
+       },
+       {
+        "k": "sym",
+        "name": "t"
+       }
+      ]
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = 5",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "num",
+     "v": 5
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "5 = v",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "num",
+     "v": 5
+    },
+    "rhs": {
+     "k": "sym",
+     "name": "v"
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v + 1",
+   "expr": {
+    "k": "add",
+    "args": [
+     {
+      "k": "sym",
+      "name": "v"
+     },
+     {
+      "k": "num",
+      "v": 1
+     }
+    ]
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = v + 1",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "sym",
+       "name": "v"
+      },
+      {
+       "k": "num",
+       "v": 1
+      }
+     ]
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = v + 0 + 1",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "sym",
+       "name": "v"
+      },
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "num",
+       "v": 1
+      }
+     ]
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "0 + v + t",
+   "expr": {
+    "k": "add",
+    "args": [
+     {
+      "k": "num",
+      "v": 0
+     },
+     {
+      "k": "sym",
+      "name": "v"
+     },
+     {
+      "k": "sym",
+      "name": "t"
+     }
+    ]
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = t + 0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "sym",
+       "name": "t"
+      },
+      {
+       "k": "num",
+       "v": 0
+      }
+     ]
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = 1e-9",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "num",
+     "v": 1e-9
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = 0 + 5",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "num",
+       "v": 5
+      }
+     ]
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = 1 - 1 (not a literal zero)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "num",
+       "v": 1
+      },
+      {
+       "k": "neg",
+       "arg": {
+        "k": "num",
+        "v": 1
+       }
+      }
+     ]
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = x - x (not a literal zero)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "sym",
+       "name": "x"
+      },
+      {
+       "k": "neg",
+       "arg": {
+        "k": "sym",
+        "name": "x"
+       }
+      }
+     ]
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = mu (a symbol is never assumed zero)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "sym",
+     "name": "mu"
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = 5 x 2",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "mul",
+     "args": [
+      {
+       "k": "num",
+       "v": 5
+      },
+      {
+       "k": "num",
+       "v": 2
+      }
+     ]
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = sin 0 (not a literal zero)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "fn",
+     "name": "sin",
+     "arg": {
+      "k": "num",
+      "v": 0
+     }
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = cos 0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "fn",
+     "name": "cos",
+     "arg": {
+      "k": "num",
+      "v": 0
+     }
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = x^0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "pow",
+     "base": {
+      "k": "sym",
+      "name": "x"
+     },
+     "exp": {
+      "k": "num",
+      "v": 0
+     }
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "x^(0 t) keeps the symbolic-power rule",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "sym",
+     "name": "x"
+    },
+    "exp": {
+     "k": "mul",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "sym",
+       "name": "t"
+      }
+     ]
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = 0 (x + t)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "mul",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "add",
+       "args": [
+        {
+         "k": "sym",
+         "name": "x"
+        },
+        {
+         "k": "sym",
+         "name": "t"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = (x + t) 0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "mul",
+     "args": [
+      {
+       "k": "add",
+       "args": [
+        {
+         "k": "sym",
+         "name": "x"
+        },
+        {
+         "k": "sym",
+         "name": "t"
+        }
+       ]
+      },
+      {
+       "k": "num",
+       "v": 0
+      }
+     ]
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = 0 sin x",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "mul",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "fn",
+       "name": "sin",
+       "arg": {
+        "k": "sym",
+        "name": "x"
+       }
+      }
+     ]
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "0 / (x + t)",
+   "expr": {
+    "k": "div",
+    "num": {
+     "k": "num",
+     "v": 0
+    },
+    "den": {
+     "k": "add",
+     "args": [
+      {
+       "k": "sym",
+       "name": "x"
+      },
+      {
+       "k": "sym",
+       "name": "t"
+      }
+     ]
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "0 = x + t",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "num",
+     "v": 0
+    },
+    "rhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "sym",
+       "name": "x"
+      },
+      {
+       "k": "sym",
+       "name": "t"
+      }
+     ]
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "(x + t) / 0",
+   "expr": {
+    "k": "div",
+    "num": {
+     "k": "add",
+     "args": [
+      {
+       "k": "sym",
+       "name": "x"
+      },
+      {
+       "k": "sym",
+       "name": "t"
+      }
+     ]
+    },
+    "den": {
+     "k": "num",
+     "v": 0
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "0 ^ t",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "num",
+     "v": 0
+    },
+    "exp": {
+     "k": "sym",
+     "name": "t"
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = 0 q",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "mul",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "sym",
+       "name": "q"
+      }
+     ]
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "v = 0 / q",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "div",
+     "num": {
+      "k": "num",
+      "v": 0
+     },
+     "den": {
+      "k": "sym",
+      "name": "q"
+     }
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "q = 0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "q"
+    },
+    "rhs": {
+     "k": "num",
+     "v": 0
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "0 = q",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "num",
+     "v": 0
+    },
+    "rhs": {
+     "k": "sym",
+     "name": "q"
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "0 + q",
+   "expr": {
+    "k": "add",
+    "args": [
+     {
+      "k": "num",
+      "v": 0
+     },
+     {
+      "k": "sym",
+      "name": "q"
+     }
+    ]
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "q^0",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "sym",
+     "name": "q"
+    },
+    "exp": {
+     "k": "num",
+     "v": 0
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "x / 0",
+   "expr": {
+    "k": "div",
+    "num": {
+     "k": "sym",
+     "name": "x"
+    },
+    "den": {
+     "k": "num",
+     "v": 0
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "0 / 0",
+   "expr": {
+    "k": "div",
+    "num": {
+     "k": "num",
+     "v": 0
+    },
+    "den": {
+     "k": "num",
+     "v": 0
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "v = x / (0 t)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "div",
+     "num": {
+      "k": "sym",
+      "name": "x"
+     },
+     "den": {
+      "k": "mul",
+      "args": [
+       {
+        "k": "num",
+        "v": 0
+       },
+       {
+        "k": "sym",
+        "name": "t"
+       }
+      ]
+     }
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "v = 0 (x / 0)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "mul",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "div",
+       "num": {
+        "k": "sym",
+        "name": "x"
+       },
+       "den": {
+        "k": "num",
+        "v": 0
+       }
+      }
+     ]
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "x / (0 + -0)",
+   "expr": {
+    "k": "div",
+    "num": {
+     "k": "sym",
+     "name": "x"
+    },
+    "den": {
+     "k": "add",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "neg",
+       "arg": {
+        "k": "num",
+        "v": 0
+       }
+      }
+     ]
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "x^(1/0)",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "sym",
+     "name": "x"
+    },
+    "exp": {
+     "k": "div",
+     "num": {
+      "k": "num",
+      "v": 1
+     },
+     "den": {
+      "k": "num",
+      "v": 0
+     }
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "mu^(1/0)",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "sym",
+     "name": "mu"
+    },
+    "exp": {
+     "k": "div",
+     "num": {
+      "k": "num",
+      "v": 1
+     },
+     "den": {
+      "k": "num",
+      "v": 0
+     }
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "x^(-(1/0))",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "sym",
+     "name": "x"
+    },
+    "exp": {
+     "k": "neg",
+     "arg": {
+      "k": "div",
+      "num": {
+       "k": "num",
+       "v": 1
+      },
+      "den": {
+       "k": "num",
+       "v": 0
+      }
+     }
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "0^0",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "num",
+     "v": 0
+    },
+    "exp": {
+     "k": "num",
+     "v": 0
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "0^(0 t)",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "num",
+     "v": 0
+    },
+    "exp": {
+     "k": "mul",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "sym",
+       "name": "t"
+      }
+     ]
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "0^-1",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "num",
+     "v": 0
+    },
+    "exp": {
+     "k": "num",
+     "v": -1
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "0^-(1)",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "num",
+     "v": 0
+    },
+    "exp": {
+     "k": "neg",
+     "arg": {
+      "k": "num",
+      "v": 1
+     }
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "0^mu",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "num",
+     "v": 0
+    },
+    "exp": {
+     "k": "sym",
+     "name": "mu"
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "ln 0",
+   "expr": {
+    "k": "fn",
+    "name": "ln",
+    "arg": {
+     "k": "num",
+     "v": 0
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "log(0 t)",
+   "expr": {
+    "k": "fn",
+    "name": "log",
+    "arg": {
+     "k": "mul",
+     "args": [
+      {
+       "k": "num",
+       "v": 0
+      },
+      {
+       "k": "sym",
+       "name": "t"
+      }
+     ]
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "dx/dq",
+   "expr": {
+    "k": "deriv",
+    "body": {
+     "k": "sym",
+     "name": "x"
+    },
+    "v": "q"
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "x = dx/dq (not as if q had no unit)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "x"
+    },
+    "rhs": {
+     "k": "deriv",
+     "body": {
+      "k": "sym",
+      "name": "x"
+     },
+     "v": "q"
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "x = integral of x dq",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "x"
+    },
+    "rhs": {
+     "k": "int",
+     "body": {
+      "k": "sym",
+      "name": "x"
+     },
+     "v": "q"
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "x = integral of 0 dq",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "x"
+    },
+    "rhs": {
+     "k": "int",
+     "body": {
+      "k": "num",
+      "v": 0
+     },
+     "v": "q"
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "v = d/dq 0",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "deriv",
+     "body": {
+      "k": "num",
+      "v": 0
+     },
+     "v": "q"
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "d/dq (x + t): the variable is looked up first",
+   "expr": {
+    "k": "deriv",
+    "body": {
+     "k": "add",
+     "args": [
+      {
+       "k": "sym",
+       "name": "x"
+      },
+      {
+       "k": "sym",
+       "name": "t"
+      }
+     ]
+    },
+    "v": "q"
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "v = dx/dt",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "deriv",
+     "body": {
+      "k": "sym",
+      "name": "x"
+     },
+     "v": "t"
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "x = dx/dt",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "x"
+    },
+    "rhs": {
+     "k": "deriv",
+     "body": {
+      "k": "sym",
+      "name": "x"
+     },
+     "v": "t"
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "x = integral of v dt",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "x"
+    },
+    "rhs": {
+     "k": "int",
+     "body": {
+      "k": "sym",
+      "name": "v"
+     },
+     "v": "t"
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = integral of v dt",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "int",
+     "body": {
+      "k": "sym",
+      "name": "v"
+     },
+     "v": "t"
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "x = dx/dmu (mu is known to have no unit)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "x"
+    },
+    "rhs": {
+     "k": "deriv",
+     "body": {
+      "k": "sym",
+      "name": "x"
+     },
+     "v": "mu"
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "d/dt (x + t)",
+   "expr": {
+    "k": "deriv",
+    "body": {
+     "k": "add",
+     "args": [
+      {
+       "k": "sym",
+       "name": "x"
+      },
+      {
+       "k": "sym",
+       "name": "t"
+      }
+     ]
+    },
+    "v": "t"
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "1 = (x^2)^(1/2) x^(-(1/2)) x^(-(1/2))",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "num",
+     "v": 1
+    },
+    "rhs": {
+     "k": "mul",
+     "args": [
+      {
+       "k": "pow",
+       "base": {
+        "k": "pow",
+        "base": {
+         "k": "sym",
+         "name": "x"
+        },
+        "exp": {
+         "k": "num",
+         "v": 2
+        }
+       },
+       "exp": {
+        "k": "div",
+        "num": {
+         "k": "num",
+         "v": 1
+        },
+        "den": {
+         "k": "num",
+         "v": 2
+        }
+       }
+      },
+      {
+       "k": "pow",
+       "base": {
+        "k": "sym",
+        "name": "x"
+       },
+       "exp": {
+        "k": "neg",
+        "arg": {
+         "k": "div",
+         "num": {
+          "k": "num",
+          "v": 1
+         },
+         "den": {
+          "k": "num",
+          "v": 2
+         }
+        }
+       }
+      },
+      {
+       "k": "pow",
+       "base": {
+        "k": "sym",
+        "name": "x"
+       },
+       "exp": {
+        "k": "neg",
+        "arg": {
+         "k": "div",
+         "num": {
+          "k": "num",
+          "v": 1
+         },
+         "den": {
+          "k": "num",
+          "v": 2
+         }
+        }
+       }
+      }
+     ]
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "x = (x^(-(1/2)))^((-2))",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "x"
+    },
+    "rhs": {
+     "k": "pow",
+     "base": {
+      "k": "pow",
+      "base": {
+       "k": "sym",
+       "name": "x"
+      },
+      "exp": {
+       "k": "neg",
+       "arg": {
+        "k": "div",
+        "num": {
+         "k": "num",
+         "v": 1
+        },
+        "den": {
+         "k": "num",
+         "v": 2
+        }
+       }
+      }
+     },
+     "exp": {
+      "k": "neg",
+      "arg": {
+       "k": "num",
+       "v": 2
+      }
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "x = x^(-(-1))",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "x"
+    },
+    "rhs": {
+     "k": "pow",
+     "base": {
+      "k": "sym",
+      "name": "x"
+     },
+     "exp": {
+      "k": "neg",
+      "arg": {
+       "k": "neg",
+       "arg": {
+        "k": "num",
+        "v": 1
+       }
+      }
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "x = x^((-1)/(-1))",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "x"
+    },
+    "rhs": {
+     "k": "pow",
+     "base": {
+      "k": "sym",
+      "name": "x"
+     },
+     "exp": {
+      "k": "div",
+      "num": {
+       "k": "neg",
+       "arg": {
+        "k": "num",
+        "v": 1
+       }
+      },
+      "den": {
+       "k": "neg",
+       "arg": {
+        "k": "num",
+        "v": 1
+       }
+      }
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "x = (x^(1/(1/2)))^((1/2)/1)",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "x"
+    },
+    "rhs": {
+     "k": "pow",
+     "base": {
+      "k": "pow",
+      "base": {
+       "k": "sym",
+       "name": "x"
+      },
+      "exp": {
+       "k": "div",
+       "num": {
+        "k": "num",
+        "v": 1
+       },
+       "den": {
+        "k": "div",
+        "num": {
+         "k": "num",
+         "v": 1
+        },
+        "den": {
+         "k": "num",
+         "v": 2
+        }
+       }
+      }
+     },
+     "exp": {
+      "k": "div",
+      "num": {
+       "k": "div",
+       "num": {
+        "k": "num",
+        "v": 1
+       },
+       "den": {
+        "k": "num",
+        "v": 2
+       }
+      },
+      "den": {
+       "k": "num",
+       "v": 1
+      }
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "x = x^(-(1/2))",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "x"
+    },
+    "rhs": {
+     "k": "pow",
+     "base": {
+      "k": "sym",
+      "name": "x"
+     },
+     "exp": {
+      "k": "neg",
+      "arg": {
+       "k": "div",
+       "num": {
+        "k": "num",
+        "v": 1
+       },
+       "den": {
+        "k": "num",
+        "v": 2
+       }
+      }
+     }
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "x^(-(mu/2)) is not a literal",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "sym",
+     "name": "x"
+    },
+    "exp": {
+     "k": "neg",
+     "arg": {
+      "k": "div",
+      "num": {
+       "k": "sym",
+       "name": "mu"
+      },
+      "den": {
+       "k": "num",
+       "v": 2
+      }
+     }
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "x^(1+1) is not a literal",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "sym",
+     "name": "x"
+    },
+    "exp": {
+     "k": "add",
+     "args": [
+      {
+       "k": "num",
+       "v": 1
+      },
+      {
+       "k": "num",
+       "v": 1
+      }
+     ]
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "x^(1/(0/2))",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "sym",
+     "name": "x"
+    },
+    "exp": {
+     "k": "div",
+     "num": {
+      "k": "num",
+      "v": 1
+     },
+     "den": {
+      "k": "div",
+      "num": {
+       "k": "num",
+       "v": 0
+      },
+      "den": {
+       "k": "num",
+       "v": 2
+      }
+     }
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "0^(-(1/2))",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "num",
+     "v": 0
+    },
+    "exp": {
+     "k": "neg",
+     "arg": {
+      "k": "div",
+      "num": {
+       "k": "num",
+       "v": 1
+      },
+      "den": {
+       "k": "num",
+       "v": 2
+      }
+     }
+    }
+   },
+   "want": "unchecked"
+  },
+  {
+   "name": "v = 0^(-(-(1/2)))",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "pow",
+     "base": {
+      "k": "num",
+      "v": 0
+     },
+     "exp": {
+      "k": "neg",
+      "arg": {
+       "k": "neg",
+       "arg": {
+        "k": "div",
+        "num": {
+         "k": "num",
+         "v": 1
+        },
+        "den": {
+         "k": "num",
+         "v": 2
+        }
+       }
+      }
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "F = m a",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "F"
+    },
+    "rhs": {
+     "k": "mul",
+     "args": [
+      {
+       "k": "sym",
+       "name": "m"
+      },
+      {
+       "k": "sym",
+       "name": "a"
+      }
+     ]
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "x^(1/2)",
+   "expr": {
+    "k": "pow",
+    "base": {
+     "k": "sym",
+     "name": "x"
+    },
+    "exp": {
+     "k": "div",
+     "num": {
+      "k": "num",
+      "v": 1
+     },
+     "den": {
+      "k": "num",
+      "v": 2
+     }
+    }
+   },
+   "want": "verified"
+  },
+  {
+   "name": "v = x",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "sym",
+     "name": "x"
+    }
+   },
+   "want": "conflict"
+  },
+  {
+   "name": "v = u + a t",
+   "expr": {
+    "k": "eq",
+    "lhs": {
+     "k": "sym",
+     "name": "v"
+    },
+    "rhs": {
+     "k": "add",
+     "args": [
+      {
+       "k": "sym",
+       "name": "u"
+      },
+      {
+       "k": "mul",
+       "args": [
+        {
+         "k": "sym",
+         "name": "a"
+        },
+        {
+         "k": "sym",
+         "name": "t"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "want": "verified"
+  }
+ ]
+}

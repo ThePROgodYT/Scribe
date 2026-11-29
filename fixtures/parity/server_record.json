@@ -1,0 +1,636 @@
+{
+ "generatedBy": "backend/tests/test_server_record.py",
+ "envelope": {
+  "digest": "4879637fd9c1c92adac8a9d69a09bb3d8b265f6c26e8fa7a4321604ed3a3ea20",
+  "kid": "cd8fa86afd6bf20d",
+  "record": {
+   "candidate": "cand-7",
+   "established": [
+    "every cited Layer A entry exists in this document's ledger",
+    "every cited span lies inside its entry",
+    "transform labels, actors, settable attributes and the node envelope are allowed in this mode",
+    "base_seq was the head when the ops were applied"
+   ],
+   "format": "scribe-server-record@1",
+   "generatedAt": 1800004860000,
+   "mode": "scribe",
+   "notEstablished": [
+    "that the content is what the cited words compile to (the compiler runs only in the client)",
+    "that spoken names, role, confidence, amber and language records are the registered ones",
+    "that the T0/T1 label is true: it is the client's claim",
+    "that the ledger holds what was really spoken"
+   ],
+   "notice": "The signature shows that the SCRIBE server holding this key made this record and that it was not changed since. It does not show that the ledger holds what was really said, or that the content follows from it: the server cannot recompile the answer. Examiner names are as typed by someone holding the examiner's authority.",
+   "paper": {
+    "baseMinutes": 60,
+    "compensatoryMinutes": 20,
+    "compensatoryRule": "20 minutes for every hour of the paper: 60 minutes gives 20 extra minutes (rounded up).",
+    "examiningBody": "",
+    "mode": "scribe",
+    "questions": [
+     {
+      "id": "q1",
+      "marks": 2,
+      "module": "maths",
+      "number": "1",
+      "text": "Write y as a square."
+     },
+     {
+      "id": "q2",
+      "module": "writing",
+      "number": "2",
+      "text": "\u0baa\u0b9a\u0bc1\u0bae\u0bc8\u0baa\u0bcd \u0baa\u0bc1\u0bb0\u0b9f\u0bcd\u0b9a\u0bbf"
+     }
+    ],
+    "title": "Class 12 Maths"
+   },
+   "questions": [
+    {
+     "documentId": "d_000000000000000000000002",
+     "heads": {
+      "id": "q1",
+      "ledgerCount": 2,
+      "ledgerHead": "b0a07279c442f8aeab19c8ddf43749cc6f267eea72b5d38d4c4ce99478ab83c1",
+      "opCount": 5,
+      "opHead": "648d35a94337d6398334a41a8b2c7436c575312356a5ce727f0c54f6612648e1"
+     },
+     "id": "q1",
+     "number": "1",
+     "ops": [
+      {
+       "actor": "student",
+       "group": 1,
+       "hash": "e8731d8779f5dc698beb4042c48647828731a6b232b8d0ff2f072c2b605ed738",
+       "inverse": {
+        "actor": "student",
+        "kind": "delete",
+        "label": "undo: insert",
+        "target": "n_a",
+        "transform": "T0"
+       },
+       "kind": "insert",
+       "node": {
+        "claims": [],
+        "confidence": {
+         "parse": 1
+        },
+        "derived_from": [],
+        "id": "n_a",
+        "order": "a000001",
+        "original": {
+         "big": 1e+21,
+         "n": 0.1,
+         "text": "x \u0bb5\u0bb0\u0bcd\u0b95\u0bcd\u0b95\u0bae\u0bcd"
+        },
+        "parent": null,
+        "payload": {
+         "big": 1e+21,
+         "n": 0.1,
+         "text": "x \u0bb5\u0bb0\u0bcd\u0b95\u0bcd\u0b95\u0bae\u0bcd"
+        },
+        "source": {
+         "transform": "T0",
+         "utterances": [
+          {
+           "id": 1,
+           "span": [
+            0,
+            1
+           ]
+          }
+         ]
+        },
+        "spoken_names": [
+         "paragraph 1"
+        ],
+        "type": "prose.paragraph",
+        "validation": {
+         "checks": [],
+         "status": "unchecked"
+        },
+        "version": 1
+       },
+       "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+       "seq": 1,
+       "target": "n_a",
+       "transform": "T0",
+       "ts": 1800000060000
+      },
+      {
+       "actor": "student",
+       "after": {
+        "text": "\u0926\u0942\u0938\u0930\u093e"
+       },
+       "before": {
+        "big": 1e+21,
+        "n": 0.1,
+        "text": "x \u0bb5\u0bb0\u0bcd\u0b95\u0bcd\u0b95\u0bae\u0bcd"
+       },
+       "group": 2,
+       "hash": "1f693880598f37c20bee6842c23a8abdf265291ea820d4a586df84af9554d341",
+       "inverse": {
+        "actor": "student",
+        "after": {
+         "big": 1e+21,
+         "n": 0.1,
+         "text": "x \u0bb5\u0bb0\u0bcd\u0b95\u0bcd\u0b95\u0bae\u0bcd"
+        },
+        "kind": "replace_subtree",
+        "label": "undo: change",
+        "target": "n_a",
+        "transform": "T0"
+       },
+       "kind": "replace_subtree",
+       "label": "change",
+       "prevHash": "e8731d8779f5dc698beb4042c48647828731a6b232b8d0ff2f072c2b605ed738",
+       "seq": 2,
+       "target": "n_a",
+       "transform": "T0",
+       "ts": 1800000060000
+      },
+      {
+       "actor": "system",
+       "after": {
+        "transform": "T0",
+        "utterances": [
+         {
+          "id": 2,
+          "span": [
+           0,
+           5
+          ]
+         }
+        ]
+       },
+       "attr": "source",
+       "before": {
+        "transform": "T0",
+        "utterances": [
+         {
+          "id": 1,
+          "span": [
+           0,
+           1
+          ]
+         }
+        ]
+       },
+       "group": 2,
+       "hash": "b9a139f2b98f455a5c399e1a6a93859411811725509e9cc78ed1663cee45a771",
+       "inverse": {
+        "actor": "system",
+        "after": {
+         "transform": "T0",
+         "utterances": [
+          {
+           "id": 1,
+           "span": [
+            0,
+            1
+           ]
+          }
+         ]
+        },
+        "attr": "source",
+        "kind": "set_attr",
+        "label": "undo: cite",
+        "target": "n_a",
+        "transform": "T0"
+       },
+       "kind": "set_attr",
+       "label": "cite",
+       "prevHash": "1f693880598f37c20bee6842c23a8abdf265291ea820d4a586df84af9554d341",
+       "seq": 3,
+       "target": "n_a",
+       "transform": "T0",
+       "ts": 1800000060000
+      },
+      {
+       "actor": "system",
+       "after": {
+        "transform": "T0",
+        "utterances": [
+         {
+          "id": 1,
+          "span": [
+           0,
+           1
+          ]
+         }
+        ]
+       },
+       "attr": "source",
+       "before": {
+        "transform": "T0",
+        "utterances": [
+         {
+          "id": 2,
+          "span": [
+           0,
+           5
+          ]
+         }
+        ]
+       },
+       "group": 3,
+       "hash": "f878931294ac17bb087dbc6595544033a12134c0af388c288ebef9b4b5f6b5be",
+       "inverse": {
+        "actor": "system",
+        "after": {
+         "transform": "T0",
+         "utterances": [
+          {
+           "id": 2,
+           "span": [
+            0,
+            5
+           ]
+          }
+         ]
+        },
+        "attr": "source",
+        "kind": "set_attr",
+        "label": "undo: undo cite",
+        "target": "n_a",
+        "transform": "T0"
+       },
+       "kind": "set_attr",
+       "label": "undo cite",
+       "prevHash": "b9a139f2b98f455a5c399e1a6a93859411811725509e9cc78ed1663cee45a771",
+       "seq": 4,
+       "target": "n_a",
+       "transform": "T0",
+       "ts": 1800000060000
+      },
+      {
+       "actor": "student",
+       "after": {
+        "big": 1e+21,
+        "n": 0.1,
+        "text": "x \u0bb5\u0bb0\u0bcd\u0b95\u0bcd\u0b95\u0bae\u0bcd"
+       },
+       "before": {
+        "text": "\u0926\u0942\u0938\u0930\u093e"
+       },
+       "group": 3,
+       "hash": "648d35a94337d6398334a41a8b2c7436c575312356a5ce727f0c54f6612648e1",
+       "inverse": {
+        "actor": "student",
+        "after": {
+         "text": "\u0926\u0942\u0938\u0930\u093e"
+        },
+        "kind": "replace_subtree",
+        "label": "undo: undo change",
+        "target": "n_a",
+        "transform": "T0"
+       },
+       "kind": "replace_subtree",
+       "label": "undo change",
+       "prevHash": "f878931294ac17bb087dbc6595544033a12134c0af388c288ebef9b4b5f6b5be",
+       "seq": 5,
+       "target": "n_a",
+       "transform": "T0",
+       "ts": 1800000060000
+      }
+     ],
+     "transcript": [
+      {
+       "hash": "6ad8be36049fae16f55d522c7df91c7fb751bd3653926d8c45c39fe6b5e67aa4",
+       "kind": "dictation",
+       "layer": "L1",
+       "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+       "seq": 1,
+       "source": "keyboard text",
+       "text": "x \u0bb5\u0bb0\u0bcd\u0b95\u0bcd\u0b95\u0bae\u0bcd \u0b95\u0bc2\u0b9f\u0bcd\u0b9f\u0bb2\u0bcd \u0b92\u0ba9\u0bcd\u0bb1\u0bc1 \ud83d\ude00",
+       "ts": 1800000060000
+      },
+      {
+       "hash": "b0a07279c442f8aeab19c8ddf43749cc6f267eea72b5d38d4c4ce99478ab83c1",
+       "kind": "dictation",
+       "layer": "L1",
+       "prevHash": "6ad8be36049fae16f55d522c7df91c7fb751bd3653926d8c45c39fe6b5e67aa4",
+       "seq": 2,
+       "source": "keyboard text",
+       "text": "\u0926\u0942\u0938\u0930\u093e",
+       "ts": 1800000060000
+      }
+     ],
+     "withheld": []
+    },
+    {
+     "documentId": "d_000000000000000000000003",
+     "heads": {
+      "id": "q2",
+      "ledgerCount": 0,
+      "ledgerHead": "0000000000000000000000000000000000000000000000000000000000000000",
+      "opCount": 0,
+      "opHead": "0000000000000000000000000000000000000000000000000000000000000000"
+     },
+     "id": "q2",
+     "number": "2",
+     "ops": [],
+     "transcript": [],
+     "withheld": []
+    }
+   ],
+   "session": [
+    {
+     "actor": "system",
+     "data": {
+      "baseMinutes": 60,
+      "compensatoryMinutes": 20,
+      "compensatoryRule": "20 minutes for every hour of the paper: 60 minutes gives 20 extra minutes (rounded up).",
+      "examiningBody": "",
+      "mode": "scribe",
+      "title": "Class 12 Maths"
+     },
+     "elapsed": 0,
+     "hash": "96e075aacf7104dfd6d9b7baf570dd5b351c8026ed5e97a206c3c6fd09bc4355",
+     "kind": "created",
+     "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+     "seq": 1,
+     "ts": 1800000000000
+    },
+    {
+     "actor": "system",
+     "data": {
+      "question": {
+       "id": "q1",
+       "marks": 2,
+       "module": "maths",
+       "number": "1",
+       "text": "Write y as a square."
+      }
+     },
+     "elapsed": 0,
+     "hash": "938d2e41eacc1d16b7f5c7be338715d2a9d9632d38c5646ee77354ae8edb97a9",
+     "kind": "question_added",
+     "prevHash": "96e075aacf7104dfd6d9b7baf570dd5b351c8026ed5e97a206c3c6fd09bc4355",
+     "seq": 2,
+     "ts": 1800000000000
+    },
+    {
+     "actor": "system",
+     "data": {
+      "question": {
+       "id": "q2",
+       "module": "writing",
+       "number": "2",
+       "text": "\u0baa\u0b9a\u0bc1\u0bae\u0bc8\u0baa\u0bcd \u0baa\u0bc1\u0bb0\u0b9f\u0bcd\u0b9a\u0bbf"
+      }
+     },
+     "elapsed": 0,
+     "hash": "1a6624d4f9100ee3dde05434b06ab170967b49ac482204d5a7cbd72a01838c8c",
+     "kind": "question_added",
+     "prevHash": "938d2e41eacc1d16b7f5c7be338715d2a9d9632d38c5646ee77354ae8edb97a9",
+     "seq": 3,
+     "ts": 1800000000000
+    },
+    {
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "data": {
+      "hash": "c6ffaf79825cfc021f4e8a7f99c8c7c32708db87c58b380e50aed66c0c3aeb5c",
+      "id": "q1",
+      "number": "1"
+     },
+     "elapsed": 0,
+     "hash": "22070ba09b22e00c2b2f8b5416b379a9a62d893af7d2df1dbbfc90818c43f286",
+     "kind": "question_approved",
+     "prevHash": "1a6624d4f9100ee3dde05434b06ab170967b49ac482204d5a7cbd72a01838c8c",
+     "seq": 4,
+     "ts": 1800000000000
+    },
+    {
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "data": {
+      "hash": "895b0ed9c3a8d5450760692d737f6d00d8ff81909ff98c37d2c2471023c71104",
+      "id": "q2",
+      "number": "2"
+     },
+     "elapsed": 0,
+     "hash": "63798ad4fd9cef709370d98769a3e9b47d400b39c7dc391091fca2def0a48ee1",
+     "kind": "question_approved",
+     "prevHash": "22070ba09b22e00c2b2f8b5416b379a9a62d893af7d2df1dbbfc90818c43f286",
+     "seq": 5,
+     "ts": 1800000000000
+    },
+    {
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "data": {
+      "count": 2
+     },
+     "elapsed": 0,
+     "hash": "f0d8efe9f459051be0edc3537f53299a2b60d22f1e1ccd81d6001fb2efffc631",
+     "kind": "all_approved",
+     "prevHash": "63798ad4fd9cef709370d98769a3e9b47d400b39c7dc391091fca2def0a48ee1",
+     "seq": 6,
+     "ts": 1800000000000
+    },
+    {
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "data": {
+      "paper": {
+       "baseMinutes": 60,
+       "compensatoryMinutes": 20,
+       "compensatoryRule": "20 minutes for every hour of the paper: 60 minutes gives 20 extra minutes (rounded up).",
+       "examiningBody": "",
+       "mode": "scribe",
+       "questions": [
+        {
+         "id": "q1",
+         "marks": 2,
+         "module": "maths",
+         "number": "1",
+         "text": "Write y as a square."
+        },
+        {
+         "id": "q2",
+         "module": "writing",
+         "number": "2",
+         "text": "\u0baa\u0b9a\u0bc1\u0bae\u0bc8\u0baa\u0bcd \u0baa\u0bc1\u0bb0\u0b9f\u0bcd\u0b9a\u0bbf"
+        }
+       ],
+       "title": "Class 12 Maths"
+      },
+      "question": "q1"
+     },
+     "elapsed": 0,
+     "hash": "e6be1b71dc72ea8ac1d6e4d0018e70d7b74e4ba12269b4a23bd6b1720a68c20a",
+     "kind": "start",
+     "prevHash": "f0d8efe9f459051be0edc3537f53299a2b60d22f1e1ccd81d6001fb2efffc631",
+     "seq": 7,
+     "ts": 1800000000000
+    },
+    {
+     "actor": "system",
+     "data": {
+      "from": null,
+      "to": "L1: keyboard text"
+     },
+     "elapsed": 60000,
+     "hash": "b2acba691b5d10e594e08d3899d87b9e6c5ac22e4b1c112019ba479d0d67bae9",
+     "kind": "input_source_changed",
+     "prevHash": "e6be1b71dc72ea8ac1d6e4d0018e70d7b74e4ba12269b4a23bd6b1720a68c20a",
+     "seq": 8,
+     "ts": 1800000060000
+    },
+    {
+     "actor": "candidate",
+     "data": {
+      "question": "q1",
+      "state": "live",
+      "what": "T4 changes are never allowed in scribe mode."
+     },
+     "elapsed": 60000,
+     "hash": "7247a16f659c5f8614f397fd1ae79fb5623263297959aca7a1f8ce093103f426",
+     "kind": "refused",
+     "prevHash": "b2acba691b5d10e594e08d3899d87b9e6c5ac22e4b1c112019ba479d0d67bae9",
+     "seq": 9,
+     "ts": 1800000060000
+    },
+    {
+     "actor": "system",
+     "data": {
+      "submitted": false
+     },
+     "elapsed": 4860000,
+     "hash": "01f4b4bdc238d5e5151a6eb15b4c0089c6292d5ec1e2662ebe341be07bcb0e4a",
+     "kind": "time_up",
+     "prevHash": "7247a16f659c5f8614f397fd1ae79fb5623263297959aca7a1f8ce093103f426",
+     "seq": 10,
+     "ts": 1800004860000
+    },
+    {
+     "actor": "candidate",
+     "data": {
+      "channel": "dictation",
+      "layer": "L1",
+      "note": "Refused. Not part of the answer.",
+      "question": "q2",
+      "source": "keyboard text",
+      "state": "time_up",
+      "text": "too late"
+     },
+     "elapsed": 4860000,
+     "hash": "0e04bba8a32ee2fe1c7883732328df3168f531c11713026533a42e95e367e02b",
+     "kind": "late_attempt",
+     "prevHash": "01f4b4bdc238d5e5151a6eb15b4c0089c6292d5ec1e2662ebe341be07bcb0e4a",
+     "seq": 11,
+     "ts": 1800004860000
+    },
+    {
+     "actor": "candidate",
+     "data": {
+      "state": "time_up",
+      "unanswered": [
+       "2"
+      ]
+     },
+     "elapsed": 4860000,
+     "hash": "c0ff21d642500226eb3c1743fdedd8058c11626028f547179d2de3849ff1b032",
+     "kind": "submit_requested",
+     "prevHash": "0e04bba8a32ee2fe1c7883732328df3168f531c11713026533a42e95e367e02b",
+     "seq": 12,
+     "ts": 1800004860000
+    },
+    {
+     "actor": "candidate",
+     "data": {
+      "heads": [
+       {
+        "id": "q1",
+        "ledgerCount": 2,
+        "ledgerHead": "b0a07279c442f8aeab19c8ddf43749cc6f267eea72b5d38d4c4ce99478ab83c1",
+        "opCount": 5,
+        "opHead": "648d35a94337d6398334a41a8b2c7436c575312356a5ce727f0c54f6612648e1"
+       },
+       {
+        "id": "q2",
+        "ledgerCount": 0,
+        "ledgerHead": "0000000000000000000000000000000000000000000000000000000000000000",
+        "opCount": 0,
+        "opHead": "0000000000000000000000000000000000000000000000000000000000000000"
+       }
+      ],
+      "withheld": []
+     },
+     "elapsed": 4860000,
+     "hash": "e56f1817d960291bae255346501ac1a4dc52fecd3491ff68b52b915997c2ed30",
+     "kind": "submit",
+     "prevHash": "c0ff21d642500226eb3c1743fdedd8058c11626028f547179d2de3849ff1b032",
+     "seq": 13,
+     "ts": 1800004860000
+    },
+    {
+     "actor": "examiner",
+     "by": "Ms Rao",
+     "data": {
+      "heads": [
+       {
+        "id": "q1",
+        "ledgerCount": 2,
+        "ledgerHead": "b0a07279c442f8aeab19c8ddf43749cc6f267eea72b5d38d4c4ce99478ab83c1",
+        "opCount": 5,
+        "opHead": "648d35a94337d6398334a41a8b2c7436c575312356a5ce727f0c54f6612648e1"
+       },
+       {
+        "id": "q2",
+        "ledgerCount": 0,
+        "ledgerHead": "0000000000000000000000000000000000000000000000000000000000000000",
+        "opCount": 0,
+        "opHead": "0000000000000000000000000000000000000000000000000000000000000000"
+       }
+      ],
+      "withheld": []
+     },
+     "elapsed": 4860000,
+     "hash": "ae178b8071c09d7269605b2ae960484971b02bb7012db312a1b264d9a7521d64",
+     "kind": "sign_off",
+     "prevHash": "e56f1817d960291bae255346501ac1a4dc52fecd3491ff68b52b915997c2ed30",
+     "seq": 14,
+     "ts": 1800004860000
+    }
+   ],
+   "sessionId": "s_000000000000000000000001",
+   "state": "signed_off"
+  },
+  "signature": "ASRVFemKVxR4qVtRsEy9YVA8CmigokdfI5GIifMcru7y2pF6K3AWo-wSpNeE_hcem4nu4dScVjrmPQADvg53CA"
+ },
+ "receipt": {
+  "digest": "69dd146d69d3da2171d453d9bd3e5fe5af43dabe92770d508b00f07d9f54a10f",
+  "kid": "cd8fa86afd6bf20d",
+  "record": {
+   "by": "Ms Rao",
+   "format": "scribe-sign-off-receipt@1",
+   "heads": [
+    {
+     "id": "q1",
+     "ledgerCount": 2,
+     "ledgerHead": "b0a07279c442f8aeab19c8ddf43749cc6f267eea72b5d38d4c4ce99478ab83c1",
+     "opCount": 5,
+     "opHead": "648d35a94337d6398334a41a8b2c7436c575312356a5ce727f0c54f6612648e1"
+    },
+    {
+     "id": "q2",
+     "ledgerCount": 0,
+     "ledgerHead": "0000000000000000000000000000000000000000000000000000000000000000",
+     "opCount": 0,
+     "opHead": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+   ],
+   "mode": "scribe",
+   "sessionId": "s_000000000000000000000001",
+   "sessionLog": {
+    "count": 14,
+    "head": "ae178b8071c09d7269605b2ae960484971b02bb7012db312a1b264d9a7521d64"
+   },
+   "signedOffAt": 1800004860000
+  },
+  "signature": "uKKjc_uOBUa4ux-pkCUgFWRAmS46SGfVA8Z89WJiuk8eoSrjEW8Dj4BxbAeD-k0krzvVU9ScZPboZqQfvfsODw"
+ },
+ "publicKey": "gyClGXfYw4yopJJ8Zw31gh5El2GUXhXp77JqFQnSMOo"
+}

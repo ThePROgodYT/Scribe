@@ -1,0 +1,1379 @@
+{
+ "generatedBy": "web/src/core/air/parity.test.ts",
+ "genesis": "0000000000000000000000000000000000000000000000000000000000000000",
+ "ledger": [
+  {
+   "seq": 1,
+   "ts": 1800000000000,
+   "layer": "L1",
+   "source": "keyboard text",
+   "kind": "dictation",
+   "text": "plain",
+   "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+   "hash": "cb0151cc8d2d7038864decdd08f4657b9b2d33688545edefba3be028f6f10db3"
+  },
+  {
+   "seq": 2,
+   "ts": 1800000000007,
+   "layer": "L2",
+   "source": "குரல்",
+   "kind": "command",
+   "text": "quote \" and \\ and /",
+   "prevHash": "cb0151cc8d2d7038864decdd08f4657b9b2d33688545edefba3be028f6f10db3",
+   "hash": "8b5b26469f27dc53434aba66e2cb59a6f94df842e99569af2995e7cf140bba53"
+  },
+  {
+   "seq": 3,
+   "ts": 1800000000014,
+   "layer": "L1",
+   "source": "keyboard text",
+   "kind": "answer",
+   "text": "\b\f\n\r\t",
+   "prevHash": "8b5b26469f27dc53434aba66e2cb59a6f94df842e99569af2995e7cf140bba53",
+   "hash": "cce9799ac2ba94854228c506031f2e3778825a5d8c791f43103bd0237e3c9104"
+  },
+  {
+   "seq": 4,
+   "ts": 1800000000021,
+   "layer": "L2",
+   "source": "குரல்",
+   "kind": "dictation",
+   "text": "\u0000\u0001\u001f",
+   "prevHash": "cce9799ac2ba94854228c506031f2e3778825a5d8c791f43103bd0237e3c9104",
+   "hash": "a9578361f76451e6610678db51d0bfb30a0a3ff2fd301f14f978d5536efd83f9"
+  },
+  {
+   "seq": 5,
+   "ts": 1800000000028,
+   "layer": "L1",
+   "source": "keyboard text",
+   "kind": "command",
+   "text": "",
+   "prevHash": "a9578361f76451e6610678db51d0bfb30a0a3ff2fd301f14f978d5536efd83f9",
+   "hash": "b7d48be6d33553ebdeccee9b0ee47c8b7d63a2707cc89c253768b75cda00f7f9"
+  },
+  {
+   "seq": 6,
+   "ts": 1800000000035,
+   "layer": "L2",
+   "source": "குரல்",
+   "kind": "answer",
+   "text": "  ",
+   "prevHash": "b7d48be6d33553ebdeccee9b0ee47c8b7d63a2707cc89c253768b75cda00f7f9",
+   "hash": "7a5d0f3e1b415f32b1cd2af4f726c3f0b9d14efae501d8b80475149a4a38f642"
+  },
+  {
+   "seq": 7,
+   "ts": 1800000000042,
+   "layer": "L1",
+   "source": "keyboard text",
+   "kind": "dictation",
+   "text": "﻿",
+   "prevHash": "7a5d0f3e1b415f32b1cd2af4f726c3f0b9d14efae501d8b80475149a4a38f642",
+   "hash": "752762f4d38b74154ed489104b067323b3edbbf1fcb74e90091eb45486883e4d"
+  },
+  {
+   "seq": 8,
+   "ts": 1800000000049,
+   "layer": "L2",
+   "source": "குரல்",
+   "kind": "command",
+   "text": "é",
+   "prevHash": "752762f4d38b74154ed489104b067323b3edbbf1fcb74e90091eb45486883e4d",
+   "hash": "402037e7e13cc9749f71155decc69a48bf8228e671afea3e4a90756c16ffc570"
+  },
+  {
+   "seq": 9,
+   "ts": 1800000000056,
+   "layer": "L1",
+   "source": "keyboard text",
+   "kind": "answer",
+   "text": "é",
+   "prevHash": "402037e7e13cc9749f71155decc69a48bf8228e671afea3e4a90756c16ffc570",
+   "hash": "eb19b18df3189c8bf93d5f362d5cdfb6aff1f2396c5a02c00fdf0a7f67a5ac21"
+  },
+  {
+   "seq": 10,
+   "ts": 1800000000063,
+   "layer": "L2",
+   "source": "குரல்",
+   "kind": "dictation",
+   "text": "வணக்கம், சமன்பாடு",
+   "prevHash": "eb19b18df3189c8bf93d5f362d5cdfb6aff1f2396c5a02c00fdf0a7f67a5ac21",
+   "hash": "7e0e62fa9cb90207ade17f546b9b7f4a1c947e3e5e448181ddcada9fb93d59ef"
+  },
+  {
+   "seq": 11,
+   "ts": 1800000000070,
+   "layer": "L1",
+   "source": "keyboard text",
+   "kind": "command",
+   "text": "x வர்க்கம் கூட்டல் ஒன்று",
+   "prevHash": "7e0e62fa9cb90207ade17f546b9b7f4a1c947e3e5e448181ddcada9fb93d59ef",
+   "hash": "5d4ba6d1bcb56ac9c21300fd121fec547765939d0f78b04426d0f07d0fe1b499"
+  },
+  {
+   "seq": 12,
+   "ts": 1800000000077,
+   "layer": "L2",
+   "source": "குரல்",
+   "kind": "answer",
+   "text": "एक्स बराबर दो",
+   "prevHash": "5d4ba6d1bcb56ac9c21300fd121fec547765939d0f78b04426d0f07d0fe1b499",
+   "hash": "b27ffb0e8ec6f1bbc1dd04e0f1b280a93feac1569e45acfbeeac5ebfd7d65147"
+  },
+  {
+   "seq": 13,
+   "ts": 1800000000084,
+   "layer": "L1",
+   "source": "keyboard text",
+   "kind": "dictation",
+   "text": "क्ष्म ज़ नमस्ते‍",
+   "prevHash": "b27ffb0e8ec6f1bbc1dd04e0f1b280a93feac1569e45acfbeeac5ebfd7d65147",
+   "hash": "0c866eebc170a3ec1de905ec37ceb0a1bba4d47c6b6973f39a8e9524e29eb18a"
+  },
+  {
+   "seq": 14,
+   "ts": 1800000000091,
+   "layer": "L2",
+   "source": "குரல்",
+   "kind": "command",
+   "text": "😀👩‍👩‍👧",
+   "prevHash": "0c866eebc170a3ec1de905ec37ceb0a1bba4d47c6b6973f39a8e9524e29eb18a",
+   "hash": "98137cb2de465e2abda16c44d53cee1c365f9e332208b86273f5a0fef9208985"
+  },
+  {
+   "seq": 15,
+   "ts": 1800000000098,
+   "layer": "L1",
+   "source": "keyboard text",
+   "kind": "answer",
+   "text": "😀",
+   "prevHash": "98137cb2de465e2abda16c44d53cee1c365f9e332208b86273f5a0fef9208985",
+   "hash": "fb03e5e0c2f13b23999a540980b78340179c8b10d81d1e84a3c02b5b264b785e"
+  },
+  {
+   "seq": 16,
+   "ts": 1800000000105,
+   "layer": "L2",
+   "source": "குரல்",
+   "kind": "dictation",
+   "text": "\ud83d",
+   "prevHash": "fb03e5e0c2f13b23999a540980b78340179c8b10d81d1e84a3c02b5b264b785e",
+   "hash": "bf24c143c2c673833f110c3d04a74e994bcf62bdaef113ad650cc30214a0fdb7"
+  },
+  {
+   "seq": 17,
+   "ts": 1800000000112,
+   "layer": "L1",
+   "source": "keyboard text",
+   "kind": "command",
+   "text": "\ude00",
+   "prevHash": "bf24c143c2c673833f110c3d04a74e994bcf62bdaef113ad650cc30214a0fdb7",
+   "hash": "c762eb7f4c3496c6a032879b51f3ae2396af36ccd76e238c6549899815fa74fc"
+  },
+  {
+   "seq": 18,
+   "ts": 1800000000119,
+   "layer": "L2",
+   "source": "குரல்",
+   "kind": "answer",
+   "text": "a\ud800b",
+   "prevHash": "c762eb7f4c3496c6a032879b51f3ae2396af36ccd76e238c6549899815fa74fc",
+   "hash": "c8247a38e9e936ea60af83c4fb504fba8838b26cc95ee036667b1d34c8215c99"
+  },
+  {
+   "seq": 19,
+   "ts": 1800000000126,
+   "layer": "L1",
+   "source": "keyboard text",
+   "kind": "dictation",
+   "text": "\udc00\ud800",
+   "prevHash": "c8247a38e9e936ea60af83c4fb504fba8838b26cc95ee036667b1d34c8215c99",
+   "hash": "d11c9de1bf91a2ff4bded6c752e2d29d37a76769e5e4035dd8897af421d3916c"
+  },
+  {
+   "seq": 20,
+   "ts": 1800000000133,
+   "layer": "L2",
+   "source": "குரல்",
+   "kind": "command",
+   "text": "￿￾",
+   "prevHash": "d11c9de1bf91a2ff4bded6c752e2d29d37a76769e5e4035dd8897af421d3916c",
+   "hash": "583032af8054be3345ff5b9a83cbb43b4c9abb5d7739a4133acd6864d92c408f"
+  },
+  {
+   "seq": 21,
+   "ts": 1800000000140,
+   "layer": "L1",
+   "source": "keyboard text",
+   "kind": "answer",
+   "text": "</script>",
+   "prevHash": "583032af8054be3345ff5b9a83cbb43b4c9abb5d7739a4133acd6864d92c408f",
+   "hash": "d830c4448bb7518f0d04305ecbd3a11ef37a8f1dc1f74e931fb0a83657901e89"
+  }
+ ],
+ "ledgerTampered": [
+  {
+   "entries": [
+    {
+     "seq": 1,
+     "ts": 1800000000000,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "dictation",
+     "text": "plain ",
+     "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+     "hash": "cb0151cc8d2d7038864decdd08f4657b9b2d33688545edefba3be028f6f10db3"
+    },
+    {
+     "seq": 2,
+     "ts": 1800000000007,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "command",
+     "text": "quote \" and \\ and /",
+     "prevHash": "cb0151cc8d2d7038864decdd08f4657b9b2d33688545edefba3be028f6f10db3",
+     "hash": "8b5b26469f27dc53434aba66e2cb59a6f94df842e99569af2995e7cf140bba53"
+    },
+    {
+     "seq": 3,
+     "ts": 1800000000014,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "answer",
+     "text": "\b\f\n\r\t",
+     "prevHash": "8b5b26469f27dc53434aba66e2cb59a6f94df842e99569af2995e7cf140bba53",
+     "hash": "cce9799ac2ba94854228c506031f2e3778825a5d8c791f43103bd0237e3c9104"
+    },
+    {
+     "seq": 4,
+     "ts": 1800000000021,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "dictation",
+     "text": "\u0000\u0001\u001f",
+     "prevHash": "cce9799ac2ba94854228c506031f2e3778825a5d8c791f43103bd0237e3c9104",
+     "hash": "a9578361f76451e6610678db51d0bfb30a0a3ff2fd301f14f978d5536efd83f9"
+    },
+    {
+     "seq": 5,
+     "ts": 1800000000028,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "command",
+     "text": "",
+     "prevHash": "a9578361f76451e6610678db51d0bfb30a0a3ff2fd301f14f978d5536efd83f9",
+     "hash": "b7d48be6d33553ebdeccee9b0ee47c8b7d63a2707cc89c253768b75cda00f7f9"
+    },
+    {
+     "seq": 6,
+     "ts": 1800000000035,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "answer",
+     "text": "  ",
+     "prevHash": "b7d48be6d33553ebdeccee9b0ee47c8b7d63a2707cc89c253768b75cda00f7f9",
+     "hash": "7a5d0f3e1b415f32b1cd2af4f726c3f0b9d14efae501d8b80475149a4a38f642"
+    },
+    {
+     "seq": 7,
+     "ts": 1800000000042,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "dictation",
+     "text": "﻿",
+     "prevHash": "7a5d0f3e1b415f32b1cd2af4f726c3f0b9d14efae501d8b80475149a4a38f642",
+     "hash": "752762f4d38b74154ed489104b067323b3edbbf1fcb74e90091eb45486883e4d"
+    },
+    {
+     "seq": 8,
+     "ts": 1800000000049,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "command",
+     "text": "é",
+     "prevHash": "752762f4d38b74154ed489104b067323b3edbbf1fcb74e90091eb45486883e4d",
+     "hash": "402037e7e13cc9749f71155decc69a48bf8228e671afea3e4a90756c16ffc570"
+    },
+    {
+     "seq": 9,
+     "ts": 1800000000056,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "answer",
+     "text": "é",
+     "prevHash": "402037e7e13cc9749f71155decc69a48bf8228e671afea3e4a90756c16ffc570",
+     "hash": "eb19b18df3189c8bf93d5f362d5cdfb6aff1f2396c5a02c00fdf0a7f67a5ac21"
+    },
+    {
+     "seq": 10,
+     "ts": 1800000000063,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "dictation",
+     "text": "வணக்கம், சமன்பாடு",
+     "prevHash": "eb19b18df3189c8bf93d5f362d5cdfb6aff1f2396c5a02c00fdf0a7f67a5ac21",
+     "hash": "7e0e62fa9cb90207ade17f546b9b7f4a1c947e3e5e448181ddcada9fb93d59ef"
+    },
+    {
+     "seq": 11,
+     "ts": 1800000000070,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "command",
+     "text": "x வர்க்கம் கூட்டல் ஒன்று",
+     "prevHash": "7e0e62fa9cb90207ade17f546b9b7f4a1c947e3e5e448181ddcada9fb93d59ef",
+     "hash": "5d4ba6d1bcb56ac9c21300fd121fec547765939d0f78b04426d0f07d0fe1b499"
+    },
+    {
+     "seq": 12,
+     "ts": 1800000000077,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "answer",
+     "text": "एक्स बराबर दो",
+     "prevHash": "5d4ba6d1bcb56ac9c21300fd121fec547765939d0f78b04426d0f07d0fe1b499",
+     "hash": "b27ffb0e8ec6f1bbc1dd04e0f1b280a93feac1569e45acfbeeac5ebfd7d65147"
+    },
+    {
+     "seq": 13,
+     "ts": 1800000000084,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "dictation",
+     "text": "क्ष्म ज़ नमस्ते‍",
+     "prevHash": "b27ffb0e8ec6f1bbc1dd04e0f1b280a93feac1569e45acfbeeac5ebfd7d65147",
+     "hash": "0c866eebc170a3ec1de905ec37ceb0a1bba4d47c6b6973f39a8e9524e29eb18a"
+    },
+    {
+     "seq": 14,
+     "ts": 1800000000091,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "command",
+     "text": "😀👩‍👩‍👧",
+     "prevHash": "0c866eebc170a3ec1de905ec37ceb0a1bba4d47c6b6973f39a8e9524e29eb18a",
+     "hash": "98137cb2de465e2abda16c44d53cee1c365f9e332208b86273f5a0fef9208985"
+    },
+    {
+     "seq": 15,
+     "ts": 1800000000098,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "answer",
+     "text": "😀",
+     "prevHash": "98137cb2de465e2abda16c44d53cee1c365f9e332208b86273f5a0fef9208985",
+     "hash": "fb03e5e0c2f13b23999a540980b78340179c8b10d81d1e84a3c02b5b264b785e"
+    },
+    {
+     "seq": 16,
+     "ts": 1800000000105,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "dictation",
+     "text": "\ud83d",
+     "prevHash": "fb03e5e0c2f13b23999a540980b78340179c8b10d81d1e84a3c02b5b264b785e",
+     "hash": "bf24c143c2c673833f110c3d04a74e994bcf62bdaef113ad650cc30214a0fdb7"
+    },
+    {
+     "seq": 17,
+     "ts": 1800000000112,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "command",
+     "text": "\ude00",
+     "prevHash": "bf24c143c2c673833f110c3d04a74e994bcf62bdaef113ad650cc30214a0fdb7",
+     "hash": "c762eb7f4c3496c6a032879b51f3ae2396af36ccd76e238c6549899815fa74fc"
+    },
+    {
+     "seq": 18,
+     "ts": 1800000000119,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "answer",
+     "text": "a\ud800b",
+     "prevHash": "c762eb7f4c3496c6a032879b51f3ae2396af36ccd76e238c6549899815fa74fc",
+     "hash": "c8247a38e9e936ea60af83c4fb504fba8838b26cc95ee036667b1d34c8215c99"
+    },
+    {
+     "seq": 19,
+     "ts": 1800000000126,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "dictation",
+     "text": "\udc00\ud800",
+     "prevHash": "c8247a38e9e936ea60af83c4fb504fba8838b26cc95ee036667b1d34c8215c99",
+     "hash": "d11c9de1bf91a2ff4bded6c752e2d29d37a76769e5e4035dd8897af421d3916c"
+    },
+    {
+     "seq": 20,
+     "ts": 1800000000133,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "command",
+     "text": "￿￾",
+     "prevHash": "d11c9de1bf91a2ff4bded6c752e2d29d37a76769e5e4035dd8897af421d3916c",
+     "hash": "583032af8054be3345ff5b9a83cbb43b4c9abb5d7739a4133acd6864d92c408f"
+    },
+    {
+     "seq": 21,
+     "ts": 1800000000140,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "answer",
+     "text": "</script>",
+     "prevHash": "583032af8054be3345ff5b9a83cbb43b4c9abb5d7739a4133acd6864d92c408f",
+     "hash": "d830c4448bb7518f0d04305ecbd3a11ef37a8f1dc1f74e931fb0a83657901e89"
+    }
+   ],
+   "fault": "entry 1 was altered"
+  },
+  {
+   "entries": [
+    {
+     "seq": 1,
+     "ts": 1800000000000,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "dictation",
+     "text": "plain",
+     "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+     "hash": "cb0151cc8d2d7038864decdd08f4657b9b2d33688545edefba3be028f6f10db3"
+    },
+    {
+     "seq": 2,
+     "ts": 1800000000007,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "command",
+     "text": "quote \" and \\ and /",
+     "prevHash": "cb0151cc8d2d7038864decdd08f4657b9b2d33688545edefba3be028f6f10db3",
+     "hash": "8b5b26469f27dc53434aba66e2cb59a6f94df842e99569af2995e7cf140bba53"
+    },
+    {
+     "seq": 3,
+     "ts": 1800000000014,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "answer",
+     "text": "\b\f\n\r\t",
+     "prevHash": "8b5b26469f27dc53434aba66e2cb59a6f94df842e99569af2995e7cf140bba53",
+     "hash": "cce9799ac2ba94854228c506031f2e3778825a5d8c791f43103bd0237e3c9104"
+    },
+    {
+     "seq": 4,
+     "ts": 1800000000021,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "dictation",
+     "text": "\u0000\u0001\u001f ",
+     "prevHash": "cce9799ac2ba94854228c506031f2e3778825a5d8c791f43103bd0237e3c9104",
+     "hash": "a9578361f76451e6610678db51d0bfb30a0a3ff2fd301f14f978d5536efd83f9"
+    },
+    {
+     "seq": 5,
+     "ts": 1800000000028,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "command",
+     "text": "",
+     "prevHash": "a9578361f76451e6610678db51d0bfb30a0a3ff2fd301f14f978d5536efd83f9",
+     "hash": "b7d48be6d33553ebdeccee9b0ee47c8b7d63a2707cc89c253768b75cda00f7f9"
+    },
+    {
+     "seq": 6,
+     "ts": 1800000000035,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "answer",
+     "text": "  ",
+     "prevHash": "b7d48be6d33553ebdeccee9b0ee47c8b7d63a2707cc89c253768b75cda00f7f9",
+     "hash": "7a5d0f3e1b415f32b1cd2af4f726c3f0b9d14efae501d8b80475149a4a38f642"
+    },
+    {
+     "seq": 7,
+     "ts": 1800000000042,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "dictation",
+     "text": "﻿",
+     "prevHash": "7a5d0f3e1b415f32b1cd2af4f726c3f0b9d14efae501d8b80475149a4a38f642",
+     "hash": "752762f4d38b74154ed489104b067323b3edbbf1fcb74e90091eb45486883e4d"
+    },
+    {
+     "seq": 8,
+     "ts": 1800000000049,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "command",
+     "text": "é",
+     "prevHash": "752762f4d38b74154ed489104b067323b3edbbf1fcb74e90091eb45486883e4d",
+     "hash": "402037e7e13cc9749f71155decc69a48bf8228e671afea3e4a90756c16ffc570"
+    },
+    {
+     "seq": 9,
+     "ts": 1800000000056,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "answer",
+     "text": "é",
+     "prevHash": "402037e7e13cc9749f71155decc69a48bf8228e671afea3e4a90756c16ffc570",
+     "hash": "eb19b18df3189c8bf93d5f362d5cdfb6aff1f2396c5a02c00fdf0a7f67a5ac21"
+    },
+    {
+     "seq": 10,
+     "ts": 1800000000063,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "dictation",
+     "text": "வணக்கம், சமன்பாடு",
+     "prevHash": "eb19b18df3189c8bf93d5f362d5cdfb6aff1f2396c5a02c00fdf0a7f67a5ac21",
+     "hash": "7e0e62fa9cb90207ade17f546b9b7f4a1c947e3e5e448181ddcada9fb93d59ef"
+    },
+    {
+     "seq": 11,
+     "ts": 1800000000070,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "command",
+     "text": "x வர்க்கம் கூட்டல் ஒன்று",
+     "prevHash": "7e0e62fa9cb90207ade17f546b9b7f4a1c947e3e5e448181ddcada9fb93d59ef",
+     "hash": "5d4ba6d1bcb56ac9c21300fd121fec547765939d0f78b04426d0f07d0fe1b499"
+    },
+    {
+     "seq": 12,
+     "ts": 1800000000077,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "answer",
+     "text": "एक्स बराबर दो",
+     "prevHash": "5d4ba6d1bcb56ac9c21300fd121fec547765939d0f78b04426d0f07d0fe1b499",
+     "hash": "b27ffb0e8ec6f1bbc1dd04e0f1b280a93feac1569e45acfbeeac5ebfd7d65147"
+    },
+    {
+     "seq": 13,
+     "ts": 1800000000084,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "dictation",
+     "text": "क्ष्म ज़ नमस्ते‍",
+     "prevHash": "b27ffb0e8ec6f1bbc1dd04e0f1b280a93feac1569e45acfbeeac5ebfd7d65147",
+     "hash": "0c866eebc170a3ec1de905ec37ceb0a1bba4d47c6b6973f39a8e9524e29eb18a"
+    },
+    {
+     "seq": 14,
+     "ts": 1800000000091,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "command",
+     "text": "😀👩‍👩‍👧",
+     "prevHash": "0c866eebc170a3ec1de905ec37ceb0a1bba4d47c6b6973f39a8e9524e29eb18a",
+     "hash": "98137cb2de465e2abda16c44d53cee1c365f9e332208b86273f5a0fef9208985"
+    },
+    {
+     "seq": 15,
+     "ts": 1800000000098,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "answer",
+     "text": "😀",
+     "prevHash": "98137cb2de465e2abda16c44d53cee1c365f9e332208b86273f5a0fef9208985",
+     "hash": "fb03e5e0c2f13b23999a540980b78340179c8b10d81d1e84a3c02b5b264b785e"
+    },
+    {
+     "seq": 16,
+     "ts": 1800000000105,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "dictation",
+     "text": "\ud83d",
+     "prevHash": "fb03e5e0c2f13b23999a540980b78340179c8b10d81d1e84a3c02b5b264b785e",
+     "hash": "bf24c143c2c673833f110c3d04a74e994bcf62bdaef113ad650cc30214a0fdb7"
+    },
+    {
+     "seq": 17,
+     "ts": 1800000000112,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "command",
+     "text": "\ude00",
+     "prevHash": "bf24c143c2c673833f110c3d04a74e994bcf62bdaef113ad650cc30214a0fdb7",
+     "hash": "c762eb7f4c3496c6a032879b51f3ae2396af36ccd76e238c6549899815fa74fc"
+    },
+    {
+     "seq": 18,
+     "ts": 1800000000119,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "answer",
+     "text": "a\ud800b",
+     "prevHash": "c762eb7f4c3496c6a032879b51f3ae2396af36ccd76e238c6549899815fa74fc",
+     "hash": "c8247a38e9e936ea60af83c4fb504fba8838b26cc95ee036667b1d34c8215c99"
+    },
+    {
+     "seq": 19,
+     "ts": 1800000000126,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "dictation",
+     "text": "\udc00\ud800",
+     "prevHash": "c8247a38e9e936ea60af83c4fb504fba8838b26cc95ee036667b1d34c8215c99",
+     "hash": "d11c9de1bf91a2ff4bded6c752e2d29d37a76769e5e4035dd8897af421d3916c"
+    },
+    {
+     "seq": 20,
+     "ts": 1800000000133,
+     "layer": "L2",
+     "source": "குரல்",
+     "kind": "command",
+     "text": "￿￾",
+     "prevHash": "d11c9de1bf91a2ff4bded6c752e2d29d37a76769e5e4035dd8897af421d3916c",
+     "hash": "583032af8054be3345ff5b9a83cbb43b4c9abb5d7739a4133acd6864d92c408f"
+    },
+    {
+     "seq": 21,
+     "ts": 1800000000140,
+     "layer": "L1",
+     "source": "keyboard text",
+     "kind": "answer",
+     "text": "</script>",
+     "prevHash": "583032af8054be3345ff5b9a83cbb43b4c9abb5d7739a4133acd6864d92c408f",
+     "hash": "d830c4448bb7518f0d04305ecbd3a11ef37a8f1dc1f74e931fb0a83657901e89"
+    }
+   ],
+   "fault": "entry 4 was altered"
+  }
+ ],
+ "groups": [
+  [
+   {
+    "kind": "insert",
+    "target": "n_a",
+    "node": {
+     "id": "n_a",
+     "type": "prose.paragraph",
+     "parent": null,
+     "order": "a000001",
+     "spoken_names": [
+      "paragraph 1"
+     ],
+     "payload": {
+      "text": "சமன்பாடு",
+      "n": 0.1
+     },
+     "claims": [],
+     "derived_from": [],
+     "source": {
+      "utterances": [
+       {
+        "id": 1,
+        "span": [
+         0,
+         3
+        ]
+       }
+      ],
+      "transform": "T0"
+     },
+     "validation": {
+      "status": "unchecked",
+      "checks": []
+     },
+     "confidence": {
+      "parse": 1
+     },
+     "version": 1
+    },
+    "transform": "T0",
+    "actor": "student",
+    "label": "add வாக்கியம்"
+   }
+  ],
+  [
+   {
+    "kind": "insert",
+    "target": "n_b",
+    "node": {
+     "id": "n_b",
+     "type": "prose.paragraph",
+     "parent": null,
+     "order": "a000002",
+     "spoken_names": [
+      "paragraph 1"
+     ],
+     "payload": {
+      "z": 1e+21,
+      "a": [
+       0,
+       1e-7,
+       null
+      ],
+      "क": "\"\\"
+     },
+     "claims": [],
+     "derived_from": [
+      "n_a"
+     ],
+     "source": {
+      "utterances": [
+       {
+        "id": 1,
+        "span": [
+         0,
+         3
+        ]
+       }
+      ],
+      "transform": "T0"
+     },
+     "validation": {
+      "status": "unchecked",
+      "checks": []
+     },
+     "confidence": {
+      "parse": 1
+     },
+     "version": 1
+    },
+    "transform": "T1",
+    "actor": "system"
+   },
+   {
+    "kind": "replace_subtree",
+    "target": "n_a",
+    "path": "t4",
+    "after": {
+     "text": "दूसरा",
+     "big": 12345678901234567000
+    },
+    "transform": "T0",
+    "actor": "student",
+    "label": "change"
+   }
+  ],
+  [
+   {
+    "kind": "set_attr",
+    "target": "n_a",
+    "attr": "amber",
+    "after": true,
+    "transform": "T0",
+    "actor": "student"
+   }
+  ],
+  [
+   {
+    "kind": "set_attr",
+    "target": "n_b",
+    "attr": "role",
+    "after": "final",
+    "transform": "T1",
+    "actor": "student",
+    "label": "role"
+   }
+  ],
+  [
+   {
+    "kind": "move",
+    "target": "n_b",
+    "after": "a000000",
+    "transform": "T0",
+    "actor": "student",
+    "label": "move up"
+   }
+  ],
+  [
+   {
+    "kind": "delete",
+    "target": "n_b",
+    "transform": "T0",
+    "actor": "student",
+    "label": "delete it"
+   }
+  ]
+ ],
+ "opTs": 1800000000123,
+ "ops": [
+  {
+   "kind": "insert",
+   "target": "n_a",
+   "node": {
+    "id": "n_a",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000001",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "text": "சமன்பாடு",
+     "n": 0.1
+    },
+    "claims": [],
+    "derived_from": [],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        3
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "transform": "T0",
+   "actor": "student",
+   "label": "add வாக்கியம்",
+   "seq": 1,
+   "group": 1,
+   "inverse": {
+    "target": "n_a",
+    "transform": "T0",
+    "actor": "student",
+    "label": "undo: add வாக்கியம்",
+    "kind": "delete"
+   },
+   "ts": 1800000000123,
+   "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+   "hash": "a25d810f886281bec02e0ace8570279be6464d596510b2a10b8d03a858559f23"
+  },
+  {
+   "kind": "insert",
+   "target": "n_b",
+   "node": {
+    "id": "n_b",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000002",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "z": 1e+21,
+     "a": [
+      0,
+      1e-7,
+      null
+     ],
+     "क": "\"\\"
+    },
+    "claims": [],
+    "derived_from": [
+     "n_a"
+    ],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        3
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 1
+   },
+   "transform": "T1",
+   "actor": "system",
+   "seq": 2,
+   "group": 2,
+   "inverse": {
+    "target": "n_b",
+    "transform": "T1",
+    "actor": "system",
+    "label": "undo: insert",
+    "kind": "delete"
+   },
+   "ts": 1800000000123,
+   "prevHash": "a25d810f886281bec02e0ace8570279be6464d596510b2a10b8d03a858559f23",
+   "hash": "eef22eadc479260b88b7b2b6c9f9587db2a0dbbc6b2e4fc11e3d09ec29ac0797"
+  },
+  {
+   "kind": "replace_subtree",
+   "target": "n_a",
+   "path": "t4",
+   "after": {
+    "text": "दूसरा",
+    "big": 12345678901234567000
+   },
+   "transform": "T0",
+   "actor": "student",
+   "label": "change",
+   "seq": 3,
+   "group": 2,
+   "before": {
+    "text": "சமன்பாடு",
+    "n": 0.1
+   },
+   "inverse": {
+    "target": "n_a",
+    "transform": "T0",
+    "actor": "student",
+    "label": "undo: change",
+    "kind": "replace_subtree",
+    "after": {
+     "text": "சமன்பாடு",
+     "n": 0.1
+    },
+    "path": "t4"
+   },
+   "ts": 1800000000123,
+   "prevHash": "eef22eadc479260b88b7b2b6c9f9587db2a0dbbc6b2e4fc11e3d09ec29ac0797",
+   "hash": "5b3ae0104b89ab75a941c74369446c7156e00095c81f6870c51b6302303b3e3f"
+  },
+  {
+   "kind": "set_attr",
+   "target": "n_a",
+   "attr": "amber",
+   "after": true,
+   "transform": "T0",
+   "actor": "student",
+   "seq": 4,
+   "group": 3,
+   "inverse": {
+    "target": "n_a",
+    "transform": "T0",
+    "actor": "student",
+    "label": "undo: set_attr",
+    "kind": "set_attr",
+    "attr": "amber"
+   },
+   "ts": 1800000000123,
+   "prevHash": "5b3ae0104b89ab75a941c74369446c7156e00095c81f6870c51b6302303b3e3f",
+   "hash": "bc2b060cd3feb406808ac115fb042b3336b101c7b69fc085a1e33e2df21a4430"
+  },
+  {
+   "kind": "set_attr",
+   "target": "n_b",
+   "attr": "role",
+   "after": "final",
+   "transform": "T1",
+   "actor": "student",
+   "label": "role",
+   "seq": 5,
+   "group": 4,
+   "inverse": {
+    "target": "n_b",
+    "transform": "T1",
+    "actor": "student",
+    "label": "undo: role",
+    "kind": "set_attr",
+    "attr": "role"
+   },
+   "ts": 1800000000123,
+   "prevHash": "bc2b060cd3feb406808ac115fb042b3336b101c7b69fc085a1e33e2df21a4430",
+   "hash": "0399e52a62c432818a66a0b8bb3e15f289a9fd00ed628141ed6481e4682f7d5f"
+  },
+  {
+   "kind": "move",
+   "target": "n_b",
+   "after": "a000000",
+   "transform": "T0",
+   "actor": "student",
+   "label": "move up",
+   "seq": 6,
+   "group": 5,
+   "before": "a000002",
+   "inverse": {
+    "target": "n_b",
+    "transform": "T0",
+    "actor": "student",
+    "label": "undo: move up",
+    "kind": "move",
+    "after": "a000002"
+   },
+   "ts": 1800000000123,
+   "prevHash": "0399e52a62c432818a66a0b8bb3e15f289a9fd00ed628141ed6481e4682f7d5f",
+   "hash": "af42490e161fce71a238b6f0e66df95b3f821bc4957fc77e8c7668b847d7f81b"
+  },
+  {
+   "kind": "delete",
+   "target": "n_b",
+   "transform": "T0",
+   "actor": "student",
+   "label": "delete it",
+   "seq": 7,
+   "group": 6,
+   "before": {
+    "id": "n_b",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000000",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "z": 1e+21,
+     "a": [
+      0,
+      1e-7,
+      null
+     ],
+     "क": "\"\\"
+    },
+    "claims": [],
+    "derived_from": [
+     "n_a"
+    ],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        3
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 2,
+    "role": "final"
+   },
+   "inverse": {
+    "target": "n_b",
+    "transform": "T0",
+    "actor": "student",
+    "label": "undo: delete it",
+    "kind": "insert",
+    "node": {
+     "id": "n_b",
+     "type": "prose.paragraph",
+     "parent": null,
+     "order": "a000000",
+     "spoken_names": [
+      "paragraph 1"
+     ],
+     "payload": {
+      "z": 1e+21,
+      "a": [
+       0,
+       1e-7,
+       null
+      ],
+      "क": "\"\\"
+     },
+     "claims": [],
+     "derived_from": [
+      "n_a"
+     ],
+     "source": {
+      "utterances": [
+       {
+        "id": 1,
+        "span": [
+         0,
+         3
+        ]
+       }
+      ],
+      "transform": "T0"
+     },
+     "validation": {
+      "status": "unchecked",
+      "checks": []
+     },
+     "confidence": {
+      "parse": 1
+     },
+     "version": 2,
+     "role": "final"
+    }
+   },
+   "ts": 1800000000123,
+   "prevHash": "af42490e161fce71a238b6f0e66df95b3f821bc4957fc77e8c7668b847d7f81b",
+   "hash": "d19880d46c6ddf6c9ce50413ebe3739db1f2d6b4f645b91f5c9b0f92358992b5"
+  },
+  {
+   "target": "n_b",
+   "transform": "T0",
+   "actor": "student",
+   "label": "undo delete it",
+   "kind": "insert",
+   "node": {
+    "id": "n_b",
+    "type": "prose.paragraph",
+    "parent": null,
+    "order": "a000000",
+    "spoken_names": [
+     "paragraph 1"
+    ],
+    "payload": {
+     "z": 1e+21,
+     "a": [
+      0,
+      1e-7,
+      null
+     ],
+     "क": "\"\\"
+    },
+    "claims": [],
+    "derived_from": [
+     "n_a"
+    ],
+    "source": {
+     "utterances": [
+      {
+       "id": 1,
+       "span": [
+        0,
+        3
+       ]
+      }
+     ],
+     "transform": "T0"
+    },
+    "validation": {
+     "status": "unchecked",
+     "checks": []
+    },
+    "confidence": {
+     "parse": 1
+    },
+    "version": 2,
+    "role": "final"
+   },
+   "seq": 8,
+   "group": 7,
+   "inverse": {
+    "target": "n_b",
+    "transform": "T0",
+    "actor": "student",
+    "label": "undo: undo delete it",
+    "kind": "delete"
+   },
+   "ts": 1800000000123,
+   "prevHash": "d19880d46c6ddf6c9ce50413ebe3739db1f2d6b4f645b91f5c9b0f92358992b5",
+   "hash": "79737dbad7b1e404f94133fab28884013a7db1b97d583c1dbca20d1634e56ee1"
+  },
+  {
+   "target": "n_b",
+   "transform": "T0",
+   "actor": "student",
+   "label": "undo move up",
+   "kind": "move",
+   "after": "a000002",
+   "seq": 9,
+   "group": 8,
+   "before": "a000000",
+   "inverse": {
+    "target": "n_b",
+    "transform": "T0",
+    "actor": "student",
+    "label": "undo: undo move up",
+    "kind": "move",
+    "after": "a000000"
+   },
+   "ts": 1800000000123,
+   "prevHash": "79737dbad7b1e404f94133fab28884013a7db1b97d583c1dbca20d1634e56ee1",
+   "hash": "64f9e7de08fc4282c2cbfd3e2209b419d0a6a8df2de40de382bd64bc0a33ab50"
+  },
+  {
+   "kind": "move",
+   "target": "n_b",
+   "after": "a000000",
+   "transform": "T0",
+   "actor": "student",
+   "label": "redo move up",
+   "seq": 10,
+   "group": 9,
+   "before": "a000002",
+   "inverse": {
+    "target": "n_b",
+    "transform": "T0",
+    "actor": "student",
+    "label": "undo: redo move up",
+    "kind": "move",
+    "after": "a000002"
+   },
+   "ts": 1800000000123,
+   "prevHash": "64f9e7de08fc4282c2cbfd3e2209b419d0a6a8df2de40de382bd64bc0a33ab50",
+   "hash": "aceb4df952d9a2b48fdf61d3469cb6e23f91f88c3b4a9010029b06e162ff0d72"
+  },
+  {
+   "target": "n_b",
+   "transform": "T0",
+   "actor": "student",
+   "label": "undo move up",
+   "kind": "move",
+   "after": "a000002",
+   "seq": 11,
+   "group": 10,
+   "before": "a000000",
+   "inverse": {
+    "target": "n_b",
+    "transform": "T0",
+    "actor": "student",
+    "label": "undo: undo move up",
+    "kind": "move",
+    "after": "a000000"
+   },
+   "ts": 1800000000123,
+   "prevHash": "aceb4df952d9a2b48fdf61d3469cb6e23f91f88c3b4a9010029b06e162ff0d72",
+   "hash": "8e9c1db1e54cd6204aa6b10f61ac2d495f918788d39bed320a80b9c93c8242a6"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "n_a",
+   "type": "prose.paragraph",
+   "parent": null,
+   "order": "a000001",
+   "spoken_names": [
+    "paragraph 1"
+   ],
+   "payload": {
+    "text": "दूसरा",
+    "big": 12345678901234567000
+   },
+   "claims": [],
+   "derived_from": [],
+   "source": {
+    "utterances": [
+     {
+      "id": 1,
+      "span": [
+       0,
+       3
+      ]
+     }
+    ],
+    "transform": "T0"
+   },
+   "confidence": {
+    "parse": 1
+   },
+   "version": 3,
+   "amber": true
+  },
+  {
+   "id": "n_b",
+   "type": "prose.paragraph",
+   "parent": null,
+   "order": "a000002",
+   "spoken_names": [
+    "paragraph 1"
+   ],
+   "payload": {
+    "z": 1e+21,
+    "a": [
+     0,
+     1e-7,
+     null
+    ],
+    "क": "\"\\"
+   },
+   "claims": [],
+   "derived_from": [
+    "n_a"
+   ],
+   "source": {
+    "utterances": [
+     {
+      "id": 1,
+      "span": [
+       0,
+       3
+      ]
+     }
+    ],
+    "transform": "T0"
+   },
+   "confidence": {
+    "parse": 1
+   },
+   "version": 2,
+   "role": "final"
+  }
+ ],
+ "fates": [
+  {
+   "group": 1,
+   "status": "stands",
+   "undoneBy": null,
+   "ofGroup": null
+  },
+  {
+   "group": 2,
+   "status": "stands",
+   "undoneBy": null,
+   "ofGroup": null
+  },
+  {
+   "group": 3,
+   "status": "stands",
+   "undoneBy": null,
+   "ofGroup": null
+  },
+  {
+   "group": 4,
+   "status": "stands",
+   "undoneBy": null,
+   "ofGroup": null
+  },
+  {
+   "group": 5,
+   "status": "undone",
+   "undoneBy": 10,
+   "ofGroup": null
+  },
+  {
+   "group": 6,
+   "status": "undone",
+   "undoneBy": 7,
+   "ofGroup": null
+  },
+  {
+   "group": 7,
+   "status": "is an undo",
+   "undoneBy": null,
+   "ofGroup": 6
+  },
+  {
+   "group": 8,
+   "status": "is an undo",
+   "undoneBy": null,
+   "ofGroup": 5
+  },
+  {
+   "group": 9,
+   "status": "is a redo",
+   "undoneBy": null,
+   "ofGroup": 5
+  },
+  {
+   "group": 10,
+   "status": "is an undo",
+   "undoneBy": null,
+   "ofGroup": 5
+  }
+ ]
+}

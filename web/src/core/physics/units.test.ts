@@ -48,6 +48,15 @@ describe('dimension checker (M/L/T exponent vectors)', () => {
     expect(dimOf(pow(sym('e'), sym('mu')), { ...ENV, e: DIMLESS })).toEqual(DIMLESS);
     expect(() => dimOf(pow(sym('m'), sym('mu')), ENV)).toThrow(DimensionError);
   });
+  it('a zero fits any unit; the whole table is in air/parity.test.ts', () => {
+    const r = checkDimensions(eq(sym('v'), num(0)), ENV);
+    expect(r).toEqual({ ok: true, dim: VELOCITY });
+    expect(checkDimensions(eq(num(0), sym('F')), ENV)).toEqual({ ok: true, dim: FORCE });
+    expect(checkDimensions(add(sym('v'), num(0)), ENV)).toEqual({ ok: true, dim: VELOCITY });
+    expect(checkDimensions(eq(sym('v'), num(5)), ENV)).toEqual({ ok: false, detail: 'The left side has units m/s but the right side has units dimensionless.' });
+    expect(checkDimensions({ k: 'div', num: sym('v'), den: num(0) }, ENV)).toMatchObject({ ok: false, unchecked: true });
+    expect(checkDimensions(sym('q'), ENV)).toMatchObject({ ok: false, unchecked: true });
+  });
   it('formats SI units', () => {
     expect(formatUnit(FORCE)).toBe('kg·m/s²');
     expect(formatUnit(ACCEL)).toBe('m/s²');

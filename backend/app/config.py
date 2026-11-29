@@ -27,6 +27,10 @@ class Limits:
         return _int("SCRIBE_MAX_REQUEST_BYTES", 12 * 1024 * 1024)
 
     @property
+    def max_api_bytes(self) -> int:  # every call but /v1/exports
+        return _int("SCRIBE_MAX_API_BYTES", 1024 * 1024)
+
+    @property
     def max_blocks(self) -> int:
         return _int("SCRIBE_MAX_BLOCKS", 2000)
 
