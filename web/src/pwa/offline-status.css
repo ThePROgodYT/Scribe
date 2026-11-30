@@ -1,0 +1,21 @@
+.offline-status {
+  position: fixed;
+  left: 8px;
+  bottom: 8px;
+  z-index: 5;
+  box-sizing: border-box;
+  max-width: min(32rem, calc(100vw - 16px));
+  margin: 0;
+  padding: 6px 10px;
+  font: 0.8125rem/1.35 system-ui, sans-serif;
+  color: #1a1a1a;
+  background: #eef1f5;
+  border: 1px solid #5b6675;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.offline-status[data-state='failed'],
+.offline-status[data-state='unsupported'] {
+  background: #fff4d6;
+  border-color: #7a5b00;
+}
