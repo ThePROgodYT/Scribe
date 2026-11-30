@@ -59,6 +59,7 @@ inspect first; this file is that audit. Nothing below is built unless it says so
 - A Claude API key will be provided later. Build the compiler (decision 3) so it works without one; add Claude behind the provider
   interface and test it with a stand-in until the key is in `backend/.env` (git-ignored).
 - No Supabase project for this yet: build on local Postgres with Supabase-shaped tokens; do not create hosted resources.
+  **Later the same day:** the owner made an empty Supabase project and said "build". Its URL is in `backend/.env` (git-ignored). The owner runs the setup there; the agents do not connect to it.
 - The guided demo is built last, after the app is complete.
 
 ## Milestones (a commit after each; agents per CLAUDE.md)
@@ -72,9 +73,20 @@ inspect first; this file is that audit. Nothing below is built unless it says so
 | M16 | Guided demo (after M15) | demo-builder | Keyboard, screen-reader structure, reduced motion, backend stopped |
 | M17 | Accessibility audit, full run, deployment docs, status table | demo-builder, test-runner | Prompt Part 20 checked item by item |
 
+**M12 is built** (2026-11-30; `backend/app/api_v1`, `backend/migrations`, `backend/README.md`). Tested on real PostgreSQL 16.15 on this machine, started and removed
+by the tests: the attack list directly and through HTTP, with and without privileges and triggers, and on databases broken on purpose (it fails there, as it must); tokens
+(HS256 and JWKS), pooling, concurrent first sign-in, migrations up, down and up. **Supabase is prepared, not tested:** `supabase/setup` (roles, for the owner to run), connection rules (verify-full, session pooler only) and an opt-in
+`devtools.hosted_check` ran against a *simulation* of Supabase's roles and defaults on local 16.15, with a stand-in pooler. **PostgreSQL 18 is unverified:** in the last run where it started, every one of its tests
+passed but one, which lost its connection while the computer slept; since 18:55 that day Windows Smart App Control blocks the 18.6 `initdb.exe` (an unsigned file). Its tests now run only with `SCRIBE_TEST_PG18=1`, and then
+end in errors here; a run without it says that 18 was not tested. **Not tested: Supabase (real roles, pooler, tokens; its public JWKS was looked at once), PostgreSQL 17, Linux, and
+any browser** (no frontend wiring in M12). Left for later: accounts closing, erasure and export; analytics consent; `/api/v1` knows nothing of a running exam yet, which M13 and M15 must
+settle before documents can be opened there.
+
+**M14 must resolve:** `backend/.env` is read by `/api/v1` only; `/v1/parse` reads `ANTHROPIC_API_KEY` from the environment only, so a key put in `backend/.env` is not seen yet.
+
 M16 (the guided demo) comes after the app works (M12-M15): the owner's choice.
 
 ## Needs from the owner
 
-- A Supabase project (URL, anon key, database URL) before anything can be called tested on Supabase. Until then: local Postgres.
+- ~~A Supabase project~~ made. Now: the steps of "Supabase setup" in `backend/README.md`, and the output of `hosted_check`, before anything can be called tested on Supabase.
 - Optional: an AI provider key. Docker is installed but its engine was not running at audit time; an embedded Postgres can be used instead.

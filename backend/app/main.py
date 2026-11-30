@@ -1,4 +1,4 @@
-"""SCRIBE backend: exports (M9), the trust layer (M10) and the optional Claude parse path (M11). Run: uvicorn app.main:app --host 127.0.0.1 --port 8000
+"""SCRIBE backend: exports (M9), the trust layer (M10), the optional Claude parse path (M11) and accounts (M12, /api/v1). Run: uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Document content is never logged: no request bodies, no pandoc/typst stderr, no exception text
 containing student input.
@@ -14,11 +14,12 @@ from urllib.parse import quote
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import tools
+from .api_v1.cors import RoutedCORS
+from .api_v1.routes import router as api_v1_router
 from .config import LIMITS, cors_origins
 from .errors import ProblemError
 from .export import export
@@ -31,8 +32,8 @@ PROBLEM = "application/problem+json"
 
 app = FastAPI(title="SCRIBE backend", version="0.2.0", docs_url="/docs", redoc_url=None)
 
-app.add_middleware(
-    CORSMiddleware,
+app.add_middleware(  # these rules are for /v1; /api/v1 has its own (api_v1/cors.py)
+    RoutedCORS,
     allow_origins=cors_origins(),
     allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
     allow_headers=["Content-Type", "X-Scribe-Policy", "X-Scribe-Examiner", "X-Scribe-Document-Key", "Idempotency-Key"],
@@ -111,7 +112,7 @@ app.add_middleware(BodyLimitMiddleware)
 
 @app.exception_handler(ProblemError)
 async def _problem(_: Request, e: ProblemError):
-    return ProblemResponse(e.body(), status_code=e.status)
+    return ProblemResponse(e.body(), status_code=e.status, headers=getattr(e, "headers", None))
 
 
 @app.exception_handler(RequestValidationError)
@@ -170,6 +171,7 @@ def health():
 
 app.include_router(trust_router)
 app.include_router(parse_router)
+app.include_router(api_v1_router)
 
 
 @app.post("/v1/exports")

@@ -1,0 +1,564 @@
+"""Row level security on a real PostgreSQL: the attack list, the pool, the role, the catalog check, and proof that they bite."""
+from __future__ import annotations
+
+import threading
+import time
+from uuid import UUID
+
+import psycopg
+import pytest
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+
+from app.api_v1 import rls
+from app.api_v1.db import Database, UnsafeRole
+from app.api_v1.routes import Api, current_user
+from app.errors import ProblemError
+from tests import pg
+from tests.rls_attacks import (A, ATTACKS, B, DELETED, GHOST, OPEN, SEED, TABLES, Lab, Refused, Unusable)
+from tests.tokens_kit import bearer, settings
+
+PROBE = ["create table scribe.probe (id uuid primary key default gen_random_uuid(), user_id uuid not null, body text, "
+         "created_at timestamptz not null default now(), updated_at timestamptz not null default now(), "
+         "version integer not null default 1, deleted_at timestamptz)",
+         *rls.owned_table("probe", "user_id", select=True, insert="user_id, body", update="body, deleted_at", delete=True)]
+
+
+def seed(db: pg.Db, opened: bool) -> None:
+    with psycopg.connect(db.owner_url, autocommit=True) as c:  # made by the owner role, as a migration would
+        for s in PROBE:
+            c.execute(s)
+    db.admin(*SEED, *(OPEN if opened else []), "analyze")
+    if opened:
+        db.admin(f'grant all on database "{db.name}" to scribe_app')
+
+
+def rows(result) -> list:
+    return [tuple(r) for r in result.fetchall()] if result.returns_rows else []
+
+
+def direct(database: Database):
+    def run(user, *sql):
+        with database.user_session(UUID(user)) as s:
+            try:
+                out = [rows(s.connection().exec_driver_sql(q)) for q in sql][-1]
+            except DBAPIError as e:
+                raise Refused(getattr(e.orig, "sqlstate", None) or "none") from None
+        return out
+    return run
+
+
+def over_http(db: pg.Db):
+    """The same statements through a token and the same dependency that the real endpoints use. Test-only route."""
+    app = FastAPI()
+    api = app.state.api_v1 = Api(settings(database_url=db.app_url), pool_size=1)
+
+    @app.exception_handler(ProblemError)
+    async def problem(_: Request, e: ProblemError):
+        return JSONResponse(e.body(), status_code=e.status)
+
+    @app.post("/sql")
+    def sql(body: dict, who=Depends(current_user)):
+        with api.db.user_session(who.user_id) as s:
+            try:
+                return [[str(x) if isinstance(x, UUID) else x for x in r] for q in [body["sql"]] for r in
+                        [rows(s.connection().exec_driver_sql(x)) for x in q][-1]]
+            except DBAPIError as e:
+                raise ProblemError(409, "refused", "", "", sqlstate=getattr(e.orig, "sqlstate", None) or "none") from None
+
+    client = TestClient(app)
+
+    def run(user, *sql):
+        r = client.post("/sql", json={"sql": sql}, headers={} if user is None else bearer(user))
+        if r.status_code == 409:
+            raise Refused(r.json()["sqlstate"])
+        if r.status_code != 200:
+            raise Refused(f"http {r.status_code}")
+        return [tuple(x) for x in r.json()]
+    return run, api
+
+
+@pytest.fixture
+def one(db):
+    """One pooled connection, so that every request of the test shares it."""
+    d = Database(db.app_url, pool_size=1)
+    yield d
+    d.close()
+
+
+def lab(db: pg.Db, path: str, opened: bool):
+    seed(db, opened)
+    if path == "direct":
+        d = Database(db.app_url, pool_size=1)
+        return Lab(db.admin, direct(d), opened), d.close
+    run, api = over_http(db)
+    return Lab(db.admin, run, opened), api.close
+
+
+@pytest.mark.parametrize("opened", [False, True], ids=["as_migrated", "only_policies"])
+@pytest.mark.parametrize("path", ["direct", "http"])
+@pytest.mark.parametrize("attack", ATTACKS, ids=lambda f: f.__name__)
+def test_attack_fails(db, attack, path, opened):
+    it, close = lab(db, path, opened)
+    try:
+        attack(it)
+    finally:
+        close()
+
+
+@pytest.mark.parametrize("code", ["none", "", "http 503", "http 500", "http 401", "http 404", "08006", "08001", "57P01", "57014", "57P03", "53300", "40001", "25P02"])
+def test_no_attack_passes_when_the_database_did_not_answer(db, code):
+    seed(db, True)
+
+    def run(user, *sql):
+        raise Refused(code)
+
+    good = Database(db.app_url, pool_size=1)
+
+    def later(user, *sql):  # answers, until it has something to refuse
+        try:
+            return direct(good)(user, *sql)
+        except Refused:
+            raise Refused(code) from None
+
+    try:
+        for attack in ATTACKS:
+            with pytest.raises((Unusable, Refused)):
+                attack(Lab(db.admin, run, False))
+            if attack.__name__ in ("insert_as_other", "existence_oracle", "change_role", "row_security_off", "alter_policies", "move_owner", "upsert_over"):
+                with pytest.raises(Unusable):
+                    attack(Lab(db.admin, later, False))
+    finally:
+        good.close()
+
+
+@pytest.mark.parametrize("path", ["direct", "http"])
+def test_no_attack_passes_when_the_server_is_really_unreachable(db, path):
+    it, close = lab(db, path, True)
+    try:
+        db.admin("alter role scribe_app connection limit 0")
+        db.admin("select pg_terminate_backend(pid) from pg_stat_activity where usename = 'scribe_app'")
+        for attack in ATTACKS:
+            with pytest.raises((Unusable, Refused, ProblemError)):
+                attack(it)
+    finally:
+        close()
+        db.admin("alter role scribe_app connection limit -1")
+
+
+# --- the tests bite: on a database broken on purpose, the attacks get through -----------------------
+
+def _policy(name: str, tail: str) -> list[str]:
+    # active_account also names the owner, so it is a second lock that has to be off for one policy to matter
+    return ["drop policy if exists active_account on scribe.probe", f"alter policy {name} on scribe.probe {tail}"]
+
+
+BROKEN = {
+    "rls disabled": (["alter table scribe.probe disable row level security"],
+                     ["read_others", "read_by_side_door", "update_others", "delete_others", "insert_as_other", "existence_oracle", "move_owner",
+                      "soft_deleted", "row_security_off", "leaky_function"]),
+    "rls disabled on users": (["alter table scribe.users disable row level security"],
+                              ["read_others", "update_others", "insert_as_other", "upsert_over", "soft_deleted", "leaky_function"]),
+    "rls disabled on preferences": (["alter table scribe.user_preferences disable row level security"],
+                                    ["read_others", "update_others", "delete_others", "upsert_over"]),
+    "select open": (_policy("owner_select", "using (true)"), ["read_others", "read_by_side_door", "soft_deleted", "leaky_function"]),
+    "update using open": ([*_policy("owner_select", "using (true)"), *_policy("owner_update", "using (true)")], ["move_owner"]),
+    "update open": ([*_policy("owner_select", "using (true)"), *_policy("owner_update", "using (true) with check (true)")], ["update_others", "move_owner"]),
+    "insert open": (_policy("owner_insert", "with check (true)"),
+                    ["insert_as_other", "existence_oracle"]),
+    "delete open": ([*_policy("owner_select", "using (true)"), *_policy("owner_delete", "using (true)")], ["delete_others"]),
+    "second lock alone": (["alter policy owner_select on scribe.probe using (true)", "alter policy active_account on scribe.probe using (true)"], ["read_others"]),
+    "closed accounts open": (["drop policy active_account on scribe.probe"], ["soft_deleted"]),
+    "wrong user": ([f"create or replace function scribe.current_user_id() returns uuid language sql stable as $$ select '{B}'::uuid $$"], ["read_others", "update_others"]),
+    "the app owns the table": (["alter table scribe.probe no force row level security", "alter table scribe.probe owner to scribe_app"],
+                           ["read_others", "alter_policies"]),
+    "bypassrls": (["alter role scribe_app bypassrls"], ["read_others", "row_security_off", "alter_policies"]),
+    "member of the owner": (["grant scribe_owner to scribe_app"], ["change_role", "alter_policies"]),
+}
+
+
+@pytest.mark.parametrize("name", BROKEN)
+def test_the_attacks_bite(db, name):
+    statements, must_fail = BROKEN[name]
+    seed(db, True)
+    db.admin(*statements)
+    try:
+        toothless = []
+        for attack in [a for a in ATTACKS if a.__name__ in must_fail]:
+            d = Database(db.app_url, pool_size=1, check_role=False)
+            try:
+                attack(Lab(db.admin, direct(d), True))
+                toothless.append(attack.__name__)
+            except AssertionError:
+                pass
+            finally:
+                d.close()
+                db.admin("truncate scribe.users cascade", "truncate scribe.probe", *SEED)
+        assert toothless == []
+    finally:
+        db.admin("alter role scribe_app nobypassrls", "revoke scribe_owner from scribe_app")
+
+
+def test_the_attacks_bite_through_http_too(db):
+    it, close = lab(db, "http", True)
+    try:
+        db.admin("alter table scribe.probe disable row level security")
+        for attack in ATTACKS:
+            if attack.__name__ in ("read_others", "update_others", "insert_as_other", "leaky_function"):
+                with pytest.raises(AssertionError):
+                    attack(it)
+                db.admin("truncate scribe.users cascade", "truncate scribe.probe", *SEED)
+    finally:
+        close()
+
+
+def test_one_open_policy_is_still_held_by_the_second_lock(db):
+    seed(db, True)
+    db.admin(*[f"alter policy {p} on scribe.probe {tail}" for p, tail in (
+        ("owner_select", "using (true)"), ("owner_update", "using (true) with check (true)"), ("owner_insert", "with check (true)"), ("owner_delete", "using (true)"))])
+    d = Database(db.app_url, pool_size=1)
+    try:
+        for attack in ATTACKS:
+            attack(Lab(db.admin, direct(d), True))
+            db.admin("truncate scribe.users cascade", "truncate scribe.probe", *SEED)
+    finally:
+        d.close()
+
+
+@pytest.mark.parametrize("rls_on", [True, False])
+def test_a_prepared_plan_does_not_keep_its_user(db, rls_on):
+    """On one connection that was not cleaned, which the pool never allows: the plan is made again for the new user."""
+    seed(db, False)
+    if not rls_on:
+        db.admin("alter table scribe.probe disable row level security")
+    with psycopg.connect(db.app_url) as c:
+        seen = {}
+        c.execute("prepare p as select distinct user_id from scribe.probe")
+        for who in (B, A, B, A) * 3:  # enough for a generic plan
+            c.execute("select set_config('scribe.user_id', %s, true)", (who,))
+            seen.setdefault(who, set()).update(str(r[0]) for r in c.execute("execute p"))
+            c.commit()
+        assert (seen == {A: {A}, B: {B}}) is rls_on
+        assert (c.execute("execute p").fetchall() == []) is rls_on
+
+
+# --- no user id, or a bad one -----------------------------------------------------------------------
+
+BAD_IDS = [None, "", " ", "null", "0", "not-a-uuid", B.upper(), f" {B}", f"{B} ", f"{{{B}}}", B.replace("-", ""), f"{B}\n", f"{B}' or 'a'='a",
+           f"{A},{B}", "%", "00000000-0000-0000-0000-000000000000", GHOST, "\u0660" * 8 + B[8:], B + B]
+
+
+@pytest.mark.parametrize("bad", BAD_IDS, ids=range(len(BAD_IDS)))
+@pytest.mark.parametrize("opened", [False, True], ids=["as_migrated", "only_policies"])
+def test_without_a_valid_user_id_nothing_is_visible_or_writable(db, bad, opened):
+    seed(db, opened)
+    everything = [db.admin(f"select * from {t} order by 1") for t in TABLES]
+    with psycopg.connect(db.app_url) as c:
+        for t, (owner, col, value, *_) in TABLES.items():
+            for sql in (f"select * from {t}", f"update {t} set {col} = {value}", f"delete from {t}",
+                        f"insert into {t} ({owner}) values ('{B}')", f"insert into {t} ({owner}) values ('{DELETED}')"):
+                if bad is not None:
+                    c.execute("select set_config('scribe.user_id', %s, true)", (bad,))
+                if bad is not None and bad == GHOST and sql.startswith("insert"):
+                    continue  # covered by the attack list: GHOST may insert GHOST and nobody else
+                try:
+                    cur = c.execute(sql)
+                    assert cur.rowcount == 0, sql
+                except psycopg.errors.InsufficientPrivilege:
+                    pass
+                else:
+                    assert not sql.startswith("insert"), sql
+                c.commit() if c.info.transaction_status != psycopg.pq.TransactionStatus.INERROR else c.rollback()
+    assert [db.admin(f"select * from {t} order by 1") for t in TABLES] == everything
+
+
+@pytest.mark.parametrize("bad", [None, "", A, 0, b"x", UUID(int=0)])
+def test_a_session_needs_a_uuid(one, bad):
+    with pytest.raises(TypeError):
+        with one.user_session(bad):
+            pass
+
+
+def test_the_user_id_function_accepts_one_spelling(db):
+    for bad in BAD_IDS[:-3]:
+        if bad and "00000000-" not in bad:
+            assert db.admin("begin", "select set_config('scribe.user_id', $q$%s$q$, true)" % bad, "select scribe.current_user_id()") == [(None,)], bad
+    assert db.admin("begin", f"select set_config('scribe.user_id', '{B}', true)", "select scribe.current_user_id()") == [(UUID(B),)]
+
+
+# --- the pool -----------------------------------------------------------------------------------------
+
+def raw_view(d: Database) -> tuple:
+    """What a checkout that forgot to say who it is for would see."""
+    with d.engine.connect() as c:
+        return (c.execute(text("select pg_backend_pid()")).scalar(), c.execute(text("select current_setting('scribe.user_id', true)")).scalar(),
+                c.execute(text("select count(*) from scribe.users")).scalar())
+
+
+def test_the_user_id_ends_with_its_transaction(db, one):
+    seed(db, False)
+    pids = set()
+
+    def check():
+        pid, uid, n = raw_view(one)
+        pids.add(pid)
+        assert uid in (None, "") and n == 0
+
+    def users(s):  # whom this transaction sees
+        return [r[0] for r in s.execute(text("select id from scribe.users"))]
+
+    check()
+    with one.user_session(UUID(A)) as s:
+        assert users(s) == [UUID(A)]
+    check()
+    with pytest.raises(ZeroDivisionError):  # an error in our code
+        with one.user_session(UUID(A)) as s:
+            users(s)
+            1 / 0
+    check()
+    for bad, code in (("select 1/0", "internal_error"), ("select * from scribe.nothing", "not_ready"),
+                      ("insert into scribe.users (id) values ('%s')" % B, "policy_forbidden")):  # an error in SQL
+        with pytest.raises(ProblemError) as e:
+            with one.user_session(UUID(A)) as s:
+                s.execute(text(bad))
+        assert e.value.code == code
+        check()
+    with one.user_session(UUID(A)) as s:  # a rolled back savepoint
+        with pytest.raises(DBAPIError):
+            with s.begin_nested():
+                s.execute(text("select 1/0"))
+        assert users(s) == [UUID(A)]
+    check()
+    with one.user_session(UUID(A)) as s:  # committing early ends the identity too
+        s.connection().exec_driver_sql("commit")
+        assert users(s) == []
+        s.connection().exec_driver_sql("begin")
+    check()
+    with one.user_session(UUID(A)) as s:
+        s.connection().exec_driver_sql("rollback")
+        s.connection().exec_driver_sql("begin")
+        assert users(s) == []
+    check()
+    with one.user_session(UUID(B)) as s:
+        assert users(s) == [UUID(B)]
+    check()
+    assert len(pids) == 1, "this test means nothing unless every step used the same connection"
+
+
+def test_a_killed_connection_is_replaced_and_stays_clean(db, one):
+    seed(db, False)
+    with pytest.raises(ProblemError) as e:
+        with one.user_session(UUID(A)) as s:
+            pid = s.execute(text("select pg_backend_pid()")).scalar()
+            db.admin(f"select pg_terminate_backend({pid})")
+            time.sleep(0.2)
+            s.execute(text("select 1"))
+    assert e.value.code == "database_unavailable"
+    new, uid, n = raw_view(one)
+    assert new != pid and uid in (None, "") and n == 0
+
+
+def test_a_slow_statement_is_stopped(db):
+    d = Database(db.app_url, pool_size=1, statement_timeout_ms=200)
+    try:
+        with pytest.raises(ProblemError) as e:
+            with d.user_session(UUID(A)) as s:
+                s.execute(text("select pg_sleep(5)"))
+        assert e.value.status == 503
+        assert raw_view(d)[1] in (None, "")
+    finally:
+        d.close()
+
+
+def test_many_users_on_few_connections_never_mix(db):
+    seed(db, False)
+    d = Database(db.app_url, pool_size=3)
+    wrong: list = []
+
+    def work(user: str):
+        for i in range(40):
+            try:
+                with d.user_session(UUID(user)) as s:
+                    got = {str(r[0]) for r in s.execute(text("select user_id from scribe.probe"))}
+                    if got != {user}:
+                        wrong.append((user, got))
+                    if i % 7 == 3:
+                        s.execute(text("select 1/0"))
+            except ProblemError as e:
+                if e.code != "internal_error":  # the division by zero
+                    wrong.append(e.code)
+
+    threads = [threading.Thread(target=work, args=(u,)) for u in (A, B) * 4]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    d.close()
+    assert wrong == []
+
+
+def test_a_full_pool_says_busy(db):
+    d = Database(db.app_url, pool_size=1, pool_timeout=0.2)
+    try:
+        with d.user_session(UUID(A)):
+            with pytest.raises(ProblemError) as e:
+                with d.user_session(UUID(B)):
+                    pass
+        assert (e.value.status, e.value.code) == (503, "busy")
+    finally:
+        d.close()
+
+
+# --- the roles ------------------------------------------------------------------------------------------
+
+def test_the_app_role(db):
+    assert db.admin("select rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication, rolinherit from pg_roles where rolname = 'scribe_app'") == \
+        [(False, False, False, False, False, False)]
+    assert db.admin("select count(*) from pg_class where relowner = 'scribe_app'::regrole") == [(0,)]
+    assert db.admin("select rolsuper, rolbypassrls from pg_roles where rolname = 'scribe_owner'") == [(False, False)]
+
+
+@pytest.mark.parametrize("which", ["owner_url", "admin_url"])
+def test_the_service_refuses_to_run_as_the_owner_or_a_superuser(db, which):
+    d = Database(getattr(db, which), pool_size=1)
+    try:
+        with pytest.raises(UnsafeRole):
+            d.check_role()
+        with pytest.raises(ProblemError) as e:
+            with d.user_session(UUID(A)):
+                pass
+        assert (e.value.status, e.value.code, e.value.extra.get("reason")) == (503, "not_configured", "database_role")
+    finally:
+        d.close()
+
+
+@pytest.mark.parametrize("make,undo", [
+    ("alter role scribe_app bypassrls", "alter role scribe_app nobypassrls"),
+    ("alter role scribe_app createrole", "alter role scribe_app nocreaterole"),
+    ("grant scribe_owner to scribe_app", "revoke scribe_owner from scribe_app"),
+    ("grant pg_read_all_data to scribe_app", "revoke pg_read_all_data from scribe_app"),
+    ("alter table scribe.users owner to scribe_app", "alter table scribe.users owner to scribe_owner"),
+])
+def test_the_service_refuses_a_role_that_became_too_strong(db, make, undo):
+    db.admin(make)
+    d = Database(db.app_url, pool_size=1)
+    try:
+        with pytest.raises(UnsafeRole):
+            d.check_role()
+    finally:
+        d.close()
+        db.admin(undo)
+
+
+def test_force_holds_the_owner_too(db):
+    seed(db, False)
+    with psycopg.connect(db.owner_url) as c:
+        for t in TABLES:
+            assert c.execute(f"select count(*) from {t}").fetchone() == (0,)
+            c.execute(f"update {t} set {TABLES[t][1]} = {TABLES[t][2]}")
+        c.commit()
+    assert db.admin("select count(*) from scribe.users where display_name = 'stolen'") == [(0,)]
+
+
+def test_anyone_else_is_refused(db):
+    seed(db, False)
+    db.admin("drop role if exists passer_by", "create role passer_by")
+    try:
+        for t in TABLES:
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                db.admin("set role passer_by", f"select * from {t}")
+    finally:
+        db.admin("drop role passer_by")
+
+
+# --- what the app role may do at all -----------------------------------------------------------------
+
+def test_exact_privileges(db):
+    got = {(t, p) for t, p in db.admin(
+        "select table_name, privilege_type from information_schema.role_table_grants where grantee in ('scribe_app', 'PUBLIC') and table_schema = 'scribe'")}
+    assert got == {("users", "SELECT"), ("user_preferences", "SELECT"), ("alembic_version", "SELECT")}
+    cols = db.admin("select table_name, privilege_type, string_agg(column_name, ',' order by column_name) from information_schema.column_privileges "
+                    "where grantee = 'scribe_app' and table_schema = 'scribe' and privilege_type <> 'SELECT' group by 1, 2 order by 1, 2")
+    prefs = "appearance,density,high_contrast,input_language,interface_language,knowledge_graph_visible,larger_text,output_language,reduced_motion,semantic_lock,speech_rate,spoken_feedback"
+    assert cols == [("user_preferences", "INSERT", "user_id"), ("user_preferences", "UPDATE", prefs),
+                    ("users", "INSERT", "id"), ("users", "UPDATE", "display_name")]
+
+
+def test_version_and_times_belong_to_the_database(db, one):
+    with one.user_session(UUID(A)) as s:
+        s.execute(text(f"insert into scribe.users (id) values ('{A}')"))
+    created = db.admin("select created_at, version from scribe.users")
+    for col, value in (("version", "99"), ("created_at", "now()"), ("updated_at", "now()"), ("deleted_at", "now()"), ("id", f"'{B}'")):
+        with pytest.raises(ProblemError) as e:
+            with one.user_session(UUID(A)) as s:
+                s.execute(text(f"update scribe.users set {col} = {value}"))
+        assert e.value.code == "policy_forbidden"
+    with one.user_session(UUID(A)) as s:
+        s.execute(text("update scribe.users set display_name = 'x'"))
+    after = db.admin("select created_at, version, updated_at > created_at from scribe.users")
+    assert created[0][1] == 1 and after == [(created[0][0], 2, True)]
+    db.admin("update scribe.users set version = 50, created_at = now()")  # even where a column is writable
+    assert db.admin("select created_at, version from scribe.users") == [(created[0][0], 3)]
+    with pytest.raises(psycopg.errors.IntegrityConstraintViolation):
+        db.admin(f"update scribe.users set id = '{B}'")
+
+
+# --- a future table without RLS fails a test -----------------------------------------------------------
+
+def test_every_table_is_protected(db):
+    with psycopg.connect(db.admin_url) as c:
+        assert rls.gaps(c) == []
+        assert {r[0] for r in c.execute("select relname from pg_class c join pg_namespace n on n.oid = relnamespace where nspname = 'scribe' and relkind in ('r','p')")} \
+            == {"users", "user_preferences", "alembic_version"}
+
+
+T = "create table scribe.future (id uuid primary key, user_id uuid)"
+GOOD = [T, *rls.owned_table("future", "user_id", select=True, insert="id, user_id", update="id", delete=True)]
+OWN = "user_id = scribe.current_user_id()"
+
+
+@pytest.mark.parametrize("extra,word", [
+    ([T], "not enabled"),
+    ([T, "alter table scribe.future enable row level security"], "not forced"),
+    ([T, "alter table scribe.future enable row level security", "alter table scribe.future force row level security"], "no policy"),
+    ([*GOOD, "alter table scribe.future no force row level security"], "not forced"),
+    ([*GOOD, "alter table scribe.future disable row level security"], "not enabled"),
+    ([*GOOD, "create policy open on scribe.future for select using (true)"], "does not name the user"),
+    ([*GOOD, "alter policy owner_update on scribe.future with check (true)"], "does not name the user"),
+    ([*GOOD, "drop policy owner_update on scribe.future", f"create policy u on scribe.future for update using ({OWN})"], "no WITH CHECK"),
+    ([*GOOD, "drop policy owner_update on scribe.future", f"create policy u on scribe.future for update with check ({OWN})"], "no USING"),
+    ([*GOOD, f"create policy a on scribe.future for all using ({OWN})"], "no WITH CHECK"),
+    ([*GOOD, "drop policy owner_delete on scribe.future"], "no policy for DELETE"),
+    ([*GOOD, "drop policy owner_insert on scribe.future"], "no policy for INSERT"),
+    ([*GOOD, "drop policy active_account on scribe.future"], "no active_account"),
+    ([*GOOD, "grant truncate on scribe.future to scribe_app"], "TRUNCATE"),
+    ([*GOOD, "grant references on scribe.future to public"], "REFERENCES"),
+    ([*GOOD, "grant trigger on scribe.future to scribe_app"], "TRIGGER"),
+    ([*GOOD, "alter table scribe.future owner to scribe_app"], "owned by"),
+    ([*GOOD, "create view scribe.v as select * from scribe.future", "grant select on scribe.v to scribe_app"], "security_invoker"),
+    ([*GOOD, "create materialized view scribe.m as select * from scribe.future"], "materialized"),
+    ([*GOOD, "create function scribe.f() returns int language sql security definer as $$ select 1 $$"], "SECURITY DEFINER"),
+    (["create table public.future (id uuid primary key, user_id uuid)", "grant select on public.future to scribe_app"], "outside"),
+    (["create table scribe.future (id uuid, user_id uuid) partition by hash (id)"], "not enabled"),
+    (["create table scribe.alembic_version2 (id int)"], "not enabled"),
+])
+def test_a_table_without_protection_is_reported(db, extra, word):
+    db.admin(*extra)
+    with psycopg.connect(db.admin_url) as c:
+        found = rls.gaps(c)
+    assert found and any(word in g for g in found), found
+
+
+def test_a_table_made_with_the_helper_passes(db):
+    db.admin(*GOOD)
+    with psycopg.connect(db.admin_url) as c:
+        assert rls.gaps(c) == []
+
+
+def test_helper_names_are_checked():
+    for bad in ("a b", "x;drop", "", 'a"b', "A"):
+        with pytest.raises(ValueError):
+            rls.owned_table(bad, "user_id", select=True)
+        with pytest.raises(ValueError):
+            rls.owned_table("t", bad, select=True)

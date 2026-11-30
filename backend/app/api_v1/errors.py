@@ -1,0 +1,36 @@
+"""Refusals of /api/v1, in the problem+json shape of the rest of the service. None of them quotes a value or a token."""
+from __future__ import annotations
+
+from typing import Any
+
+from ..errors import ProblemError
+
+_STATUS = {
+    "unauthenticated": (401, "Sign in first"),
+    "account_closed": (403, "This account is closed"),
+    "policy_forbidden": (403, "Not allowed"),
+    "not_found": (404, "Not found"),
+    "stale_base": (409, "Your edit is based on an older version"),
+    "internal_error": (500, "Unexpected error"),
+    "not_configured": (503, "Not configured"),
+    "not_ready": (503, "Not ready"),
+    "database_unavailable": (503, "The database cannot be reached"),
+    "auth_unavailable": (503, "Sign-in cannot be checked"),
+    "busy": (503, "Busy"),
+}
+
+
+class ApiError(ProblemError):
+    def __init__(self, code: str, detail: str, headers: dict[str, str] | None = None, **extra: Any):
+        status, title = _STATUS[code]
+        super().__init__(status, code, title, detail, **extra)
+        self.headers = headers
+
+
+def unauthenticated(reason: str) -> ApiError:
+    detail = {"missing": "This call needs an access token.", "expired": "The access token has expired."}
+    return ApiError("unauthenticated", detail.get(reason, "The access token is not valid."), {"WWW-Authenticate": "Bearer"}, reason=reason)
+
+
+def not_configured(reason: str) -> ApiError:
+    return ApiError("not_configured", "Accounts are not configured on this server.", reason=reason)

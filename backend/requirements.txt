@@ -7,6 +7,12 @@ typst==0.15.2
 fonttools==4.63.0
 cryptography==50.0.2
 sympy==1.14.0
+# Accounts (/api/v1)
+SQLAlchemy==2.1.9
+alembic==1.20.1
+psycopg[binary]==3.3.9
+PyJWT==2.15.1
+python-dotenv==1.2.4
 # Optional: only the Claude parse path (POST /v1/parse) uses it. The service runs without it.
 anthropic==2.14.0
 # Tests only
@@ -14,3 +20,5 @@ pytest==9.2.0
 httpx==0.29.0
 python-docx==1.2.0
 pypdf==7.2.0
+# Tests and local development: PostgreSQL 16 binaries (and 18, when asked for). Only the executables are used (devtools/localpg.py).
+pixeltable-pgserver==0.7.2

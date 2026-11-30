@@ -1,12 +1,13 @@
 # SCRIBE backend
 
-FastAPI service with three parts:
+FastAPI service with four parts:
 
 - **Exports (M9):** turns an `ExportDoc` into a real `.docx` (Word equations, OMML) or a `.pdf`.
 - **Trust layer (M10):** hash-chained storage, exam sessions with signed policy tokens, the op validator, and SymPy checks.
   The exam pages use it for **signed sittings** (M11 part A; main README). An unsigned sitting still runs offline and calls nothing.
 
 - **Claude parse path (M11 part D):** optional, off without a key, practice mode only. **Never run against the real API.**
+- **Accounts (M12):** `/api/v1` on PostgreSQL, off without a database. **Never run on Supabase or any hosted database:** only on a local simulation of Supabase's roles.
 
 Pandoc (bundled by `pypandoc_binary`) builds the DOCX and the Typst source; the `typst` PyPI package
 compiles the PDF. Nothing else is needed on the machine.
@@ -48,6 +49,141 @@ rate limit. Interactive API docs: http://127.0.0.1:8000/docs
 | `SCRIBE_CLAUDE_TIMEOUT_S` | The whole wait for Claude, default 30, at most 60. |
 | `SCRIBE_MAX_PARSE_BYTES` | Body limit of `/v1/parse` (8 KB). |
 | `SCRIBE_MAX_*`, `SCRIBE_PANDOC_TIMEOUT`, `SCRIBE_TYPST_TIMEOUT` | Export limits, below. |
+
+The variables of `/api/v1` are in the next section. Only they are also read from `backend/.env`; the ones above (`ANTHROPIC_API_KEY` too) come
+from the environment.
+
+## Accounts (`/api/v1`, M12)
+
+Code: `app/api_v1/`, migrations in `migrations/`. `/v1`, its SQLite file and its rules are untouched, and work the same with or without this.
+
+### Setup on this machine
+
+    cd backend
+    .venv/Scripts/python -m pip install -r requirements.txt
+    .venv/Scripts/python -m devtools.localpg      # PostgreSQL 16 on 127.0.0.1:54330 until Ctrl+C: roles, database, migrations, and a backend/.env
+
+It uses the PostgreSQL executables of the pinned `pixeltable-pgserver` wheel, with its data in `backend/.scribe/pg`; no service is installed. (`SCRIBE_LOCAL_PG=18` uses 18 instead; a data
+directory of another version is refused and left alone.) To try the API, remove the `#` from the last two lines of the new `.env` (development sign-in) and start the service. A `backend/.env` that is already there is neither read nor
+changed: the variables to add are printed. With another PostgreSQL on this machine (14 or newer; 16 is tested):
+
+    SCRIBE_DB_ADMIN_URL=postgresql://postgres:...@127.0.0.1/postgres python -m app.api_v1.bootstrap   # once: the two roles and the database
+    python -m app.api_v1.migrate upgrade                                                              # or: downgrade REVISION, revisions
+
+| Variable | Meaning |
+| --- | --- |
+| `SCRIBE_DATABASE_URL` | Role `scribe_app`. **Unset: every `/api/v1` call answers 503 `not_configured`.** Another machine needs `sslmode=verify-full` or `verify-ca` (and `sslrootcert=` with the full path of the CA file, such as the one Supabase offers for download): `require` does not check the server. Port 6543 is refused (below) |
+| `SCRIBE_MIGRATION_DATABASE_URL` | Role `scribe_owner`. Only the migrations use it |
+| `SUPABASE_URL` | Gives the issuer (`.../auth/v1`) and the JWKS address |
+| `SCRIBE_JWT_SECRET` | The HS256 secret of an older project, 32 bytes or more. Whoever has it can sign in as anyone |
+| `SCRIBE_JWT_ISSUER`, `SCRIBE_JWT_AUDIENCE`, `SCRIBE_JWKS_URL` | Override the above. Audience: `authenticated` |
+| `SCRIBE_ENV` | `production` (the default) or `development` |
+| `SCRIBE_DEV_AUTH` | `1` turns on the development sign-in. A settings error (every call 503) in production, beside a real sign-in service, or with a database elsewhere |
+| `SCRIBE_API_CORS_ORIGINS` | Comma list of whole origins, default `http://localhost:3000`. No wildcard, no cookies |
+| `SCRIBE_ENV_FILE` | Another file than `backend/.env`; empty for none |
+| `SCRIBE_LOCAL_PG`, `SCRIBE_LOCAL_PG_PORT` | `devtools.localpg`: 16 (default) or 18; port, default 54330 |
+| `SCRIBE_TEST_PG18` | `1` runs the PostgreSQL 18 tests too (Tests, below) |
+| `SCRIBE_HOSTED_CHECK`, `SCRIBE_HOSTED_TOKEN` | Turn on `devtools.hosted_check`; one access token for it to check |
+
+### Supabase setup (for the owner of the project)
+
+**Nothing here has been run on Supabase.** The scripts and the checks were run on a simulation: PostgreSQL 16.15 on this machine, with roles and defaults copied from
+Supabase's published scripts (`tests/supabase_like.py`) and a small stand-in for the pooler (`tests/pooler.py`). Do the steps in this order.
+
+1. **Read `supabase/setup/001_scribe_roles.sql`, then run it** in the dashboard: SQL Editor, new query, paste the whole file, Run. It makes the two roles and lets `scribe_owner` make a
+   schema; it revokes nothing. The result shows two rows: `may_sign_in` true, the next six columns false. If it stops with "nothing was changed", read the message; nothing was.
+   *Undo:* run `supabase/setup/001_scribe_roles_undo.sql` the same way. After step 5 that also deletes the schema `scribe` with every account in it.
+2. **Make the passwords:** in `backend/`, `.venv/Scripts/python -m devtools.scram`. It writes `backend/.scribe/hosted-passwords` (git-ignored) and prints two `alter role` statements. Run those two in
+   the SQL Editor. They hold SCRAM verifiers, not the passwords: the editor may keep what you run, and then keeps no usable password (the passwords are 192 random bits; do not use your own words here).
+   If you type `alter role ... password 'clear text'` instead, assume that the editor's history and the database's logs keep it. *Undo:* `alter role scribe_app password null;` (and `scribe_owner`).
+3. **Get the CA certificate:** Database Settings, SSL Configuration, download. Put it in a folder with a plain ASCII name outside the repository. Nothing to undo.
+4. **Fill in `backend/.env`** (git-ignored; keep the `SUPABASE_URL` line): copy the two lines of `hosted-passwords`. Use the **session pooler** address of the Connect dialog: the host
+   `aws-...pooler.supabase.com`, port **5432**, and your project's reference after the dot of the user name. Path of the certificate in full, with `/`; `%20` or a space for a space, `%2B` for a `+`:
+
+       SCRIBE_DATABASE_URL=postgresql://scribe_app.PROJECT_REF:PASSWORD@POOLER_HOST:5432/postgres?sslmode=verify-full&sslrootcert=C:/certs/prod-ca.crt
+       SCRIBE_MIGRATION_DATABASE_URL=postgresql://scribe_owner.PROJECT_REF:PASSWORD@POOLER_HOST:5432/postgres?sslmode=verify-full&sslrootcert=C:/certs/prod-ca.crt
+
+   Then delete `hosted-passwords`. Leave `SCRIBE_JWT_SECRET` and `SCRIBE_DEV_AUTH` out. *Undo:* remove the lines.
+5. **Run the migrations:** `.venv/Scripts/python -m app.api_v1.migrate upgrade`. It runs as `scribe_owner`. No output but Alembic's and exit code 0 is success; an error names no value.
+   *Undo:* `... migrate downgrade base` (deletes every account; an empty schema with the version table stays).
+6. **Check it**, before anyone uses it and with the service stopped: `$env:SCRIBE_HOSTED_CHECK="1"; .venv/Scripts/python -m devtools.hosted_check` in PowerShell. It is off without that variable. It uses the
+   two roles and nothing else, refuses when any table holds a row, and makes and removes three random users and one protected table. Over the internet it may take 10 to 30 minutes. It prints no
+   URL, password or token; read the top of the file for how it reads the truth and what cannot run. To check one real access token too, set `SCRIBE_HOSTED_TOKEN` for that run only. **Send back the
+   output.** If it was killed midway: it says what it could not remove; otherwise run the undo of step 5 and step 5 again, while there are no real accounts.
+7. **Start the service** and open `/api/v1/ready`: 200 with five `ok`.
+
+**Which connection.** The session pooler (5432) or a direct connection (`db.<ref>.supabase.co:5432`, user name without a reference; IPv6 only, unless the project has the IPv4 add-on). **Port 6543 is refused**
+by the settings: a transaction pooler may give every transaction another server connection, so the `DISCARD ALL` that follows a request cleans some other connection, and what the request left on its own
+(a session setting, a temporary table, a held cursor) is there for another user's request. The rest would work: the user's id, the timeouts and the search path are set per transaction, nothing is prepared, and the
+migrations are one transaction. A transaction pooler on another port is not noticed by the service; `hosted_check` does notice it. The service also cleans each new connection before use, because a session
+pooler may hand on a used one.
+
+**What stays open there, compared with a database made by `bootstrap`** (which must never be pointed at Supabase, and refuses to be):
+
+| | On Supabase | Why it does not open a user's rows, or that it does |
+| --- | --- | --- |
+| Temporary objects | `scribe_app` may make them: PUBLIC's default on a database, which is not ours to revoke | Row security applies to what they read; functions and operators in `pg_temp` are not used by the policies; they are dropped with `DISCARD ALL`. They cost the server disk space |
+| Schema `public` | `scribe_app` may use it, not create in it. It may call what PUBLIC may, such as `SECURITY DEFINER` functions you put there | `search_path` excludes `public`. Such a function does what you wrote it to do: `hosted_check` lists them |
+| `auth`, `storage`, `realtime`, `extensions` | Not usable by `scribe_app` in the simulation. A grant to PUBLIC inside a schema that PUBLIC cannot use is not a gap; a table that `scribe_app` can really reach outside `scribe` is reported, and `/ready` is then 503 | |
+| Default privileges | Set by Supabase for what `postgres` and `supabase_admin` make in `public`. Our tables are made by `scribe_owner` in `scribe` | The setup stops if any are set for `scribe_owner` |
+| `anon`, `authenticated`, `service_role` | No right on `scribe`. Do **not** add `scribe` to "Exposed schemas" and do not run the grants that Supabase's page for custom schemas shows | `service_role` has `BYPASSRLS`: with those grants it reads everyone. `rls.gaps` (so `/ready`) reports any grant in `scribe` to anyone but the two roles |
+| `postgres`, `supabase_admin`, `supabase_read_only_user`, other Supabase roles with `BYPASSRLS` | **They can read and change all rows.** So can whoever has the dashboard or the `postgres` password, and Supabase. Backups hold everything | Nothing in a database protects it from its administrators |
+| Realtime, replication | Nothing of `scribe` is published | `hosted_check` fails if it is |
+
+**Not verified on Supabase:** that `postgres` may make these roles and grant `CREATE` on the database there (it owns the database in Supabase's build scripts; the setup stops if it may not); the PostgreSQL version of your
+project (17 is expected); that the editor runs the file as one script; whether the editor keeps history; that a role whose password was set by a verifier can sign in through the shared pooler (it authenticates with
+SCRAM secrets read from the database, so it should); that the pooler connects as the role itself (`current_user` = `scribe_app`); whether it resets a session connection between clients (its source has
+`DISCARD ALL` as the default); its certificate and CA under `verify-full` on Windows; how its connection limit for a session pool (15 by default in its source) bears on the service's 5; what `supautils`, the event triggers and other roles of
+the host do to any of this. The **real tokens**, their claims and the JWKS were never met by this code either.
+
+### Endpoints
+
+| Method and path | Notes |
+| --- | --- |
+| `GET /api/v1/ready` | 200, or 503 with one word per check: database, role, migrations, row security, auth |
+| `GET`, `PATCH /api/v1/me` | `{base_version, display_name}`. The email comes from the token and is not stored |
+| `GET`, `PATCH /api/v1/me/preferences` | `{base_version, ...}`: the fields of the settings page, in snake case; languages are `en ta hi te ml kn` |
+| `POST /api/v1/auth/dev/sign-in` | `{email}`. 404 unless it is on |
+
+`Authorization: Bearer`, one header, nothing else; a call with an exam credential is refused (403). The user's row is made by the first call. `base_version` older or newer than the stored one: 409 `stale_base` with
+`head_version`. Unknown fields, wrong types, nulls and nothing to change: 422. Other codes: 401 `unauthenticated` (`reason`: `missing`, `expired`, `invalid`), 403
+`account_closed`, 503 `not_configured`, `not_ready`, `database_unavailable`, `auth_unavailable`, `busy`.
+
+### What holds one user's rows away from another
+
+1. **Tokens** (`tokens.py`, `jwks.py`): HS256 only with the secret, ES256 and RS256 (2048 bits or more) only with a key of the JWKS, chosen by key id and checked for type,
+   curve and use. Then exact issuer, audience, `role` = `authenticated`, `exp`, `iat`, `nbf`, and a lower-case UUID `sub`; anonymous sign-ins are refused. The JWKS is
+   cached 10 minutes, asked for at most every 30 s, and believed for an hour at most when its server is down.
+2. **Transaction** (`db.py`): the service logs in as `scribe_app`, which owns nothing and belongs to no role, so there is nothing to `SET ROLE` to. It refuses (503) to run as
+   a superuser, owner, `BYPASSRLS` role or member of any role. Each request is one transaction with `scribe.user_id` set for that transaction only, a fixed `search_path` and timeouts;
+   a connection is rolled back and `DISCARD ALL`ed before its first use and whenever it goes back to the pool.
+3. **Row level security**, enabled and forced, `USING` and `WITH CHECK`, on every table of the schema `scribe`; column grants (the app cannot write ids, owners, versions, times
+   or `deleted_at`, and cannot delete); a trigger that keeps ids fixed and counts versions. No `SECURITY DEFINER` function.
+4. **A catalog check** (`rls.gaps`), in the tests and in `/ready`, that reports a table without this, anything in the schema granted to anyone but the two roles, and any table outside it
+   that the app can reach. New tables use `rls.owned_table`.
+
+Schema: `users` (id = the token's `sub`, display name, times, version, `deleted_at`) and `user_preferences` (one row per user). It is not in `public`, which Supabase's own API exposes.
+
+### Limits
+
+- **Never run on Supabase.** PostgreSQL 16 is tested on this machine, not 17 (which Supabase is expected to run), 18 only when asked for (and not since Windows blocked it), and only on Windows. Real Supabase tokens,
+  its pooler and its roles were never met: the roles and the pooler of the tests are a simulation, and the tokens are made by hand from the documented shape. (The project's public JWKS was looked at once, by hand: one ES256
+  key; a test uses a made-up key of that shape.) `bootstrap` refuses to touch another machine; the roles there are made by `supabase/setup`.
+- Whoever can run arbitrary SQL as `scribe_app` can set `scribe.user_id` to anyone. RLS protects against a wrong or missing `WHERE`, not against SQL injection or a stolen password.
+- A token is good until it expires: sign-out and bans at the sign-in service are not seen before that. There is no rate limit.
+- `FORCE` holds `scribe_owner` too, so a data migration run by it changes **no rows, without an error**; it must lift and restore `FORCE` in its own transaction. Nobody but a superuser
+  (or a role with `BYPASSRLS`) can close an account, and there is no endpoint for it, nor for export or erasure of one's data.
+- Development sign-in: anyone who can reach the service is anyone they like, and tokens die with the process. Do not put it behind a proxy.
+- `rls.gaps` sees that a policy names the user, not that its condition is right.
+- The preferences hold what the settings page has. Analytics consent has no field yet.
+
+### Tests
+
+`tests/test_api_v1_*.py` start throwaway PostgreSQL 16 servers in the temporary directory, and stop and delete them. Where the engine is not installed they are skipped, with the reason (`pytest -rs`).
+**PostgreSQL 18 only runs with `SCRIBE_TEST_PG18=1`;** every run without it ends by saying that 18 was not tested. Windows Smart App Control blocks the unsigned executables of 18.6 in the wheel (`WinError 4551`): asked for and blocked,
+those tests end in errors, not skips. A computer that sleeps during the run can make tests fail. `test_api_v1_supabase.py` runs the setup script, the migrations, `rls.gaps`, the attack list and `hosted_check` on the simulation of Supabase's roles, with attempts by `anon`,
+`authenticated` and `service_role`. `SCRIBE_TEST_PG16_BIN` and `SCRIBE_TEST_PG18_BIN` point them at other binaries. The attack list is `tests/rls_attacks.py`: it runs directly and through HTTP with a token,
+on the privileges as migrated and with every privilege opened so that only the policies stand, and once more on databases broken on purpose, where it must fail.
 
 ## Claude parse path (optional)
 

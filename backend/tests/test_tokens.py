@@ -64,7 +64,10 @@ def test_the_list_above_covers_every_exam_route():
     all_ = {(m.upper(), p) for p, ms in paths.items() for m in ms}
     open_ = {("GET", "/v1/health"), ("GET", "/v1/keys"), ("POST", "/v1/exports"), ("POST", "/v1/documents"), ("POST", "/v1/exam-sessions"), ("POST", "/v1/exam-sessions/{sid}/tokens"),
              # take no exam credential at all: a call that carries one is refused (test_parse.py)
-             ("GET", "/v1/parse"), ("POST", "/v1/parse")}
+             ("GET", "/v1/parse"), ("POST", "/v1/parse"),
+             # accounts, the same (test_api_v1_auth.py)
+             ("GET", "/api/v1/ready"), ("GET", "/api/v1/me"), ("PATCH", "/api/v1/me"), ("GET", "/api/v1/me/preferences"),
+             ("PATCH", "/api/v1/me/preferences"), ("POST", "/api/v1/auth/dev/sign-in")}
     assert all_ - listed == open_
 
 
