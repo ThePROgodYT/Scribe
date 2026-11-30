@@ -36,7 +36,7 @@ inspect first; this file is that audit. Nothing below is built unless it says so
 | Guided demo | None | New (below) |
 | Analytics | `@vercel/analytics` runs in production without consent | Off unless consented |
 
-## Proposed decisions (the owner may change any)
+## Decisions
 
 1. **Both frontends stay.** `frontend/` becomes the product; `web/` stays as the offline and signed-exam reference, with its tests.
 2. **One backend.** `/api/v1` is added to the existing FastAPI app; `/v1` and its guards are untouched.
@@ -53,6 +53,14 @@ inspect first; this file is that audit. Nothing below is built unless it says so
    Nothing submits by itself. Assessment calls never reach an AI provider.
 7. **Guided demo.** Deterministic, works with the backend stopped, ten steps and a final one, labelled as a demonstration.
 
+## Owner's answers (2026-11-30)
+
+- `web/` stays (decision 1 confirmed).
+- A Claude API key will be provided later. Build the compiler (decision 3) so it works without one; add Claude behind the provider
+  interface and test it with a stand-in until the key is in `backend/.env` (git-ignored).
+- No Supabase project for this yet: build on local Postgres with Supabase-shaped tokens; do not create hosted resources.
+- The guided demo is built last, after the app is complete.
+
 ## Milestones (a commit after each; agents per CLAUDE.md)
 
 | | What | Agent | Done when |
@@ -61,10 +69,10 @@ inspect first; this file is that audit. Nothing below is built unless it says so
 | M13 | Documents, versions, objects API; API client; sign-in; dashboard, library, settings connected | core-architect, then demo-builder | Create, edit, reload and find it again in a browser |
 | M14 | Compiler worker, object editing, Semantic Lock, ambiguity, validation, provenance; create workspace connected | core-architect | Every seeded example compiles and checks; unread words kept |
 | M15 | Oral defence, knowledge graph, exam, exports, voice; pages connected | core-architect (exam), demo-builder | Mode separation tests; a real DOCX and PDF downloaded |
-| M16 | Guided demo | demo-builder | Keyboard, screen-reader structure, reduced motion, backend stopped |
+| M16 | Guided demo (after M15) | demo-builder | Keyboard, screen-reader structure, reduced motion, backend stopped |
 | M17 | Accessibility audit, full run, deployment docs, status table | demo-builder, test-runner | Prompt Part 20 checked item by item |
 
-M16 depends on nothing and can run in parallel with M12.
+M16 (the guided demo) comes after the app works (M12-M15): the owner's choice.
 
 ## Needs from the owner
 
