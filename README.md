@@ -112,7 +112,7 @@ registered rule rolls the whole group back. The T0/T1 label and the citation are
 It does **not** guarantee:
 
 - that the ledger holds what was really said. The client is trusted to append to it and to hold the mode, until the
-  page uses the signed backend (M10, not wired yet). Hashes detect edits to a log, not a client that rebuilds the whole log;
+  page uses a signed sitting (M11). Hashes detect edits to a log, not a client that rebuilds the whole log;
 - that the parser understood correctly. It shows the content follows deterministically from the words;
 - that a voice edit on "it" targeted the right object (explicit names are checked);
 - op labels, node ids and ordering, which are audit or layout data. Labels are hashed but not grounded.
@@ -236,7 +236,7 @@ random repair markers: output words + struck words + marker words = dictated wor
 - A block removed behind the module's back (a direct store delete) is not refused at that moment; the remaining blocks are then
   withheld because the answer no longer matches the words, but nothing stops the delete itself.
 - The word count in the toolbar is shown in every mode (it is an exact count, not feedback on content). Ledger trust is as
-  everywhere else: the client is trusted to hold the real words until the page uses the signed backend (M10, not wired yet).
+  everywhere else: the client is trusted to hold the real words in an unsigned sitting; in a signed sitting (M11) the server holds its own copy of the words it was sent.
 
 ### Code demo (M7): what is checked, and what is not
 
