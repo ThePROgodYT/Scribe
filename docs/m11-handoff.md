@@ -16,9 +16,17 @@ M1-M10 are built and committed. M11 has four parts, all built:
 - **Claude (D):** T4 ops by `ai_proposal`, whatever the reading. The policy table is unchanged (`content_proposals`, practice only). The page confirms before
   sending. The service also refuses while a sitting is live or paused in its records. Refusal fallback is on (beta); no spans are claimed.
 
+- **Layer A (after D):** every entry holds the input exactly as received (prefix, case, spaces, punctuation). `entryBody` in `web/src/core/edit.ts` is the one
+  place that reads what a command or an answer says. Older records hold the body alone and still verify (`web/src/core/layerA.test.ts`).
+
+## Open decisions for the owner
+
+1. **The Claude refusal fallback (beta) is on:** two lines in `backend/app/parse/claude.py` (`betas` and `fallbacks` in the request). Keep it, or delete both.
+2. **One live or paused sitting blocks `/v1/parse` service-wide,** for everyone who uses that service.
+3. **A real-key run is needed** before anything is claimed about the Claude readings.
+
 ## Remaining gaps
 
-- **Layer A stores a prefixed command without the word "Scribe,".** "Scribe, undo" is recorded as a command entry with the text "undo"; a bare "Scribe," is kept whole.
 - **Claude (D):** quality, latency, cost and whether the API accepts the request are unknown until it is run with a key. A picked reading is a standalone
   equation, outside any derivation. In exam modes it is withheld together with the words it replaced (they stay in Layer A).
 - **Signed sittings:** one cannot be rejoined after the page closes; a question out of step stays so; no re-compilation on the server.

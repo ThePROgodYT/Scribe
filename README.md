@@ -102,6 +102,10 @@ Every op group is applied to a working copy. Each touched node, and each node do
 from the Layer A entries it cites and compared field by field. A mismatch, a bad span or a node type with no
 registered rule rolls the whole group back. The T0/T1 label and the citation are never taken on trust.
 
+Layer A holds every input exactly as received: the prefix "Scribe,", case, spaces and punctuation included. A command or an answer is read
+from its entry without the prefix and the space around it (`entryBody`, `web/src/core/edit.ts`); the entry's kind decides how it is replayed,
+never the prefix, and a dictation is never stripped. Records made before the prefix was kept still verify.
+
 - **Maths:** recompiled from the cited dictation, then the cited clarification answers and voice edits are replayed.
 - **Physics:** the whole document is replayed from the cited dictations and commands.
 - **Derived in exam modes:** the diagram has only arrows whose direction was stated. The table has only stated symbols,

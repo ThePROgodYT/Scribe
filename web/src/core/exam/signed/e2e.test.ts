@@ -21,8 +21,8 @@ const BY = 'Ms Rao';
 /** [text, as a command?]: dictation, an edit, undo, redo, a deletion and its undo. Some are refused by the exam mode, as they should be. */
 const SCRIPTS: Record<string, [string, boolean?][]> = {
   maths: [
-    [MATHS_SCRIPT.correct], ['read step 2', true], ['undo', true], ['redo', true],
-    [MATHS_SCRIPT.ambiguous], ['first'], ['change the denominator to x plus one', true], ['delete it', true], ['undo', true], ['undo', true],
+    [MATHS_SCRIPT.correct], ['read step 2', true], ['  SCRIBE,undo '], ['\tScribe: redo. \n'],
+    [MATHS_SCRIPT.ambiguous], [' Scribe, first '], ['  Scribe, change the denominator to x plus one '], ['delete it', true], ['undo', true], ['undo', true],
     ['x வர்க்கம் கூட்டல் ஒன்று 😀'], ['delete everything', true], ['yes'], ['undo', true],
   ],
   physics: [
@@ -34,7 +34,7 @@ const SCRIPTS: Record<string, [string, boolean?][]> = {
     ['delete line 5', true], ['undo the last two', true], [CODE_SCRIPT.unreadable], ['delete everything', true], ['yes'], ['undo', true],
   ],
   writing: [
-    [WRITING_SCRIPT.dictation], [WRITING_SCRIPT.ambiguous], ['change many farmers to some farmers', true], ['undo', true], ['redo', true], ['delete sentence 2', true], ['undo', true],
+    [WRITING_SCRIPT.dictation], [WRITING_SCRIPT.ambiguous], ['  SCRIBE,change many farmers to சில 😀 farmers '], ['undo', true], ['change many farmers to some farmers', true], ['undo', true], ['redo', true], ['delete sentence 2', true], ['undo', true],
     ['make it a 150-word exam answer', true], ['delete everything', true], ['yes'], ['undo', true],
   ],
   music: [
@@ -61,7 +61,7 @@ describe.skipIf(!BASE || !SECRET)('a real server (opt-in)', () => {
     await expect(x.start(BY)).rejects.toThrow(/approved/);
     for (const q of s.paper().questions) await x.approveQuestion(q.id, BY);
     await x.admitCandidate(SECRET!);
-    s.handle('too early');
+    s.handle('  Scribe, too early ');
     await until(() => !x.status().questions.some((m) => m.lateWaiting.length));
     await x.start(BY);
     x.dropExaminer();
@@ -82,6 +82,10 @@ describe.skipIf(!BASE || !SECRET)('a real server (opt-in)', () => {
       for (const o of ops) groups.set(o.group, (groups.get(o.group) ?? 0) + 1);
       log.push(`    -> ${q.module}: ${s.engine().store.ledger.all().length} words, ${ops.length} ops, largest group ${Math.max(...groups.values())}; ${st.outOfStep ?? 'in step'}`);
     }
+    // Layer A is what was sent, to the character: the record check below compares the server's copy with it
+    for (const q of s.paper().questions) expect(s.engine(q.id).store.ledger.all().map((e) => e.text)).toEqual(SCRIPTS[q.module].map(([t]) => t));
+    const cited = s.engine(s.paper().questions.find((q) => q.module === 'maths')!.id).store;
+    expect(cited.ops().some((o) => o.attr === 'source' && JSON.stringify(o.after).includes(`"span":[0,${'  Scribe, change the denominator to x plus one '.length}]`))).toBe(true);
     if (env.SCRIBE_E2E_LOG) console.log(log.join('\n'));
     expect(x.status().questions.filter((q) => q.outOfStep).map((q) => `${q.number}: ${q.outOfStep}`)).toEqual([]);
     for (const q of s.paper().questions) expect(s.engine(q.id).store.ops().some((o) => o.label?.startsWith('undo ')), q.module).toBe(true);
@@ -89,7 +93,7 @@ describe.skipIf(!BASE || !SECRET)('a real server (opt-in)', () => {
     // pause and resume by the examiner, who must show the secret again; words meanwhile go to the late record
     await x.unlockConsole(SECRET!);
     await x.pause('fire drill', BY);
-    await x.handle('while paused');
+    await x.handle('  SCRIBE,undo ');
     await until(() => !x.status().questions.some((m) => m.lateWaiting.length));
     await x.resume(BY);
     await x.addExtraTime(5, 'fire drill', BY);

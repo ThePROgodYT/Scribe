@@ -19,7 +19,7 @@ import { AirNode, Check, Mode, OpSpec, SourceRef, Verdict } from '../core/air/ty
 import { can } from '../core/air/policy';
 import { canonical } from '../core/air/canonical';
 import { GroundingCtx, GroundingRule } from '../core/air/grounding';
-import { normaliseCommand } from '../core/edit';
+import { entryBody, normaliseCommand } from '../core/edit';
 import { LedgerEntry } from '../core/air/ledger';
 import { ACCEL, DIMLESS, Dim, FORCE, MASS, TIME, VELOCITY, checkDimensions, formatDim, formatUnit } from '../core/physics/units';
 import { ForceClaim, ForceDir, ForceKind, FbdScene, buildFbd, dirDeg, DIR_WORDS, KIND_NAME, forceLabel } from '../core/physics/fbd';
@@ -919,7 +919,7 @@ function replayDoc(seqs: number[], entry: GroundingCtx['entry'], mode: Mode): { 
     if (!e) return `it cites Layer A #${seq}, which does not exist`;
     if (e.kind === 'dictation') addDictation(e.text, seq, prose, st, mode);
     else if (e.kind === 'command') {
-      const r = applyClaimCommand(normaliseCommand(e.text), seq, st);
+      const r = applyClaimCommand(normaliseCommand(entryBody(e)), seq, st);
       if (!r || 'refuse' in r) return `Layer A #${seq} is not a physics voice edit that applies here`;
     } else return `Layer A #${seq} is neither dictation nor a command`;
   }

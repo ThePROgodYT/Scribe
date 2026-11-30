@@ -55,6 +55,23 @@ function withClock(over = {}) {
   return { clock, s, announced, holder, view };
 }
 
+it('the candidate view hands over exactly what was typed, accepted or refused', () => {
+  const { s } = withClock();
+  begin(s);
+  click('Hand over to the candidate');
+  click('I am the candidate: open my view');
+  const send = (text: string) => {
+    type(text);
+    fireEvent.submit(document.querySelector('form.dictation')!);
+  };
+  const typed = [`  ${MATHS_SCRIPT.ambiguous} `, ' SCRIBE,first ', '\tScribe: change the denominator to x plus one ', '  scribe undo  '];
+  typed.forEach(send);
+  expect(s.engine().store.ledger.all().map((e) => [e.kind, e.text])).toEqual([['dictation', typed[0]], ['answer', typed[1]], ['command', typed[2]], ['command', typed[3]]]);
+  act(() => s.pause('drill', 'Ms Rao'));
+  send('  Scribe, undo ');
+  expect(s.log.all().filter((e) => e.kind === 'late_attempt').map((e) => e.data.text)).toEqual(['  Scribe, undo ']);
+});
+
 describe.each(['scribe', 'assessment'] as const)('both roles, click-through, %s mode', (mode) => {
   it('examiner prepares, candidate answers and hands in, examiner signs off and downloads', async () => {
     openExam();

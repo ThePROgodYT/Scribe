@@ -9,7 +9,7 @@ import { canonical, clone } from '../core/air/canonical';
 import { GroundingCtx, GroundingRule } from '../core/air/grounding';
 import { LedgerEntry } from '../core/air/ledger';
 import { AirNode } from '../core/air/types';
-import { PartEdit, answerIndex, applyPartEdit, normaliseCommand, parsePartEdit, partChoice, refNames } from '../core/edit';
+import { PartEdit, answerIndex, applyPartEdit, entryBody, normaliseCommand, parsePartEdit, partChoice, refNames } from '../core/edit';
 import { EquationPayload, MathPayload, ProblemPayload, compileMaths, mathExprOf, setMathExpr } from './maths';
 
 const NAMES = [/^step \d+$/, /^equation \d+$/, /^the (problem|question|parts|final answer|answer|unread text)$/, /^by parts$/];
@@ -58,7 +58,7 @@ function replay(node: AirNode<MathPayload>, ctx: GroundingCtx, seeds: MathNode[]
       last = ref.id;
       if (fault) break;
       if (asked) {
-        const nth = e.kind === 'answer' ? partChoice(e.text, asked.role) : undefined;
+        const nth = e.kind === 'answer' ? partChoice(entryBody(e), asked.role) : undefined;
         const done = nth === undefined ? undefined : applyPartEdit(mathExprOf({ ...node, payload })!, { ...asked, nth });
         if (!done || 'parts' in done) fault = 'it cites an edit that does not say which part it changes';
         else payload = setMathExpr(payload, done.next);
@@ -66,9 +66,9 @@ function replay(node: AirNode<MathPayload>, ctx: GroundingCtx, seeds: MathNode[]
       } else if (e.kind === 'answer') {
         const pending = (payload as EquationPayload).pending;
         if (!pending) fault = 'it cites an answer to a question that was not open';
-        else payload = { ...(payload as EquationPayload), expr: pending.readings[answerIndex(e.text)].ast, pending: undefined };
+        else payload = { ...(payload as EquationPayload), expr: pending.readings[answerIndex(entryBody(e))].ast, pending: undefined };
       } else if (e.kind === 'command') {
-        const edit = parsePartEdit(normaliseCommand(e.text));
+        const edit = parsePartEdit(normaliseCommand(entryBody(e)));
         const expr = mathExprOf({ ...node, payload });
         const names = edit && refNames(edit.ref);
         const done = edit && expr ? applyPartEdit(expr, edit) : undefined;

@@ -248,6 +248,22 @@ def test_two_confirmations_submit_once(kit):
 
 # --- exam policy ----------------------------------------------------------------------------------------
 
+@pytest.mark.parametrize("text", ["  SCRIBE,undo ", "\tScribe: \u0b85 \U0001f600 \n", "Scribe,"])
+def test_words_are_stored_exactly_as_sent_and_spans_are_over_them(kit, text):
+    s, ex, cand = kit.live()
+    doc = s["questions"][0]["document_id"]
+    assert kit.post(f"/documents/{doc}/utterances", {"text": text, "client_seq": 1, "kind": "command"}, token=cand).status_code == 202
+    e = kit.get(f"/documents/{doc}/audit", token=ex).json()["ledger"][0]
+    assert (e["text"], e["kind"]) == (text, "command")
+    n = len(text.encode("utf-16-le")) // 2
+
+    def cites(end):
+        return kit.ops(doc, [insert(source={"utterances": [{"id": 1, "span": [0, end]}], "transform": "T0"})], 0, token=cand)
+
+    refused(cites(n + 1), 403, "policy_forbidden", "ungrounded")
+    assert cites(n).status_code == 200
+
+
 @pytest.mark.parametrize("mode", ["scribe", "assessment"])
 def test_exam_ops_policy(kit, mode):
     s, ex, cand = kit.live(mode=mode)

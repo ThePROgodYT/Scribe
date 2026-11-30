@@ -427,7 +427,10 @@ const CLASSES: Record<string, (c: Ctx) => void> = {
       return script.map((t) => {
         const [text, asCommand] = wrap(t);
         const { say, ok: o, kind, politeness, code } = x.e.handle(text, { asCommand });
-        return { say, o, kind, politeness, code, kept: words(x.e).at(-1) };
+        // Layer A keeps exactly what was typed, under the same kind
+        const kept = words(x.e).at(-1)!;
+        expect(kept).toBe(`${kept.split(':')[0]}:${text}`);
+        return { say, o, kind, politeness, code, kept: kept.split(':')[0] };
       });
     };
     const want = run((t) => [t, true]);

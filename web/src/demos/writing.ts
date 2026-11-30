@@ -17,6 +17,7 @@ import { can } from '../core/air/policy';
 import { canonical } from '../core/air/canonical';
 import { GroundingCtx, GroundingRule } from '../core/air/grounding';
 import { LedgerEntry } from '../core/air/ledger';
+import { entryBody } from '../core/edit';
 import { Actor, AirNode, Check, OpSpec, SourceRef, Transform, Verdict } from '../core/air/types';
 import {
   Block, Cls, CutPlanPayload, ListBlock, ParaBlock, ProposalPayload, SIMULATED_LABEL, NO_FACTS, TYPES, WDoc, blockAi, blockAmber, blockTransform, changedKeys, clone, countWords, namesOf, unitsOf,
@@ -116,16 +117,16 @@ export function replayCited(refs: SourceRef[], entry: (seq: number) => LedgerEnt
       doc = addDictation(doc, e.text, e.seq).doc;
       applied.push({ id: r.id, span: [0, e.text.length] });
     } else if (e.kind === 'command') {
-      const cmd = parseDocCommand(normaliseCmd(e.text));
+      const cmd = parseDocCommand(normaliseCmd(entryBody(e)));
       const res = cmd ? applyEdit(doc, cmd, e.seq) : undefined;
       const faithful = !(lenient && verify && res && !('refuse' in res)) || canonical(verify.get(e.seq) ?? null) === canonical(changedKeys(doc, (res as { doc: WDoc }).doc));
       if (res && !('refuse' in res) && faithful) {
         doc = res.doc;
         applied.push({ id: r.id, span: [0, e.text.length] });
-      } else if (res && !('refuse' in res)) skipped.push(`Your voice edit “${e.text}” (Layer A #${e.seq}) was NOT replayed: the same words name different sentences in your own dictation than they did when you said them, so nothing was deleted or changed. Say it again if you still want it.`);
+      } else if (res && !('refuse' in res)) skipped.push(`Your voice edit “${entryBody(e)}” (Layer A #${e.seq}) was NOT replayed: the same words name different sentences in your own dictation than they did when you said them, so nothing was deleted or changed. Say it again if you still want it.`);
       else if (lenient && cmd?.k === 'restore') {
         /* restoring an original: in the rebuilt answer every sentence is already original */
-      } else if (lenient) skipped.push(`#${e.seq} “${e.text}” did not apply to your own words`);
+      } else if (lenient) skipped.push(`#${e.seq} “${entryBody(e)}” did not apply to your own words`);
       else return `Layer A #${e.seq} is not an edit that applies here`;
     } else if (lenient) skipped.push(`#${e.seq} is not dictation or a command`);
     else return `Layer A #${e.seq} is neither dictation nor a command`;

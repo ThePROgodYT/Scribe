@@ -4,6 +4,7 @@
 
 import { MathNode, assignIds, children, replaceById, stripIds } from './math/ast';
 import { parseMath } from './math/parser';
+import type { LedgerEntry } from './air/ledger';
 
 const NUM_WORDS: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
@@ -27,6 +28,12 @@ export function stripPrefix(text: string): { prefixed: boolean; body: string } {
   const t = text.trim();
   return { prefixed: PREFIX.test(t), body: t.replace(PREFIX, '') };
 }
+/**
+ * What a ledger entry says. Layer A holds the input exactly as received, so a command or an answer is read here, and
+ * only here, without the prefix and the space around it. A dictation is its text: its first word is never a prefix.
+ * Entries recorded before the prefix was kept hold the body alone, and read the same.
+ */
+export const entryBody = (e: Pick<LedgerEntry, 'kind' | 'text'>): string => (e.kind === 'dictation' ? e.text : stripPrefix(e.text).body);
 
 // ------------------------------------------------------------------ short answers
 /** Punctuation a keyboard may add does not change a one-word answer. */

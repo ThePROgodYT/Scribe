@@ -20,7 +20,7 @@ import { canonical } from '../core/air/canonical';
 import { GroundingCtx, GroundingRule } from '../core/air/grounding';
 import { LedgerEntry } from '../core/air/ledger';
 import { AirNode, Check, OpSpec, SourceRef, Verdict } from '../core/air/types';
-import { normaliseCommand } from '../core/edit';
+import { entryBody, normaliseCommand } from '../core/edit';
 
 // ------------------------------------------------------------------ rationals (exact, integer arithmetic)
 export type Rat = [number, number];
@@ -670,7 +670,7 @@ function replay(refs: SourceRef[], ctx: GroundingCtx): PiecePayload | string {
       if (typeof r === 'string') return `Layer A #${e.seq} does not compile (${r})`;
       piece = r;
     } else if (e.kind === 'command') {
-      const r = applyMusicCommand(normaliseCommand(e.text), piece);
+      const r = applyMusicCommand(normaliseCommand(entryBody(e)), piece);
       if (!r || 'refuse' in r) return `Layer A #${e.seq} is not a music edit that applies here`;
       piece = r.piece;
     } else return `Layer A #${e.seq} is neither dictation nor a command`;

@@ -15,7 +15,7 @@ import { speak, SpeechLevel, toPlain } from './math/print';
 import { GroundingRule } from './air/grounding';
 import { canonical } from './air/canonical';
 import { MAX_WORDS, Reading, ReadingOutcome, ReadingRequest, distinctReadings, parseAskClaude, readingChoice } from './reading';
-import { answerIndex, applyPartEdit, choiceNumber, isChoiceAnswer, isNo, isYes, normaliseCommand, ordinalWord, parsePartEdit, parsePartRef, parseRef, parseUndo, partChoice, PartRef, pickPart, stripPrefix } from './edit';
+import { answerIndex, applyPartEdit, choiceNumber, entryBody, isChoiceAnswer, isNo, isYes, normaliseCommand, ordinalWord, parsePartEdit, parsePartRef, parseRef, parseUndo, partChoice, PartRef, pickPart, stripPrefix } from './edit';
 
 export type Politeness = 'polite' | 'assertive';
 
@@ -306,17 +306,17 @@ export class Engine {
   // ------------------------------------------------------------------ input routing
   /** Route one chunk of text. `asCommand` = the Dictate/Command toggle. */
   handle(text: string, opts: { asCommand?: boolean; layer?: InputLayer; source?: string } = {}): Result {
-    const trimmed = text.trim();
-    if (!trimmed) return { ok: false, say: 'Nothing to add.', politeness: 'polite', kind: 'error' };
-    const { prefixed, body } = stripPrefix(trimmed);
+    if (!text.trim()) return { ok: false, say: 'Nothing to add.', politeness: 'polite', kind: 'error' };
+    const { prefixed, body } = stripPrefix(text);
     const isCommand = !!opts.asCommand || prefixed;
     if (isCommand && isReadOnlyCommand(body) && this.store.closedReason()) return this.commandNow(body);
-    return this.guarded(text, { channel: isCommand ? 'command' : 'dictation', layer: opts.layer, source: opts.source }, () => this.route(trimmed, body, isCommand, opts));
+    return this.guarded(text, { channel: isCommand ? 'command' : 'dictation', layer: opts.layer, source: opts.source }, () => this.route(text, body, isCommand, opts));
   }
 
-  private route(trimmed: string, body: string, isCommand: boolean, opts: { layer?: InputLayer; source?: string }): Result {
+  /** `text` is the input exactly as received, and is what Layer A keeps; `body` is what it says. */
+  private route(text: string, body: string, isCommand: boolean, opts: { layer?: InputLayer; source?: string }): Result {
     const pendingQ = this.pendingQuestionNode();
-    const answered = () => this.store.ledger.append(body, { kind: 'answer', layer: opts.layer, source: opts.source });
+    const answered = () => this.store.ledger.append(text, { kind: 'answer', layer: opts.layer, source: opts.source });
     const { pendingConfirm, pendingChoice } = this;
 
     // Only the whole input is an answer: words that merely begin with "yes", "no" or "first" are the student's own.
@@ -356,24 +356,21 @@ export class Engine {
       this.dropReading();
       return { ok: true, say: `${note}Okay. Claude’s answer will be thrown away if it comes. The words had already been sent.`, politeness: 'polite', kind: 'command' };
     }
-    const r = this.routeOn(trimmed, body, isCommand, pendingQ, opts);
+    const r = this.routeOn(text, body, isCommand, pendingQ, opts);
     return note ? { ...r, say: note + r.say } : r;
   }
 
-  private routeOn(trimmed: string, body: string, isCommand: boolean, pendingQ: AirNode | undefined, opts: { layer?: InputLayer; source?: string }): Result {
+  private routeOn(text: string, body: string, isCommand: boolean, pendingQ: AirNode | undefined, opts: { layer?: InputLayer; source?: string }): Result {
     if (pendingQ && isChoiceAnswer(body)) {
-      const entry = this.store.ledger.append(body, { kind: 'answer', layer: opts.layer, source: opts.source });
-      return this.answer(pendingQ, body, entry.seq);
-    }
-    if (isCommand && !body) {
-      this.store.ledger.append(trimmed, { kind: 'command', layer: opts.layer, source: opts.source });
-      return { ok: false, say: 'I heard “Scribe” and no command. Say, for example, “Scribe, where am I”.', politeness: 'polite', kind: 'error', code: 'unparseable' };
+      const entry = this.store.ledger.append(text, { kind: 'answer', layer: opts.layer, source: opts.source });
+      return this.answer(pendingQ, entryBody(entry), entry.seq);
     }
     if (isCommand) {
-      this.store.ledger.append(body, { kind: 'command', layer: opts.layer, source: opts.source });
-      return this.command(body);
+      const entry = this.store.ledger.append(text, { kind: 'command', layer: opts.layer, source: opts.source });
+      if (body) return this.command(entryBody(entry));
+      return { ok: false, say: 'I heard “Scribe” and no command. Say, for example, “Scribe, where am I”.', politeness: 'polite', kind: 'error', code: 'unparseable' };
     }
-    return this.dictate(trimmed, opts.layer, opts.source);
+    return this.dictate(text, opts.layer, opts.source);
   }
 
   dictate(text: string, layer: InputLayer = 'L1', source = 'keyboard text'): Result {
@@ -512,6 +509,7 @@ export class Engine {
   }
 
   // ------------------------------------------------------------------ answers to clarification
+  /** `text` is what ledger entry `seq` says; the whole entry is cited. */
   answer(node: AirNode, text: string, seq: number): Result {
     return this.guarded(text, { channel: 'answer' }, () => this.answerNow(node, text, seq));
   }
@@ -522,7 +520,7 @@ export class Engine {
     const chosen = p.pending.readings[answerIndex(text)];
     const next = { ...(node.payload as object), expr: chosen.ast, pending: undefined };
     // the answer itself becomes a source of this node (grounding), via an op
-    const source = { ...node.source, utterances: [...node.source.utterances, { id: seq, span: [0, text.length] as [number, number] }] };
+    const source = { ...node.source, utterances: [...node.source.utterances, { id: seq, span: [0, (this.store.ledger.get(seq)?.text ?? text).length] as [number, number] }] };
     const change = this.store.apply(
       [
         { kind: 'replace_subtree', target: node.id, after: next, transform: 'T0', actor: 'student', label: `clarified: ${chosen.label}` },
@@ -543,7 +541,7 @@ export class Engine {
   }
 
   // ------------------------------------------------------------------ commands
-  /** `text` must already be the last ledger entry (handle() appends it). */
+  /** `text` must be what the last ledger entry says (handle() appends it, as received). */
   command(text: string): Result {
     if (isReadOnlyCommand(text) && this.store.closedReason()) return this.commandNow(text);
     return this.guarded(text, { channel: 'command' }, () => this.commandNow(text));

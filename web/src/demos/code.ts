@@ -24,7 +24,7 @@ import { canonical } from '../core/air/canonical';
 import { GroundingCtx, GroundingRule } from '../core/air/grounding';
 import { LedgerEntry } from '../core/air/ledger';
 import { AirNode, Check, OpSpec, SourceRef, Verdict } from '../core/air/types';
-import { normaliseCommand } from '../core/edit';
+import { entryBody, normaliseCommand } from '../core/edit';
 import {
   AlgorithmPayload, CodeLine, Expr, FlowPayload, NAMES, RawPayload, Scene, Stmt, StudentTest, TYPES, TextPayload, clone,
 } from './codeTypes';
@@ -1464,7 +1464,7 @@ function replay(refs: SourceRef[], ctx: GroundingCtx): AlgorithmPayload | string
       if (typeof r === 'string') return `Layer A #${e.seq} does not compile (${r})`;
       a = r;
     } else if (e.kind === 'command') {
-      const r = applyCodeCommand(normaliseCommand(e.text), a);
+      const r = applyCodeCommand(normaliseCommand(entryBody(e)), a);
       if (!r || 'refuse' in r) return `Layer A #${e.seq} is not an edit that applies here`;
       a = r.payload;
     } else return `Layer A #${e.seq} is neither dictation nor a command`;

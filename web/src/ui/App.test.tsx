@@ -54,6 +54,19 @@ describe('App — maths demo click-through', () => {
     expect(screen.getByRole('tabpanel').textContent).toMatch(/Op-log chain: intact/);
   });
 
+  it('Layer A shows exactly what was typed', () => {
+    render(<App />);
+    const add = (value: string) => {
+      fireEvent.change(screen.getByRole('textbox'), { target: { value } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    };
+    const typed = ['  y equals x squared ', '  SCRIBE,undo ', 'Scribe,', ' Scribe: redo!\t'];
+    typed.forEach(add);
+    fireEvent.click(screen.getByRole('tab', { name: /Layer A/ }));
+    expect([...document.querySelectorAll('.ledger-text')].map((x) => x.textContent)).toEqual(typed);
+    expect([...document.querySelectorAll('.ledger-meta')].map((x) => x.textContent!.split(' · ')[1])).toEqual(['dictation', 'command', 'command', 'command']);
+  });
+
   it('typed dictation and a "Scribe," command work from the text box', () => {
     render(<App />);
     const box = screen.getByRole('textbox');
