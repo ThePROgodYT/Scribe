@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { SessionProvider } from '@/components/scribe/session-provider'
-import { ThemeProvider } from '@/components/scribe/theme-provider'
+import { SiteProviders } from '@/components/scribe/site-providers'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -31,7 +30,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased">
         {/* Vercel Analytics is off on purpose: the API has no consent field yet, so nothing may load without one. */}
-        <ThemeProvider><SessionProvider>{children}</SessionProvider></ThemeProvider>
+        <SiteProviders>{children}</SiteProviders>
       </body>
     </html>
   )

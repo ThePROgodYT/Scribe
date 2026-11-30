@@ -127,3 +127,19 @@ html.high-contrast :focus-visible { outline-width: 3px; }
 html[data-density="compact"] .scribe-panel { padding: .75rem; }
 html[data-density="compact"] .scribe-sidebar nav a { height: 2rem; }
 html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+
+/* Demo (/demo): focus target for the graph, and the frame-exact capture mode, where nothing may depend on wall time */
+.demo-focus-target:focus { outline: 3px solid var(--ring); outline-offset: 3px; }
+.demo-stage { contain: layout paint; }
+.demo-capture *, .demo-capture *::before, .demo-capture *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; caret-color: transparent; }
+.demo-stage *, .demo-stage *::before, .demo-stage *::after { transition: none !important; animation: none !important; }
+.demo-stage ::-webkit-scrollbar { display: none; }
+.demo-stage [data-step] > header { display: none; }
+.demo-stage .demo-optional { display: none !important; }
+/* Presentation stage only: at 1920 x 1080 the stage is scaled 1.2, so small text is raised to stay readable on video */
+.demo-stage [class*="text-[11px]"], .demo-stage [class*="text-[12px]"], .demo-stage [class*="text-[13px]"] { font-size: 14px !important; line-height: 1.45 !important; }
+.demo-stage [class*="text-[14px]"] { font-size: 15px !important; }
+.demo-stage .scribe-kicker { font-size: 13px !important; }
+.demo-stage .demo-endcard { min-height: 640px; }
+.demo-stage .demo-intro { text-align: center; justify-items: center; }
+.demo-stage .demo-intro ul { justify-content: center; }
