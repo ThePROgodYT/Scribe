@@ -1,6 +1,7 @@
 // Playback and file download for the music demo. The sound is WebAudio sine tones,
 // one per swara event: plain tones, without gamakas. Nothing here is a verdict.
 
+import { stripPrefix } from '../core/edit';
 import { AirStore } from '../core/air/store';
 import { PLAYBACK_LABEL, PiecePayload, Tone, pieceNode, toneSchedule } from '../demos/music';
 import { toMidi, toMusicXML } from '../demos/musicExport';
@@ -89,7 +90,7 @@ export function downloadExport(piece: PiecePayload, format: ExportFormat): boole
  * handled the command and said what it is doing; this performs it.
  */
 export function performVoiceAction(store: AirStore, input: string, onEnd?: () => void): string | undefined {
-  const t = input.trim().replace(/^scribe[,:]?\s+/i, '').replace(/[.?!]+$/, '');
+  const t = stripPrefix(input).body.replace(/[.?!]+$/, '');
   const piece = pieceNode(store)?.payload;
   if (/^(?:stop|stop playing|stop playback)$/i.test(t)) {
     stopTones();

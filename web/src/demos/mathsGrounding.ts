@@ -9,7 +9,7 @@ import { canonical, clone } from '../core/air/canonical';
 import { GroundingCtx, GroundingRule } from '../core/air/grounding';
 import { LedgerEntry } from '../core/air/ledger';
 import { AirNode } from '../core/air/types';
-import { answerIndex, applyPartEdit, normaliseCommand, parsePartEdit, refNames } from '../core/edit';
+import { PartEdit, answerIndex, applyPartEdit, normaliseCommand, parsePartEdit, partChoice, refNames } from '../core/edit';
 import { EquationPayload, MathPayload, ProblemPayload, compileMaths, mathExprOf, setMathExpr } from './maths';
 
 const NAMES = [/^step \d+$/, /^equation \d+$/, /^the (problem|question|parts|final answer|answer|unread text)$/, /^by parts$/];
@@ -51,12 +51,19 @@ function replay(node: AirNode<MathPayload>, ctx: GroundingCtx, seeds: MathNode[]
     let payload = base.payload;
     let last = first.id;
     let fault: string | undefined;
+    let asked: PartEdit | undefined; // an edit that named several parts, and the question that asked which
     for (const ref of edits) {
       const e = ctx.entry(ref.id)!;
       if (ref.id <= last || ref.span[0] !== 0 || ref.span[1] !== e.text.length) fault = 'its edits are not cited whole and in order';
       last = ref.id;
       if (fault) break;
-      if (e.kind === 'answer') {
+      if (asked) {
+        const nth = e.kind === 'answer' ? partChoice(e.text, asked.role) : undefined;
+        const done = nth === undefined ? undefined : applyPartEdit(mathExprOf({ ...node, payload })!, { ...asked, nth });
+        if (!done || 'parts' in done) fault = 'it cites an edit that does not say which part it changes';
+        else payload = setMathExpr(payload, done.next);
+        asked = undefined;
+      } else if (e.kind === 'answer') {
         const pending = (payload as EquationPayload).pending;
         if (!pending) fault = 'it cites an answer to a question that was not open';
         else payload = { ...(payload as EquationPayload), expr: pending.readings[answerIndex(e.text)].ast, pending: undefined };
@@ -67,10 +74,12 @@ function replay(node: AirNode<MathPayload>, ctx: GroundingCtx, seeds: MathNode[]
         const done = edit && expr ? applyPartEdit(expr, edit) : undefined;
         if (!done) fault = 'it cites a command that is not a replayable notation edit';
         else if (names && !names.some((n) => node.spoken_names.includes(n))) fault = 'it cites a command addressed to another object';
+        else if ('parts' in done) asked = edit;
         else payload = setMathExpr(payload, done.next);
       } else fault = 'it cites a second dictation';
       if (fault) break;
     }
+    if (!fault && asked) fault = 'it cites an edit that does not say which part it changes';
     if (fault) {
       why = fault;
       continue;

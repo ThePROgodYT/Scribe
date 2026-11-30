@@ -8,6 +8,7 @@
 //  - Credentials: the examiner's secret is an argument of one call and is kept nowhere. Tokens are private fields.
 //    Handing over to the candidate drops the examiner's token.
 
+import { stripPrefix } from '../../edit';
 import { canonical } from '../../air/canonical';
 import { PolicyError } from '../../air/types';
 import type { Result, SubjectModule } from '../../engine';
@@ -446,8 +447,9 @@ export class SignedSitting {
   /** Like ExamSession.handle; submission goes to the server first, so it answers later. */
   handle(text: string, opts: HandleOpts = {}): Result | Promise<Result> {
     const trimmed = text.trim();
-    const isCommand = !!opts.asCommand || /^scribe[,:]?\s+/i.test(trimmed);
-    const body = trimmed.replace(/^scribe[,:]?\s+/i, '').replace(/[.!?]+$/, '');
+    const p = stripPrefix(trimmed);
+    const isCommand = !!opts.asCommand || p.prefixed;
+    const body = p.body.replace(/[.!?]+$/, '');
     const cmd = isCommand ? parseExamCommand(body) : undefined;
     const pending = this.session.awaitingSubmitConfirm;
     if (isCommand && /^(?:is my (?:work|answer|paper) (?:saved|on the server|signed)|(?:what is (?:the )?)?(?:server|signing) status)$/i.test(body)) return reply(this.status().text);

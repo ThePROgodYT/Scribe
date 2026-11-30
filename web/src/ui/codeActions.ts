@@ -2,6 +2,7 @@
 // The file contents come from the stored views: the .py is exactly the rendered Python, and
 // the HTML page holds the answer only (no test results, no checks, no AI tests).
 
+import { stripPrefix } from '../core/edit';
 import { AirStore } from '../core/air/store';
 import { docOf } from '../demos/code';
 import { exportHtml, pythonSource } from '../demos/codeRender';
@@ -34,7 +35,7 @@ export function downloadCode(store: AirStore, format: CodeExportFormat): boolean
 
 /** The voice path for the actions only the browser can do. The engine has already said what it is doing. */
 export function performCodeVoiceAction(store: AirStore, input: string): string | undefined {
-  const t = input.trim().replace(/^scribe[,:]?\s+/i, '').replace(/[.?!]+$/, '');
+  const t = stripPrefix(input).body.replace(/[.?!]+$/, '');
   const m = t.match(/^export(?: (?:it|this|the))?(?: as)?(?: the)? (python(?: file)?|py|code|html|printable|print(?: view)?|all three views|page)$/i);
   if (!m) return undefined;
   const html = /html|print|three|page/i.test(m[1]);

@@ -1,6 +1,7 @@
 // File download for the writing demo, and the browser half of the export voice commands.
 // The files hold the answer only: no held changes, no diffs, no cut plan, no checks.
 
+import { stripPrefix } from '../core/edit';
 import { AirStore } from '../core/air/store';
 import { Block } from '../demos/writingTypes';
 import { blockNodes } from '../demos/writing';
@@ -33,7 +34,7 @@ export function downloadWriting(store: AirStore, format: WritingExportFormat): b
 
 /** The voice path for the actions only the browser can do. The engine has already said what it is doing. */
 export function performWritingVoiceAction(store: AirStore, input: string): string | undefined {
-  const t = input.trim().replace(/^scribe[,:]?\s+/i, '').replace(/[.?!]+$/, '');
+  const t = stripPrefix(input).body.replace(/[.?!]+$/, '');
   const m = t.match(/^export(?: (?:it|this|the|my answer))?(?: as)?(?: an?)?(?: the)? (markdown|md|html|web ?page|page)$/i);
   if (!m) return undefined;
   const md = /markdown|md/i.test(m[1]);

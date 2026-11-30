@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Engine, Result } from '../core/engine';
+import { stripPrefix } from '../core/edit';
 import { Mode, AirNode } from '../core/air/types';
 import { DEMOS, DemoDef } from './demos';
 import { NodeView, VerdictBadge } from './NodeView';
@@ -86,7 +87,7 @@ export function App() {
       // "export as Word / PDF / LaTeX / HTML / Markdown / JSON": made here, for every demo. The writing and code
       // demos keep their own HTML and Markdown files (their engine commands, below).
       const isCmd = opts.asCommand ?? asCommand;
-      const fmt = isCmd || /^scribe[,:]?\s/i.test(input) ? parseExportCommand(input) : undefined;
+      const fmt = isCmd || stripPrefix(input).prefixed ? parseExportCommand(input) : undefined;
       const own = (demo.id === 'writing' && (fmt === 'html' || fmt === 'markdown')) || (demo.id === 'code' && fmt === 'html');
       if (fmt && !own) {
         void exportDemo(engine.store, demo.title, fmt).then((res) => {
@@ -100,7 +101,7 @@ export function App() {
       announce(r);
       // the browser-only half of a music voice command: sound and file saving
       if ((demo.id === 'music' || demo.id === 'code' || demo.id === 'writing') && r.ok && r.kind === 'command') {
-        const bare = input.trim().replace(/^scribe[,:]?\s+/i, '');
+        const bare = stripPrefix(input).body;
         const problem = demo.id === 'code' ? performCodeVoiceAction(engine.store, bare) : demo.id === 'writing' ? performWritingVoiceAction(engine.store, bare) : performVoiceAction(engine.store, bare);
         if (problem) {
           push('scribe', problem, 'error');
@@ -125,7 +126,7 @@ export function App() {
 
   const resetDoc = () => {
     engine.store.reset();
-    engine.pendingConfirm = undefined;
+    engine.dropPending();
   };
 
   const playNext = () => {

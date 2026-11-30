@@ -339,7 +339,7 @@ export class AirStore {
       this.undoStack.push(group);
       this.redoStack = [];
     }
-    return this.afterChange(group, label, specs.map((s) => s.target));
+    return this.afterChange(group, label, specs);
   }
 
   /** Exam modes: every node touched by these ops, or downstream of them, must be reproducible. */
@@ -365,16 +365,47 @@ export class AirStore {
     }
   }
 
-  private afterChange(group: number, label: string, targets: string[]): ChangeSummary {
-    const direct = [...new Set(targets)].filter((id) => this.nodes.has(id));
-    const refreshed = this.downstream(direct);
+  private afterChange(group: number, label: string, specs: readonly Pick<OpSpec, 'kind' | 'target'>[]): ChangeSummary {
+    const targets = [...new Set(specs.map((s) => s.target))];
+    const direct = targets.filter((id) => this.nodes.has(id));
+    // also downstream of what was deleted: a verdict must not outlive what it was about
+    const refreshed = this.downstream(targets);
     this.revalidate([...direct, ...refreshed]);
     this.lastChange = { group, label, nodes: direct, refreshed };
-    if (direct.length) this.lastTouched = direct[direct.length - 1];
+    this.lastTouched = this.touchedBy(specs, direct);
     this.emit();
     return this.lastChange;
   }
 
+  /**
+   * What "it" means after a change: the last object whose content changed, and an object the student authored before
+   * one derived from it. When all that is left of the change is a deletion, "it" means nothing, and is asked about.
+   */
+  private touchedBy(specs: readonly Pick<OpSpec, 'kind' | 'target'>[], direct: string[]): string | undefined {
+    const content = specs.filter((s) => s.kind !== 'set_attr' && this.nodes.has(s.target)).map((s) => s.target);
+    const authored = content.filter((id) => !this.nodes.get(id)!.role?.startsWith('projection.'));
+    const id = authored[authored.length - 1] ?? content[content.length - 1];
+    if (id) return id;
+    if (specs.some((s) => s.kind === 'delete')) return undefined;
+    return direct[direct.length - 1] ?? this.lastTouched;
+  }
+
+  /** Several groups undone or redone by one command are one change. */
+  private merged(groups: ChangeSummary[]): ChangeSummary | undefined {
+    if (groups.length < 2) return groups[0];
+    const nodes = [...new Set(groups.flatMap((g) => g.nodes))].filter((id) => this.nodes.has(id));
+    const refreshed = [...new Set(groups.flatMap((g) => g.refreshed))].filter((id) => this.nodes.has(id) && !nodes.includes(id));
+    this.lastChange = { ...groups[groups.length - 1], nodes, refreshed };
+    return this.lastChange;
+  }
+
+  /** How many user actions can be undone. */
+  undoDepth() {
+    return this.undoStack.length;
+  }
+  redoDepth() {
+    return this.redoStack.length;
+  }
   canUndo() {
     return this.undoStack.length > 0;
   }
@@ -385,7 +416,7 @@ export class AirStore {
   /** Undo the last `count` user actions by appending their inverse ops. */
   undo(count = 1): ChangeSummary | undefined {
     this.requireOpen('undo');
-    let summary: ChangeSummary | undefined;
+    const groups: ChangeSummary[] = [];
     for (let i = 0; i < count && this.undoStack.length; i++) {
       const g = this.undoStack.pop()!;
       const ops = this.log.filter((o) => o.group === g).reverse();
@@ -395,14 +426,14 @@ export class AirStore {
         this.record({ ...o.inverse, label: `undo ${o.label ?? o.kind}` }, before, group);
       }
       this.redoStack.push(g);
-      summary = this.afterChange(group, `undo ${ops[0]?.label ?? ''}`.trim(), ops.map((o) => o.target));
+      groups.push(this.afterChange(group, `undo ${ops[0]?.label ?? ''}`.trim(), ops.map((o) => o.inverse)));
     }
-    return summary;
+    return this.merged(groups);
   }
 
   redo(count = 1): ChangeSummary | undefined {
     this.requireOpen('redo');
-    let summary: ChangeSummary | undefined;
+    const groups: ChangeSummary[] = [];
     for (let i = 0; i < count && this.redoStack.length; i++) {
       const g = this.redoStack.pop()!;
       const ops = this.log.filter((o) => o.group === g);
@@ -413,9 +444,9 @@ export class AirStore {
         this.record({ ...spec, label: `redo ${o.label ?? o.kind}` }, before, group);
       }
       this.undoStack.push(g);
-      summary = this.afterChange(group, `redo ${ops[0]?.label ?? ''}`.trim(), ops.map((o) => o.target));
+      groups.push(this.afterChange(group, `redo ${ops[0]?.label ?? ''}`.trim(), ops));
     }
-    return summary;
+    return this.merged(groups);
   }
 
   /** Recompute the op-log hash chain over every recorded field. */

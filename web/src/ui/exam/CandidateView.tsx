@@ -1,6 +1,7 @@
 // The candidate's view of one sitting. Every action has a button (keyboard) and a voice command.
 // Nothing here gives feedback: no verdicts, no hints, no checking, no practice demos. Nothing submits by itself.
 
+import { stripPrefix } from '../../core/edit';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import type { ExamSession } from '../../core/exam';
 import { formatDuration } from '../../core/exam';
@@ -89,8 +90,8 @@ export function CandidateView({ s, announce, lang, onCallExaminer }: { s: ExamSe
   const send = (input: string, o: { command?: boolean; layer?: 'L1' | 'L2'; source?: string; quiet?: boolean } = {}) => {
     if (!input.trim()) return;
     if (!o.quiet) push('you', input);
-    const bare = input.trim().replace(/^scribe[,:]?\s+/i, '');
-    if (((o.command ?? asCommand) || /^scribe[,:]?\s/i.test(input)) && parseExportCommand(bare)) {
+    const { prefixed, body: bare } = stripPrefix(input);
+    if (((o.command ?? asCommand) || prefixed) && parseExportCommand(bare)) {
       show({ say: 'Files are made by the examiner after you have handed in. Nothing can be exported during the exam.', politeness: 'polite' });
       return;
     }

@@ -1,7 +1,7 @@
 import { Engine, Result, SubjectModule } from '../core/engine';
 import { AirNode } from '../core/air/types';
 import { AirStore, ChangeSummary } from '../core/air/store';
-import { can } from '../core/air/policy';
+import { can, requireCap } from '../core/air/policy';
 import { SpeechLevel } from '../core/math/print';
 import { VERDICT_WORD, listWords } from './physicsModule';
 import {
@@ -53,7 +53,7 @@ function ragaSpeech(store: AirStore, id: string): { say: string; question: boole
   return c ? { say: `${c.detail} ${c.question ?? ''}`.trim(), question: true } : undefined;
 }
 
-function editSpeech(edit: Exclude<MusicEdit, { refuse: string }>, store: AirStore, practice: boolean, mode: string, change: ChangeSummary, doc: NonNullable<ReturnType<typeof docOf>>): Result {
+function editSpeech(edit: Exclude<MusicEdit, { refuse: string; code?: string }>, store: AirStore, practice: boolean, mode: string, change: ChangeSummary, doc: NonNullable<ReturnType<typeof docOf>>): Result {
   const id = doc.piece.id;
   const refreshed = change.refreshed.length ? `Re-derived: ${listWords(change.refreshed.map((x) => nameOf(store, x)))}.` : '';
   if (edit.kind === 'keep') {
@@ -88,9 +88,11 @@ function musicCommand(t: string, engine: Engine): Result | undefined {
   }
 
   // ---- voice edits of the swaras: by swara name or by Western note name, same event either way
+  // (whether a swara can be kept as anya depends on the raga check, so the answer would be a hint in an exam)
+  if (/^keep\b.*\banya\b/i.test(t)) requireCap(engine.mode, 'consistency_feedback', 'Answering the raga check');
   const edit = applyMusicCommand(t, doc?.piece.payload);
   if (edit) {
-    if ('refuse' in edit) return { ok: false, say: edit.refuse, politeness: 'polite', kind: 'error' };
+    if ('refuse' in edit) return { ok: false, say: edit.refuse, politeness: 'polite', kind: 'error', code: edit.code };
     const entry = lastEntry(store);
     const label = edit.kind === 'keep' ? `keep swara ${edit.index} as anya` : `swara ${edit.index} to ${edit.to}`;
     const plan = planUpdate(doc!, edit.piece, { id: entry.seq, span: [0, entry.text.length] }, label, edit.kind === 'swara' && edit.via === 'pitch' ? 'T1' : 'T0');
@@ -113,6 +115,28 @@ function musicCommand(t: string, engine: Engine): Result | undefined {
   }
   if (/^(?:stop|stop playing|stop playback)$/i.test(t)) return { ok: true, say: 'Stopped.', politeness: 'polite', kind: 'command' };
   return undefined;
+}
+
+/** Only what changed, swara by swara. */
+function musicDiff(before: AirNode[], after: AirNode[]): { say: string; covers: string[] } {
+  const of = (ns: AirNode[]) => ns.find((n) => n.type === TYPES.piece);
+  const [b, a] = [of(before), of(after)];
+  const covers = [b?.id, a?.id].filter(Boolean) as string[];
+  if (!b || !a) return { say: a ? `${cap(describePiece(a.payload as PiecePayload, 'structural'))}` : b ? 'The piece is gone.' : '', covers };
+  const [p, q] = [b.payload as PiecePayload, a.payload as PiecePayload];
+  const name = (e: PiecePayload['events'][number]) => `${e.sw} (${longName(e.sw)}, ${westernOf(e).label})`;
+  const out: string[] = [];
+  q.events.forEach((e, i) => {
+    const o = p.events[i];
+    if (o && (o.sw !== e.sw || o.oct !== e.oct)) out.push(`Swara ${i + 1} was ${name(o)} and is now ${name(e)}.`);
+    if (o && ratStr(o.dur) !== ratStr(e.dur)) out.push(`Swara ${i + 1} was held ${ratStr(o.dur)} and is now held ${ratStr(e.dur)} aksharas.`);
+    if (p.keep.includes(e.id) !== q.keep.includes(e.id)) out.push(`Swara ${i + 1} is ${q.keep.includes(e.id) ? 'now kept' : 'no longer kept'} as an anya swara.`);
+  });
+  const more = q.events.length - p.events.length;
+  if (more > 0) out.push(`${more} swara${more === 1 ? ' is' : 's are'} new: ${q.events.slice(p.events.length).map((e) => spokenSwara(e)).join(', ')}.`);
+  if (more < 0) out.push(`${-more} swara${more === -1 ? ' is' : 's are'} gone: ${p.events.slice(q.events.length).map((e) => spokenSwara(e)).join(', ')}.`);
+  if (p.title !== q.title || p.raga !== q.raga || p.tala !== q.tala) out.push(describePiece(q, 'structural'));
+  return { say: out.join(' '), covers };
 }
 
 // ------------------------------------------------------------------ read-back after dictation
@@ -154,4 +178,5 @@ export const musicModule: SubjectModule = {
   command: musicCommand,
   grounding: MUSIC_GROUNDING,
   afterDictation: musicAfterDictation,
+  diff: musicDiff,
 };

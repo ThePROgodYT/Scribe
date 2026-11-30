@@ -27,8 +27,8 @@ export function graphText(p: GraphPayload): string {
   return `The v–t graph: velocity against time, a straight line from v = ${fmt2(p.v0)} m/s at t = 0 s to v = ${fmt2(last.v)} m/s at t = ${last.t} s. Slope a = ${fmt2(p.a!)} m/s².`;
 }
 
-function describePhysics(node: AirNode, level: SpeechLevel, store: AirStore): string {
-  const st = stateFromStore(store);
+function describePhysics(node: AirNode, level: SpeechLevel, store: AirStore | undefined): string {
+  const st = store && stateFromStore(store);
   switch (node.type) {
     case TYPES.prose: {
       const p = node.payload as ProsePayload;
@@ -152,7 +152,7 @@ function physicsCommand(t: string, engine: Engine): Result | undefined {
   }
 
   // ---- oral defence (Experimental, practice only)
-  if (/^(?:start (?:the |an )?oral defen[cs]e|oral defen[cs]e|ask me a question|test me|defend my answer)$/i.test(t)) {
+  if (/^(?:start (?:the |an )?oral defen[cs]e|oral defen[cs]e|ask me (?:a question|about (?:this|it|that|my answer))|test me|defend my answer)$/i.test(t)) {
     requireCap(engine.mode, 'oral_defence', 'Oral defence');
     const doc = docOf(store);
     if (!doc) return noDoc();
@@ -185,6 +185,48 @@ function physicsCommand(t: string, engine: Engine): Result | undefined {
     return { ok: true, say: realiseTamil(stateOf(doc)), politeness: 'polite', kind: 'command', lang: 'ta-IN' };
   }
   return undefined;
+}
+
+/** Only what changed: sentences, the setup, forces, values and equations. The drawings derived from them are named by the engine. */
+function physicsDiff(before: AirNode[], after: AirNode[]): { say: string; covers: string[] } {
+  const keys = ['prose', 'setup', 'forces', 'params', 'equations'] as const;
+  const of = (ns: AirNode[]) => Object.fromEntries(keys.map((k) => [k, ns.find((n) => n.type === TYPES[k])])) as Record<(typeof keys)[number], AirNode | undefined>;
+  const [b, a] = [of(before), of(after)];
+  if (!b.prose || !a.prose) return { say: '', covers: [] };
+  const covers = keys.flatMap((k) => [a[k]!.id, b[k]!.id]);
+  const out: string[] = [];
+  const [ps, qs] = [(b.prose.payload as ProsePayload).sentences, (a.prose.payload as ProsePayload).sentences];
+  for (const s of qs) {
+    const o = ps.find((x) => x.n === s.n);
+    if (!o) out.push(`Sentence ${s.n} is new: “${stripDot(s.text)}”.`);
+    else if (o.text !== s.text) out.push(`Sentence ${s.n} now reads “${stripDot(s.text)}”.`);
+  }
+  for (const s of ps) if (!qs.some((x) => x.n === s.n)) out.push(`Sentence ${s.n} (“${stripDot(s.text)}”) is gone.`);
+  if (JSON.stringify(b.setup!.payload) !== JSON.stringify(a.setup!.payload)) out.push(describePhysics(a.setup!, 'brief', undefined));
+  const [pf, qf] = [(b.forces!.payload as ForcesPayload).forces, (a.forces!.payload as ForcesPayload).forces];
+  const force = (f: ForcesPayload['forces'][number]) => `${KIND_NAME[f.kind]}${f.symbol ? ` ${f.symbol}` : ''}`;
+  const where = (f: ForcesPayload['forces'][number]) => `${f.dir ? DIR_WORDS[f.dir] : 'no direction stated'}${f.magnitude ? `, equal to ${speak(f.magnitude).replace(/,$/, '')}` : ''}`;
+  for (const f of qf) {
+    const o = pf.find((x) => x.id === f.id);
+    if (!o) out.push(`${cap(force(f))} is new: ${where(f)}.`);
+    else if (where(o) !== where(f) || force(o) !== force(f) || o.at !== f.at) out.push(`${cap(force(o))} was ${where(o)} and is now ${where(f)}.`);
+  }
+  for (const f of pf) if (!qf.some((x) => x.id === f.id)) out.push(`${cap(force(f))} is gone.`);
+  const val = (p: ParamsPayload['params'][number]) => `${p.value}${p.unit === 'deg' ? ' degrees' : p.unit ? ` ${p.unit}` : ''}`;
+  const [pv, qv] = [(b.params!.payload as ParamsPayload).params, (a.params!.payload as ParamsPayload).params];
+  for (const p of qv) {
+    const o = pv.find((x) => x.sym === p.sym);
+    if (!o) out.push(`${pretty(p.sym)} is new: ${val(p)}.`);
+    else if (val(o) !== val(p)) out.push(`${pretty(p.sym)} was ${val(o)} and is now ${val(p)}.`);
+  }
+  for (const p of pv) if (!qv.some((x) => x.sym === p.sym)) out.push(`${pretty(p.sym)} has no value now.`);
+  const [pe, qe] = [(b.equations!.payload as EquationsPayload).lines, (a.equations!.payload as EquationsPayload).lines];
+  qe.forEach((l, i) => {
+    if (!pe[i]) out.push(`Equation ${i + 1} is new: ${speak(l.expr).replace(/,$/, '')}.`);
+    else if (JSON.stringify(pe[i].expr) !== JSON.stringify(l.expr)) out.push(`Equation ${i + 1} now reads: ${speak(l.expr).replace(/,$/, '')}.`);
+  });
+  if (pe.length > qe.length) out.push(`${pe.length - qe.length} equation${pe.length - qe.length === 1 ? ' is' : 's are'} gone.`);
+  return { say: out.join(' '), covers };
 }
 
 // ------------------------------------------------------------------ read-back after dictation
@@ -243,4 +285,5 @@ export const physicsModule: SubjectModule = {
   grounding: PHYSICS_GROUNDING,
   onModeChange: recompileForMode,
   afterDictation: physicsAfterDictation,
+  diff: physicsDiff,
 };

@@ -105,7 +105,19 @@ function describeCode(node: AirNode, level: SpeechLevel, store: AirStore): strin
 }
 
 // ------------------------------------------------------------------ what changed
-const snap = (d: CodeDoc | undefined): Views | undefined => (d ? { pseudo: d.pseudo.payload, py: d.py.payload, flow: d.flow.payload } : undefined);
+type Snap = Views & { tests?: AlgorithmPayload['tests'] };
+const snap = (d: CodeDoc | undefined): Snap | undefined => (d ? { pseudo: d.pseudo.payload, py: d.py.payload, flow: d.flow.payload, tests: d.alg.payload.tests } : undefined);
+/** The same snapshot from a list of nodes (an earlier version of the document). */
+function snapOf(ns: AirNode[]): { views?: Snap; ids: string[] } {
+  const by = (t: string) => ns.find((n) => n.type === t);
+  const [alg, p, y, f] = [by(TYPES.algorithm), by(TYPES.pseudocode), by(TYPES.python), by(TYPES.flowchart)];
+  if (!alg || !p || !y || !f) return { ids: [] };
+  return { views: { pseudo: p.payload as Views['pseudo'], py: y.payload as Views['py'], flow: f.payload as FlowPayload, tests: (alg.payload as AlgorithmPayload).tests }, ids: [alg.id, p.id, y.id, f.id] };
+}
+function codeDiff(before: AirNode[], after: AirNode[]): { say: string; covers: string[] } {
+  const [b, a] = [snapOf(before), snapOf(after)];
+  return { say: b.views || a.views ? readChanged(b.views, a.views) : '', covers: [...b.ids, ...a.ids] };
+}
 
 function diffText(a: CodeLine[], b: CodeLine[], view: string): string[] {
   const key = (l: CodeLine) => (l.stmt ? `${l.stmt}:${l.role}` : `-${l.role}`);
@@ -134,10 +146,13 @@ function diffBoxes(a: FlowPayload, b: FlowPayload): string[] {
   return out;
 }
 /** Only what changed, in all three views. Lines that merely moved down are not repeated. */
-export function readChanged(before: Views | undefined, after: Views | undefined): string {
+export function readChanged(before: Snap | undefined, after: Snap | undefined): string {
   if (!after) return 'The algorithm is gone.';
   if (!before) return 'The algorithm is new.';
   const parts = [...diffText(before.pseudo.lines, after.pseudo.lines, 'Pseudocode'), ...diffText(before.py.lines, after.py.lines, 'Python'), ...diffBoxes(before.flow, after.flow)];
+  const [was, is] = [before.tests ?? [], after.tests ?? []];
+  for (const t of is) if (!was.some((x) => x.id === t.id)) parts.push(`Your test ${quote(t.words)} is there now.`);
+  for (const t of was) if (!is.some((x) => x.id === t.id)) parts.push(`Your test ${quote(t.words)} is gone.`);
   if (!parts.length) return 'Nothing in the three views changed.';
   const moved = before.pseudo.lines.length !== after.pseudo.lines.length ? ' Later lines were renumbered.' : '';
   return `${parts.join(' ')}${moved}`;
@@ -174,7 +189,7 @@ function lineNumber(w: string) {
 }
 
 function readLine(t: string, engine: Engine): Result | undefined {
-  const m = t.match(/^read (?:(python|pseudocode|pseudo code) )?line (\d+|\w+)$/i);
+  const m = t.match(/^(?:read|go to)(?: back)? (?:the )?(?:(python|pseudocode|pseudo code) )?line (\d+|\w+)(?: (?:slowly|in detail|detailed|structurally|briefly))?$/i);
   if (!m) return undefined;
   const doc = docOf(engine.store);
   if (!doc) return noDoc();
@@ -195,7 +210,7 @@ function readLine(t: string, engine: Engine): Result | undefined {
   return { ok: true, say, politeness: 'polite', kind: 'command' };
 }
 
-function editResult(engine: Engine, label: string, before: Views | undefined, extraSay = ''): Result {
+function editResult(engine: Engine, label: string, before: Snap | undefined, extraSay = ''): Result {
   const store = engine.store;
   const change = store.lastChange as ChangeSummary;
   const doc = docOf(store);
@@ -233,15 +248,11 @@ function codeCommand(t: string, engine: Engine): Result | undefined {
   }
 
   // ---- undo / redo: read back only what changed
-  if ((m = t.match(/^(undo|redo)(?: the last (\w+)(?: changes?| edits?| actions?)?)?$/i)) && doc) {
-    const redo = /^redo/i.test(m[1]);
-    const n = m[2] ? toInt(m[2]) : 1;
-    if (redo ? !store.canRedo() : !store.canUndo()) return { ok: false, say: `Nothing to ${redo ? 'redo' : 'undo'}.`, politeness: 'polite', kind: 'error' };
+  if (doc) {
     const before = snap(doc);
-    const ch = redo ? store.redo(Number.isFinite(n) ? n : 1) : store.undo(Number.isFinite(n) ? n : 1);
-    const after = docOf(store);
-    store.lastChange = ch;
-    return editResult(engine, redo ? 'Redone.' : 'Undone.', before, after ? '' : ' Say redo to bring it back.');
+    const u = engine.undoStep(t);
+    if (u && 'ok' in u) return u;
+    if (u) return editResult(engine, u.label, before, docOf(store) || u.redo ? '' : ' Say redo to bring it back.');
   }
 
   // ---- tests, checks and the failure report (practice only)
@@ -331,6 +342,7 @@ export const codeModule: SubjectModule = {
   command: codeCommand,
   grounding: CODE_GROUNDING,
   afterDictation: codeAfterDictation,
+  diff: codeDiff,
 };
 
 export { deriveViews, exportHtml, hasUnread, pythonSource };

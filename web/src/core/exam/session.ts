@@ -18,6 +18,7 @@ import type { InputLayer } from '../air/ledger';
 import type { RefusedInput, StoreLock } from '../air/lock';
 import { sha256 } from '../air/sha256';
 import { PolicyError } from '../air/types';
+import { stripPrefix } from '../edit';
 import { Engine, Result, SubjectModule, isReadOnlyCommand } from '../engine';
 import { AnswerBundle, buildBundle, verifyBundle } from './bundle';
 import { ExamCommand, parseExamCommand, questionNumber } from './commands';
@@ -444,8 +445,7 @@ export class ExamSession {
       const trimmed = text.trim();
       if (!trimmed) return this.#say('Nothing to add.', { ok: false, kind: 'error' });
       this.#noteInput(opts);
-      const prefixed = /^scribe[,:]?\s+/i.test(trimmed);
-      const body = trimmed.replace(/^scribe[,:]?\s+/i, '');
+      const { prefixed, body } = stripPrefix(trimmed);
       let cmd = opts.asCommand || prefixed ? parseExamCommand(body) : undefined;
       // a bare "yes" or "no" is about submission only while submission is being confirmed
       if (cmd && (cmd.k === 'confirm' || cmd.k === 'cancel') && !cmd.explicit && !this.#pendingSubmit) cmd = undefined;
@@ -454,6 +454,8 @@ export class ExamSession {
         this.#dropPending('other input');
         note = 'Submit cancelled. ';
       }
+      // an exam command is "any other input" for whatever the question's engine was asking
+      if (cmd && cmd.k !== 'where' && cmd.k !== 'status') note += this.#slots[this.#current]?.engine.dropPending() ?? '';
       // words the question's own ledger will not hold go in the session log
       const closedRead = this.#closed() !== undefined && (opts.asCommand || prefixed) && isReadOnlyCommand(body);
       if ((cmd && cmd.k !== 'where' && cmd.k !== 'status') || closedRead) this.#write('command', 'candidate', { text, question: this.currentQuestion?.id ?? null, layer: opts.layer ?? 'L1', source: opts.source ?? 'keyboard text' });

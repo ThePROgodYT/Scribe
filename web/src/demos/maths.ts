@@ -55,7 +55,8 @@ export function compileMaths(text: string, entry: LedgerEntry, store: AirStore):
   const src = (start: number, end: number) => ({ utterances: [{ id: entry.seq, span: [start, end] as [number, number] }], transform: 'T1' as const });
   let problem: AirNode<MathPayload> | undefined = store.all().find((n) => n.type === 'math.problem') as AirNode<MathPayload> | undefined;
   let parts: AirNode<PartsPayload> | undefined;
-  let stepNo = store.all().filter((n) => n.type.startsWith('math.') && n.type !== 'math.equation').length;
+  const highest = (noun: string) => Math.max(0, ...store.all().flatMap((n) => n.spoken_names).map((x) => Number(x.match(new RegExp(`^${noun} (\\d+)$`))?.[1] ?? 0)));
+  let stepNo = highest('step'); // not a count: after a delete, a count would name two objects the same
   const push = (node: AirNode<MathPayload>) => specs.push({ kind: 'insert', target: node.id, node, transform: node.source.transform, actor: 'student', label: `dictate ${node.role ?? node.type}` });
   const names = (n: number, extra: string[] = []) => [`step ${n}`, ...extra];
 
@@ -103,7 +104,7 @@ export function compileMaths(text: string, entry: LedgerEntry, store: AirStore):
       }
       // generic maths sentence → equation, with ambiguity analysis
       const a = analyse(s);
-      const eqCount = store.all().filter((n) => n.type === 'math.equation').length + specs.filter((x) => x.node?.type === 'math.equation').length + 1;
+      const eqCount = highest('equation') + specs.filter((x) => x.node?.type === 'math.equation').length + 1;
       const payload: EquationPayload = { kind: 'equation', expr: stripIds(a.readings[0].ast) };
       if (a.material && a.question) payload.pending = { question: a.question, readings: a.readings.slice(0, 2).map((r) => ({ ast: stripIds(r.ast), label: r.label })) };
       push(makeNode<MathPayload>({ type: 'math.equation', payload, spoken_names: [`equation ${eqCount}`], confidence: { parse: a.readings[0].score, alternatives: a.readings.slice(1).map((r) => r.label) }, source: src(start, end) }, store));

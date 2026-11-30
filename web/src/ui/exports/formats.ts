@@ -1,6 +1,7 @@
 // Making and saving export files. LaTeX, HTML, Markdown and AIR JSON are made here, offline.
 // Word and PDF come from the export service (backend.ts).
 
+import { stripPrefix } from '../../core/edit';
 import { ExportDoc, latexAssets, toHtml, toLatex, toMarkdown } from '../../core/doc';
 import { exportAir } from '../../core/exam';
 import type { AirStore } from '../../core/air/store';
@@ -15,7 +16,7 @@ export const isRemote = (f: ExportFormat): f is RemoteFormat => f === 'docx' || 
 
 /** "export as Word / PDF / LaTeX / HTML / Markdown / JSON" */
 export function parseExportCommand(text: string): ExportFormat | undefined {
-  const t = text.trim().replace(/^scribe[,:]?\s+/i, '').replace(/[.?!]+$/, '').toLowerCase();
+  const t = stripPrefix(text).body.replace(/[.?!]+$/, '').toLowerCase();
   const m = t.match(/^export(?: (?:it|this|the answer|my answer|the document|everything))?(?: as)?(?: an?)?(?: the)? (word(?: document| file)?|docx|pdf|latex|tex|html|markdown|md|json|air(?: json)?)$/);
   if (!m) return undefined;
   const w = m[1];

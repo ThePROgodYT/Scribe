@@ -350,7 +350,7 @@ function westernValue(s: string): number | undefined {
 export type MusicEdit =
   | { kind: 'swara'; piece: PiecePayload; index: number; from: SwaraId; to: SwaraId; via: 'swara' | 'pitch'; heard: string; alias?: string }
   | { kind: 'keep'; piece: PiecePayload; index: number }
-  | { refuse: string };
+  | { refuse: string; code?: 'ambiguous_reference' };
 
 /** "Change the fourth swara to Ma2" and "make the fourth note F sharp" both land here and edit the same event. */
 export function applyMusicCommand(t: string, piece: PiecePayload | undefined): MusicEdit | undefined {
@@ -362,7 +362,7 @@ export function applyMusicCommand(t: string, piece: PiecePayload | undefined): M
   if (keep) {
     let idx = piece.focus ? piece.events.findIndex((e) => e.id === piece.focus) + 1 : 0;
     if (!keep[1]) idx = indexOfRef(keep[2] ?? keep[3], n) ?? 0;
-    if (!idx) return { refuse: keep[1] ? 'Say which swara to keep, for example "keep the fourth swara as anya".' : 'There is no such swara.' };
+    if (!idx) return { refuse: keep[1] ? `Which swara do you mean, 1 to ${n}? Say, for example, "keep the fourth swara as anya".` : 'There is no such swara.', code: 'ambiguous_reference' };
     if (idx > n) return { refuse: `There are only ${n} swaras.` };
     const e = piece.events[idx - 1];
     if (ragaOf(piece).scale.includes(e.sw)) return { refuse: `Swara ${idx} is ${e.sw}, which is in ${ragaOf(piece).name}. Nothing to keep.` };
@@ -375,7 +375,7 @@ export function applyMusicCommand(t: string, piece: PiecePayload | undefined): M
   const m = edit!;
   const noun = (m[2] ?? m[3]).toLowerCase();
   const idx = indexOfRef(m[1] ?? m[4], n);
-  if (!idx) return { refuse: `I could not tell which ${noun} you mean. Say, for example, "the fourth ${noun}".` };
+  if (!idx) return { refuse: `I could not tell which ${noun} you mean. Say, for example, "the fourth ${noun}".`, code: 'ambiguous_reference' };
   if (idx > n || idx < 1) return { refuse: `There are only ${n} swaras.` };
   const value = m[5].replace(/[.?!]+$/, '');
   const raga = ragaOf(piece);

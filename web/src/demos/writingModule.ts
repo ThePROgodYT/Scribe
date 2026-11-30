@@ -13,7 +13,7 @@ import { applyEdit, normaliseCmd, parseDocCommand } from './writingParse';
 import { claimDiff, diffSpeech } from './writingClaims';
 import { cutNotes } from './writingCut';
 import {
-  WRITING_GROUNDING, aiClaimDelta, blockNodes, compileWriting, cutPlanOf, docOf, findProposal, planApprove, planCutDecision, planCutOps, planEdit, planPolishOps, planReject,
+  WRITING_GROUNDING, aiClaimDelta, blockNodes, isBlockNode, compileWriting, cutPlanOf, docFromNodes, docOf, findProposal, planApprove, planCutDecision, planCutOps, planEdit, planPolishOps, planReject,
   proposalsOf, recompileForMode, recordEdit, reports, sentenceNo, skippedEdits, validateWriting,
 } from './writing';
 
@@ -27,7 +27,12 @@ const ok = (say: string, change?: ChangeSummary, kind: Result['kind'] = 'command
 const bad = (say: string, code?: string): Result => ({ ok: false, say, politeness: 'polite', kind: 'error', code });
 
 /** the words said about the last change, for "read what changed" */
-const notes = new WeakMap<AirStore, string>();
+const noted = new WeakMap<AirStore, { text: string; mode: string }>();
+const notes = {
+  set: (store: AirStore, text: string) => void noted.set(store, { text, mode: store.mode }),
+  /** what was read back in another mode, or for a document that is gone, is not repeated */
+  get: (store: AirStore) => (store.lastChange && noted.get(store)?.mode === store.mode ? noted.get(store)!.text : undefined),
+};
 
 // ------------------------------------------------------------------ words for a sentence
 function provenance(u: ReturnType<typeof unitsOf>[number]): string {
@@ -173,17 +178,10 @@ function writingCommand(t: string, engine: Engine): Result | undefined {
   let m: RegExpMatchArray | null;
 
   // ---- undo / redo: read back only what changed
-  if ((m = t.match(/^(undo|redo)(?: the last (\w+)(?: changes?| edits?| actions?)?)?$/i))) {
-    const redo = /^redo/i.test(m[1]);
-    const n = m[2] ? toInt(m[2]) : 1;
-    if (redo ? !store.canRedo() : !store.canUndo()) return bad(`Nothing to ${redo ? 'redo' : 'undo'}.`);
-    const before = snapshot(store);
-    const ch = redo ? store.redo(Number.isFinite(n) ? n : 1) : store.undo(Number.isFinite(n) ? n : 1);
-    const after = snapshot(store);
-    const held = before.held !== after.held ? heldNow(store) : '';
-    store.lastChange = ch;
-    return doneRead(engine, redo ? 'Redone.' : 'Undone.', before, held);
-  }
+  const before0 = snapshot(store);
+  const u = engine.undoStep(t);
+  if (u && 'ok' in u) return u;
+  if (u) return doneRead(engine, u.label, before0, before0.held !== snapshot(store).held ? heldNow(store) : '');
 
   // ---- edits that could not be replayed faithfully when the answer was rebuilt for an exam mode
   if (/^(?:what (?:was|were) skipped|read (?:the )?skipped (?:edits|changes))$/i.test(t)) {
@@ -192,7 +190,7 @@ function writingCommand(t: string, engine: Engine): Result | undefined {
   }
 
   // ---- read what changed
-  if (/^read (?:back )?what (?:has )?changed$/i.test(t)) return ok(notes.get(store) ?? 'Nothing has changed yet.');
+  if (/^(?:read (?:back )?)?what (?:has )?changed(?: in detail| briefly| slowly| structurally)?$/i.test(t)) return ok(notes.get(store) ?? 'Nothing has changed yet.');
 
   // ---- polish (practice only): simulated, labelled
   if (/^(?:polish|proofread|tidy up|clean up)(?: (?:my|the|this) (?:answer|text|writing|essay|work)| it)?$/i.test(t)) {
@@ -297,35 +295,48 @@ function writingCommand(t: string, engine: Engine): Result | undefined {
   }
 
   // ---- reading
-  if ((m = t.match(/^read(?: back)? (?:my |the )?(answer|everything|all|document|whole answer)$/i))) {
+  const lv = t.match(/ (slowly|in detail|detailed|structurally|briefly)$/i);
+  const level: SpeechLevel = lv && /struct/i.test(lv[1]) ? 'structural' : 'detailed';
+  const said = lv ? t.slice(0, lv.index) : t;
+  const here = (b: Block): void => void (store.lastTouched = blockNodes(store).find((x) => x.payload.key === b.key)?.id ?? store.lastTouched);
+  if ((m = said.match(/^read(?: back)?(?: (?:my |the )?(answer|everything|all|document|whole answer))?$/i))) {
     if (!doc.blocks.length) return bad('The document is empty.');
-    return ok(doc.blocks.map((b) => describeBlock(b, doc, 'detailed')).join(' '));
+    return ok(doc.blocks.map((b) => describeBlock(b, doc, level)).join(' '));
   }
-  if ((m = t.match(/^read (?:the )?(sentence|paragraph|heading|list item|item|list)(?: (\w+))?$/i))) {
+  if ((m = said.match(/^(?:read|go to) (?:the )?(sentence|paragraph|heading|list item|item|list)(?: (\w+))?$/i))) {
     const unit = m[1].toLowerCase();
     if (!doc.blocks.length) return bad('Dictate the answer first.');
     const us = unitsOf(doc);
     if (unit === 'list') {
       const lists = doc.blocks.filter((b) => b.kind === 'list');
-      if (lists.length !== 1) return bad(lists.length ? 'There is more than one list. Read items by number.' : 'There is no list in the answer.', 'ambiguous_reference');
-      return ok(describeBlock(lists[0], doc, 'detailed'));
+      if (lists.length !== 1) return undefined; // the engine asks which one, with the candidates
+      here(lists[0]);
+      return ok(describeBlock(lists[0], doc, level));
     }
     const n = m[2] ? (/^\d+$/.test(m[2]) ? parseInt(m[2], 10) : toInt(m[2])) : NaN;
     if (!Number.isFinite(n)) return bad(`Say which ${unit}, for example “read ${unit} 2”.`, 'ambiguous_reference');
     if (unit === 'paragraph') {
       const b = doc.blocks.find((x, i) => x.kind === 'paragraph' && us.find((u) => u.block === i)?.para === n);
       if (!b) return bad(`There is no paragraph ${n}: the answer has ${doc.blocks.filter((x) => x.kind === 'paragraph').length}.`, 'ambiguous_reference');
-      return ok(describeBlock(b, doc, 'detailed'));
+      here(b);
+      return ok(describeBlock(b, doc, level));
     }
     const kind = unit === 'heading' ? 'heading' : unit === 'sentence' ? 'sentence' : 'item';
     const u = us.find((x) => x.kind === kind && x.n === n);
     if (!u) return bad(`There is no ${unit} ${n}: the answer has ${us.filter((x) => x.kind === kind).length}.`, 'ambiguous_reference');
+    here(doc.blocks[u.block]);
     const prov = provenance(u);
     return ok(`${unitName(u)}: ${u.s.text}${prov ? ` ${prov}` : ''}`);
   }
 
   // ---- voice edits: change X to Y / delete / restore the original (all modes, replayable)
   const cmd = parseDocCommand(t);
+  if (!cmd && (m = t.match(/^delete (.+)$/i)) && !/^(everything|all|the whole answer)$/i.test(m[1])) {
+    // the deletion is replayed from its own words, so they must name what they delete
+    const node = engine.resolve(m[1]);
+    const name = node && isBlockNode(node) ? node.spoken_names[0] : undefined;
+    if (name) return bad(`${q(m[1])} is ${name}. To delete it, say “delete ${name}”, so that your words name it. Nothing was deleted.`, 'ambiguous_reference');
+  }
   if (cmd) {
     if (!doc.blocks.length) return bad('Dictate the answer first.');
     const entry = lastEntry(store);
@@ -340,7 +351,6 @@ function writingCommand(t: string, engine: Engine): Result | undefined {
       const before = snapshot(store);
       store.apply(planEdit(store, r2.doc, entry, r2.label), r2.label);
       recordEdit(store, entry.seq, fresh, r2.doc);
-      store.lastTouched = blockNodes(store)[0]?.id ?? store.lastTouched;
       return doneRead(engine, cmd.k === 'delete' ? `Deleted ${r2.removed} sentence${r2.removed === 1 ? '' : 's'}. Undo brings ${r2.removed === 1 ? 'it' : 'them'} back.` : cmd.k === 'restore' ? 'Restored.' : 'Done.', before, can(engine.mode, 'consistency_feedback') ? '' : NOTATION_NOTE(engine.mode));
     };
     if (cmd.k === 'delete' && res.removed > 1) {
@@ -385,6 +395,8 @@ function writingAfterDictation(change: ChangeSummary, engine: Engine): Result | 
   return ok(parts.join(' '), change, 'dictation', rep.amber.length ? 'assertive' : 'polite');
 }
 
+const writingDiff = (before: AirNode[], after: AirNode[]) => ({ say: readChanged(docFromNodes(before), docFromNodes(after)), covers: [...before, ...after].filter(isBlockNode).map((n) => n.id) });
+
 export const writingModule: SubjectModule = {
   id: 'writing',
   compile: compileWriting,
@@ -395,6 +407,7 @@ export const writingModule: SubjectModule = {
   grounding: WRITING_GROUNDING,
   onModeChange: recompileForMode,
   afterDictation: writingAfterDictation,
+  diff: writingDiff,
 };
 
 export { normaliseCmd, cap };
