@@ -154,6 +154,11 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; paddi
 .clarify-options { display: flex; gap: 8px; flex-wrap: wrap; }
 .clarify-options button { display: inline-flex; gap: 8px; align-items: center; }
 .opt-num { font-weight: 700; }
+.opt-num::first-letter { text-transform: uppercase; }
+.claude { border: 1px dashed var(--line); border-radius: 8px; padding: 10px; margin: 8px 0; }
+.claude .fine { margin: 6px 0 0; }
+.claude .clarify-options button { flex-wrap: wrap; text-align: left; }
+.claude-spoken { font-size: 14px; color: var(--ink-2); }
 
 .conversation { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
 .conversation h2 { margin: 0 0 6px; font-size: 15px; }

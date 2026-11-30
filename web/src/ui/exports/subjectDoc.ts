@@ -58,6 +58,7 @@ function mathsBlocks(n: NodeLike): DocBlock[] {
   const out: DocBlock[] = [para(strong(label(n)))];
   out.push({ k: 'math', tex, alt: p.kind === 'step' ? speak(p.rhs) : p.kind === 'problem' || p.kind === 'equation' ? speak(p.expr) : undefined });
   if (p.kind === 'equation' && p.pending) out.push(para(em('A question about how to read this line was not answered.')));
+  if (p.kind === 'equation' && p.ai) out.push(para(em(`An AI reading by ${p.ai.by}, picked by the student. The student's own words: ${p.ai.words}`)));
   return out;
 }
 

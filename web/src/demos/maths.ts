@@ -19,6 +19,8 @@ export interface EquationPayload {
   kind: 'equation';
   expr: MathNode;
   pending?: { question: string; readings: { ast: MathNode; label: string }[] };
+  /** this expression is not SCRIBE's reading of the words but one an AI suggested and the student picked */
+  ai?: { by: string; model?: string; words: string; picked: number; of: number };
 }
 export interface RawPayload { kind: 'raw'; text: string; reason: string }
 export type MathPayload = ProblemPayload | PartsPayload | StepPayload | EquationPayload | RawPayload;
@@ -182,6 +184,9 @@ export function validateMath(node: AirNode, store: AirStore): { status: Verdict;
     }
     return { status: worst(checks), checks };
   }
+  // an AI's reading is never more than that: nothing has checked that the student said it
+  if (p.kind === 'equation' && p.ai)
+    return { status: 'unchecked', checks: [{ checker: 'ai-reading@1', verdict: 'unchecked', detail: `Read by ${p.ai.by}, an AI, from “${p.ai.words}”, and picked by you (reading ${p.ai.picked} of ${p.ai.of}). Nothing has checked that this is what you said.` }] };
   // generic equation: notation only (we cannot know if it is "true")
   return { status: 'unchecked', checks: [{ checker: 'notation.wellformed@1', verdict: 'unchecked', detail: 'Notation is well-formed. No checker applies to a standalone equation.' }] };
 }

@@ -57,6 +57,9 @@ class Tx(ABC):
     @abstractmethod
     def session(self, id: str) -> SessionRow | None: ...
     @abstractmethod
+    def open_sessions(self) -> list[SessionRow]:
+        """The sittings stored as live or paused."""
+    @abstractmethod
     def save_session(self, id: str, state: str, data: dict[str, Any]) -> None: ...
     @abstractmethod
     def session_log(self, session_id: str) -> list[dict[str, Any]]: ...
@@ -144,6 +147,10 @@ class _SqliteTx(Tx):
     def session(self, id: str) -> SessionRow | None:
         r = self.db.execute("select id, mode, state, data from sessions where id = ?", (id,)).fetchone()
         return SessionRow(r[0], r[1], r[2], loads(r[3])) if r else None
+
+    def open_sessions(self) -> list[SessionRow]:
+        rows = self.db.execute("select id, mode, state, data from sessions where state in ('live', 'paused')").fetchall()
+        return [SessionRow(r[0], r[1], r[2], loads(r[3])) for r in rows]
 
     def save_session(self, id: str, state: str, data: dict[str, Any]) -> None:
         self._run("update sessions set state = ?, data = ? where id = ?", (state, dumps_ascii(data), id))

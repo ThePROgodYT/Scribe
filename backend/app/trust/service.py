@@ -164,6 +164,25 @@ class Service:
                 raise _not_found("document")
             yield tx, doc, s, grant
 
+    def require_no_exam(self, did: str | None, auth: Auth) -> None:
+        """For a call that must never run in an exam: no exam document, and no sitting open for input on this service."""
+        if did is not None:
+            with self.repo.write() as tx:
+                doc = tx.document(did)
+            if doc is None:
+                raise _not_found("document")
+            if doc.mode != "practice":
+                raise forbidden("This document belongs to an exam.", reason="exam_document")
+            with self._document(did, auth):
+                pass
+        with self.repo.write() as tx:
+            rows = tx.open_sessions()
+        for row in rows:
+            s = ExamSession(row.data, self.clock, self.boot)  # a copy that is not stored
+            s.tick()
+            if s.state in ("live", "paused"):
+                raise forbidden("A sitting is open on this service.", reason="sitting_open")
+
     # ---------------------------------------------------------------- idempotency
     def _replayed(self, tx: Tx, scope: str, key: str, request: Any) -> dict[str, Any] | None:
         hit = tx.remembered(scope, key)

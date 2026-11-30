@@ -18,6 +18,9 @@ import type { ExamSession } from '../core/exam';
 import { ExportPanel } from './exports/ExportPanel';
 import { exportDemo } from './exports/demoExport';
 import { parseExportCommand } from './exports/formats';
+import type { ReadingRequest } from '../core/reading';
+import { ClaudePanel } from './ClaudePanel';
+import { askClaude, serviceName } from './claudeReading';
 
 type LogLine = { id: number; who: 'you' | 'scribe'; text: string; kind?: Result['kind'] };
 
@@ -29,7 +32,10 @@ const MODE_TEXT: Record<Mode, string> = {
 
 export function App() {
   const engineRef = useRef<Engine>();
-  if (!engineRef.current) engineRef.current = new Engine();
+  if (!engineRef.current) {
+    engineRef.current = new Engine();
+    engineRef.current.readingService = serviceName();
+  }
   const engine = engineRef.current;
   const [, force] = useReducer((x: number) => x + 1, 0);
   useEffect(() => engine.store.subscribe(force), [engine]);
@@ -80,6 +86,35 @@ export function App() {
   const push = (who: LogLine['who'], t: string, kind?: Result['kind']) =>
     setLog((l) => [...l.slice(-40), { id: ++counter.current, who, text: t, kind }]);
 
+  // the only caller of the Claude parse path: runs a request the engine made after the student said yes
+  const asking = useRef<{ id: number; ctl: AbortController }>();
+  const stopAsking = () => {
+    if (asking.current && engine.readingInFlight !== asking.current.id) {
+      asking.current.ctl.abort();
+      asking.current = undefined;
+    }
+  };
+  useEffect(stopAsking); // a request the engine no longer waits for is not waited for here either
+  useEffect(() => () => asking.current?.ctl.abort(), []);
+  const runReading = async (req: ReadingRequest) => {
+    const ctl = new AbortController();
+    asking.current = { id: req.id, ctl };
+    const out = await askClaude(req.text, { lang: ttsRef.current.lang, signal: ctl.signal });
+    if (asking.current?.ctl === ctl) asking.current = undefined;
+    const r = engine.finishReading(req.id, out);
+    if (!r) return; // already dropped, and said so
+    push('scribe', r.say, r.kind);
+    announce(r);
+  };
+  /** Anything Claude was asked, or has suggested, ends here. Said aloud when there was something. */
+  const dropReading = () => {
+    const said = engine.dropReading();
+    stopAsking();
+    if (!said) return;
+    push('scribe', said, 'error');
+    announce({ say: said, politeness: 'assertive' });
+  };
+
   const send = useCallback(
     (input: string, opts: { asCommand?: boolean; layer?: 'L1' | 'L2'; source?: string } = {}) => {
       if (!input.trim()) return;
@@ -99,6 +134,11 @@ export function App() {
       const r = engine.handle(input, { asCommand: opts.asCommand ?? asCommand, layer: opts.layer ?? 'L1', source: opts.source ?? 'keyboard text' });
       push('scribe', r.say, r.kind);
       announce(r);
+      if (r.askClaude) {
+        // the practice view is not on the page during a sitting; if it ever were, still nothing is sent
+        if (isSitting(examHolder.current?.state)) dropReading();
+        else void runReading(r.askClaude);
+      }
       // the browser-only half of a music voice command: sound and file saving
       if ((demo.id === 'music' || demo.id === 'code' || demo.id === 'writing') && r.ok && r.kind === 'command') {
         const bare = stripPrefix(input).body;
@@ -125,6 +165,7 @@ export function App() {
   };
 
   const resetDoc = () => {
+    dropReading();
     engine.store.reset();
     engine.dropPending();
   };
@@ -305,6 +346,7 @@ export function App() {
           announce(r);
         }}
         onAnswer={(c) => send(c)}
+        reading={demo.id === 'maths' && n.type === 'text.raw' ? <ClaudePanel engine={engine} node={n} onSay={(t, asCommand) => send(t, { asCommand })} /> : undefined}
         // derived projections must never be "restored" out of step with their claims
         canRestore={maths && JSON.stringify(n.payload) !== JSON.stringify(n.original) && (n.payload as MathPayload).kind !== 'equation'}
         onRestore={() => restore(n)}
@@ -352,7 +394,11 @@ export function App() {
         </ul>
 
         <h2 className="rail-h">Exam</h2>
-        <button type="button" className="demo-btn exam-entry" onClick={() => setView('exam')}>
+        <button type="button" className="demo-btn exam-entry" onClick={() => {
+            engine.dropPending();
+            dropReading();
+            setView('exam');
+          }}>
           <span className="demo-title">Exam: examiner console and candidate view</span>
           <span className="demo-blurb">Approve questions, run a timed sitting, sign off, download the answer script.</span>
         </button>
@@ -402,6 +448,7 @@ export function App() {
             <li><span className="tag tag-proposed">Proposed</span> Writing: headings, paragraphs and the effects list only from words you said; the claim diff (a closed list of meaning-preserving edits; anything else is held as T3; a word-level heuristic, Consistent at most); an exact word count (the only thing Verified); Markdown and HTML export</li>
             <li><span className="tag tag-experimental">Experimental</span> Writing: self-correction (“no wait”) applied only when the replaced words can be found with certainty, otherwise kept as typed; <strong>Simulated polish (fixed rules, no AI model)</strong>, which includes one deliberately unsafe rewrite to show the lock; the cut suggestion rule. Facts are never checked</li>
             <li><span className="tag tag-experimental">Experimental</span> In-app speech for Indian languages (Web Speech API stand-in)</li>
+            <li><span className="tag tag-experimental">Experimental</span> Ask Claude to read maths SCRIBE could not (practice only, only when you ask and say yes; needs the local service with an Anthropic key; never run against the real API here). What it suggests stays marked as AI and is never checked as right</li>
             <li><span className="tag tag-experimental">Experimental</span> Oral defence (rule-based feedback, practice only); Tamil glossary (needs teacher review); prose ↔ claims lift (heuristic: Consistent at most)</li>
             <li><span className="tag tag-proposed">Proposed</span> Exam flow: examiner console stub, session clock with compensatory time, locked exam sessions, hash-chained answer bundle and a verifier (hash-chained, not signed); optionally a signed sitting, mirrored to the SCRIBE server and compared with its signed record; exports to LaTeX, HTML, Markdown and AIR JSON in the browser, Word and PDF through the export service</li>
             <li><span className="tag tag-planned">Not built</span> A SymPy cross-check called from the page, examiner accounts, a QR code on the answer script</li>

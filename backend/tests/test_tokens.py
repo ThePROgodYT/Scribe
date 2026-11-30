@@ -62,7 +62,9 @@ def test_the_list_above_covers_every_exam_route():
     s = {"id": "{sid}", "questions": [{"document_id": "{did}"}]}
     listed = {(m, "/v1" + p.replace("/q1", "/{qid}")) for m, p, _, _ in calls(s)}
     all_ = {(m.upper(), p) for p, ms in paths.items() for m in ms}
-    open_ = {("GET", "/v1/health"), ("GET", "/v1/keys"), ("POST", "/v1/exports"), ("POST", "/v1/documents"), ("POST", "/v1/exam-sessions"), ("POST", "/v1/exam-sessions/{sid}/tokens")}
+    open_ = {("GET", "/v1/health"), ("GET", "/v1/keys"), ("POST", "/v1/exports"), ("POST", "/v1/documents"), ("POST", "/v1/exam-sessions"), ("POST", "/v1/exam-sessions/{sid}/tokens"),
+             # take no exam credential at all: a call that carries one is refused (test_parse.py)
+             ("GET", "/v1/parse"), ("POST", "/v1/parse")}
     assert all_ - listed == open_
 
 

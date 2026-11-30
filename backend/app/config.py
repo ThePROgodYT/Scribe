@@ -31,6 +31,10 @@ class Limits:
         return _int("SCRIBE_MAX_API_BYTES", 1024 * 1024)
 
     @property
+    def max_parse_bytes(self) -> int:  # /v1/parse
+        return _int("SCRIBE_MAX_PARSE_BYTES", 8 * 1024)
+
+    @property
     def max_blocks(self) -> int:
         return _int("SCRIBE_MAX_BLOCKS", 2000)
 

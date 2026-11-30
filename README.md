@@ -14,7 +14,7 @@ npm run dev        # → http://localhost:5173
 
 Pick **Physics: rough incline** (the hero demo), **Maths: integration by parts** or **Writing: Green Revolution**, and press **Play next
 step** (or Alt+Enter) to present it live.
-Everything runs in the browser, offline. There is no API key. The optional export service (see "Exam flow and exports (M9)" below) is needed only for Word and PDF files.
+Everything runs in the browser, offline. No API key is needed. The optional export service (see "Exam flow and exports (M9)" below) is needed only for Word and PDF files.
 
 ## Physics hero demo: 3-minute script
 
@@ -64,6 +64,9 @@ make sql-test      # optional: the Supabase migration on in-process Postgres (PG
 | Backend: export service (FastAPI + Pandoc + Typst: DOCX with real equations, PDF) | Built and tested (see `backend/README.md`) |
 | M10 Backend trust layer (SQLite behind a repository with append-only and exam-guard triggers, Python ports of the hash chains, policy and exam clock checked against shared vectors, Ed25519 policy tokens, SymPy checks in killable workers, signed record) | Built and tested; used by the exam pages since M11 part A (signed sittings). The server checks citations, not full grounding (see `backend/README.md`) |
 | M11 part A: signed sittings (the exam pages on the M10 backend: choice at creation, per-question outbox with verified answers, server-first examiner actions and submission, signed record checked in the browser and compared with the local copy). The unsigned offline path is the default and unchanged | Built and tested: unit tests against a stand-in server, UI click-throughs, an opt-in end-to-end test on a real server (five subjects, both exam modes) and one run in headless Edge |
+| M11 part B: offline app shell (service worker, precache) | Built and tested; see "Offline use" below |
+| M11 part C: Speak-to-Edit audit | Done; see M3 |
+| M11 part D: "Ask Claude to read this" (optional, **Experimental**: maths, practice mode, only on request) | Built; tested with a stand-in for Claude (backend and page) and, below the installed SDK, a stand-in transport. **Never run against the real API**: there is no key on the machine it was built on, so whether the request is accepted and whether the readings are any good is not known |
 | Supabase migration (`supabase/migrations/001_init.sql`) | Written; tested on in-process Postgres 17.5 (PGlite) with a stand-in auth schema; never applied to a real Supabase |
 
 ### What is real vs stubbed right now
@@ -89,7 +92,9 @@ make sql-test      # optional: the Supabase migration on in-process Postgres (PG
   TypeScript verifier accepts. **Not established by the server:** that an answer is what the words compile to (the compiler runs only in the
   client), or that the ledger holds what was really said. **Stand-in:** the examiner is whoever holds `SCRIBE_EXAMINER_SECRET`.
 - **Signed sittings (M11 part A), real:** see "Signed sittings" below. **Not built:** coming back to a signed sitting after the page is closed.
-- **Not built yet:** the SymPy checks called from the page, examiner accounts, the Claude parse path, and a QR code on the answer script (see M9 below).
+- **Claude parse path (M11 part D), real:** the question before sending, the refusals, the tree checks on both sides, the T4 ops, undo, withholding in exam modes.
+  **Not run:** the real API. See "Ask Claude to read this" below.
+- **Not built yet:** the SymPy checks called from the page, examiner accounts, and a QR code on the answer script (see M9 below).
 
 ### What grounding guarantees in scribe and assessment modes
 
@@ -367,6 +372,40 @@ cd web && VITE_SCRIBE_API=http://127.0.0.1:8765 npm run dev
 - Browsers without Ed25519 in WebCrypto cannot check signatures; the page then says "NOT checked".
 - A browser may offer to remember the typed secret; that is outside the page.
 - The server refuses labels over 500 characters, so the undo of a change whose label is almost that long would put the question out of step.
+
+### Ask Claude to read this (M11 part D, optional, Experimental)
+
+When SCRIBE cannot read a maths sentence it keeps it as typed, amber. In **practice mode, maths demo only**, the student may then press "Ask Claude to
+read this" or say "ask Claude to read this" ("the second unread text"). Nothing in SCRIBE asks by itself, and nothing needs it.
+
+```bash
+cd backend && ANTHROPIC_API_KEY=<key> .venv/Scripts/python -m uvicorn app.main:app --host 127.0.0.1 --port 8765     # PowerShell: $env:ANTHROPIC_API_KEY='...'
+cd web && VITE_SCRIBE_API=http://127.0.0.1:8765 npm run dev
+```
+
+- **Before anything is sent** SCRIBE reads out the exact words and where they go (the local service, then Anthropic) and waits for a yes. The page then checks
+  `/v1/health` and `GET /v1/parse`; with no service, another program or no key it says so in one sentence and sends nothing.
+- **What is sent:** that one sentence, `mode: "practice"` and the read-back language. The service sends the sentence and the language to Anthropic with the
+  service's own key, at api.anthropic.com. What Anthropic keeps, and for how long, is set by the account behind the key. SCRIBE's service logs and stores
+  none of it. The key is read from the environment of the service and never reaches the page.
+- **What comes back** is at most three trees, rebuilt from a flat list and checked on the server, then checked again in the page (which also refuses a name
+  or a number it could not draw as what it is). Readings that mean the same are offered once. Each is shown as maths and spoken; "first", "second" or "none".
+  One reading alone is not used by itself either.
+- **A picked reading** replaces the amber words in one undoable step: T4 ops by the actor `ai_proposal`, `aiTouched`, with the dictation and the answer as
+  its sources, and the student's words on display beside it. It is Not checked, whatever Claude said, and stays marked after edits, in read-back, in "show only
+  AI-touched" and in exports. Undo brings the amber words back. Layer A is only added to.
+- **Exams:** refused by the engine (by the `content_proposals` row of the capability table, and by the exam lock), by the op validator, by grounding, and by the
+  service. Switching to scribe or assessment mode withholds a picked reading and throws away anything on its way. Any change to the document while
+  waiting does the same, and it is said aloud.
+
+**Weaknesses**
+
+- Not run against the real API, so quality, speed (30 s limit) and cost are unknown. A cancelled or thrown-away request has already been sent and is paid for.
+- A student can still pick a reading they did not say. SCRIBE shows its origin; it cannot tell.
+- A picked reading is a standalone equation: it does not become a step or the problem of a derivation, so no checker applies to it.
+- In an exam mode a picked reading is withheld with the words it came from (they are in Layer A); say undo before switching to get the amber words back.
+- A service with a sitting live or paused in its own records refuses everyone. A sitting that is not on that service cannot be seen by it; only a locked-down
+  device keeps a candidate from another program.
 
 ### Real vs stubbed (M9)
 

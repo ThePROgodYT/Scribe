@@ -1,4 +1,4 @@
-"""SCRIBE backend: exports (M9) and the trust layer (M10). Run: uvicorn app.main:app --host 127.0.0.1 --port 8000
+"""SCRIBE backend: exports (M9), the trust layer (M10) and the optional Claude parse path (M11). Run: uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Document content is never logged: no request bodies, no pandoc/typst stderr, no exception text
 containing student input.
@@ -23,6 +23,7 @@ from .config import LIMITS, cors_origins
 from .errors import ProblemError
 from .export import export
 from .models import ExportRequest
+from .parse.api import router as parse_router
 from .trust.api import router as trust_router
 from .trust.repo import StorageRefused
 
@@ -65,7 +66,9 @@ class BodyLimitMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope["method"] not in ("POST", "PUT", "PATCH"):
             return await self.app(scope, receive, send)
-        limit = LIMITS.max_request_bytes if scope["path"].startswith("/v1/exports") else LIMITS.max_api_bytes
+        path = scope["path"]
+        limit = (LIMITS.max_request_bytes if path.startswith("/v1/exports")
+                 else LIMITS.max_parse_bytes if path.startswith("/v1/parse") else LIMITS.max_api_bytes)
         declared = dict(scope["headers"]).get(b"content-length")
         too_big = problem(413, "payload_too_large", "Request too large",
                           f"Request body is larger than {limit} bytes.")
@@ -166,6 +169,7 @@ def health():
 
 
 app.include_router(trust_router)
+app.include_router(parse_router)
 
 
 @app.post("/v1/exports")

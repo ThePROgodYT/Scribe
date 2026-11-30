@@ -1,10 +1,12 @@
 # SCRIBE backend
 
-FastAPI service with two parts:
+FastAPI service with three parts:
 
 - **Exports (M9):** turns an `ExportDoc` into a real `.docx` (Word equations, OMML) or a `.pdf`.
 - **Trust layer (M10):** hash-chained storage, exam sessions with signed policy tokens, the op validator, and SymPy checks.
   The exam pages use it for **signed sittings** (M11 part A; main README). An unsigned sitting still runs offline and calls nothing.
+
+- **Claude parse path (M11 part D):** optional, off without a key, practice mode only. **Never run against the real API.**
 
 Pandoc (bundled by `pypandoc_binary`) builds the DOCX and the Typst source; the `typst` PyPI package
 compiles the PDF. Nothing else is needed on the machine.
@@ -41,7 +43,32 @@ rate limit. Interactive API docs: http://127.0.0.1:8000/docs
 | `SCRIBE_CHECKER_BUDGET_MS` | Checker budget. Can only be lowered from 2000. |
 | `SCRIBE_MAX_API_BYTES` | Body limit of every call but `/v1/exports` (1 MB). |
 | `SCRIBE_CORS_ORIGINS` | Comma list; default only `http://localhost:5173` and `http://localhost:4173`. |
+| `ANTHROPIC_API_KEY` | Turns on `POST /v1/parse`. Unset: it answers 503, and nothing else changes. No other Anthropic credential is used. |
+| `SCRIBE_CLAUDE_MODEL` | Default `claude-opus-5-5`. Another model must support structured outputs and `effort`. |
+| `SCRIBE_CLAUDE_TIMEOUT_S` | The whole wait for Claude, default 30, at most 60. |
+| `SCRIBE_MAX_PARSE_BYTES` | Body limit of `/v1/parse` (8 KB). |
 | `SCRIBE_MAX_*`, `SCRIBE_PANDOC_TIMEOUT`, `SCRIBE_TYPST_TIMEOUT` | Export limits, below. |
+
+## Claude parse path (optional)
+
+`POST /v1/parse` `{mode: "practice", text (1000 characters), lang?, document_id?}` asks Claude how to read one spoken-maths utterance that the page's
+parser could not. `GET /v1/parse` says whether it could (`available`, `reason`), so that a page need not send words to find out. Code: `app/parse/`.
+
+- **Never in an exam.** Refused before any call, with `policy_forbidden`: any `mode` but exactly `"practice"`; any `X-Scribe-Policy` or `X-Scribe-Examiner`
+  header, even empty; a `document_id` of an exam; and, whatever the request says, while a sitting is live or paused in this service's records (a live one whose
+  time is up does not count; a sitting left paused blocks the endpoint until the examiner resumes it and it ends). A practice `document_id` needs its key.
+- **Request:** the official `anthropic` SDK (pinned), structured output (`output_config.format`), effort `low`, no retries, no tracing, SDK logging silenced, address fixed to
+  api.anthropic.com. Claude's safety refusals fall back once, server side, to the model Anthropic recommends (beta `server-side-fallback-2026-07-01`, `fallbacks: "default"`);
+  `model` in the answer is the one that served it. The words are JSON data in the user turn. Two calls at a time; a third gets 503 `busy`.
+- **Answer:** Claude returns flat node lists (id, parent, slot, order, kind, value). `tree.py` rebuilds each with strict Pydantic models and then
+  `trust/mathast.py`: one root, no cycle, orphan or repeated id, exact slots, limits, known kinds, plain decimals. A bad one is dropped and counted in `dropped` by reason.
+  At most 3, no two identical. Every answer says `transform: "T4"`, `actor: "ai_proposal"`, `verdict: "unchecked"`. `provenance: "whole_utterance"`: no
+  spans are claimed, because a model's word for which words a node came from is not reliable.
+- **Errors:** `ai_unavailable` with `reason` `no_api_key`, `sdk_missing`, `key_refused`, `rate_limited`, `overloaded`, `network` (503), `timeout` (504), `request_refused`,
+  `provider_error` (502); `unparseable` (422) with `refusal`, `max_tokens`, `stopped_early`, `bad_output`, `no_valid_candidates`. None quotes the words or the key.
+- **Privacy:** nothing is logged or stored here. The words go to Anthropic under the account of the key.
+- **Real vs stubbed:** the code is complete; every test uses a stand-in client, or the real SDK over a stand-in transport (so the SDK accepts the request, which is not to say the API
+  does). **It was never run against the real API.** The browser closing its connection does not stop a call that was made.
 
 ## Trust layer
 
@@ -89,8 +116,8 @@ closes the candidate's tokens for good. `reason` in the problem body says which 
 **Left out on purpose** (blueprint §14 lists them; here they would be stubs): the WebSocket stream, `/speech/sessions`,
 `/commands`, `/diff`, `/proposals`, `/validate` and `/conflicts` (the client has them), `/clarifications`, `/nodes/.../speak`,
 `/defence`, `/me/*`, `/exams` with paper upload and OCR, `/report` (the client builds the report from the record), and
-`/documents/.../exports` (use `POST /v1/exports`). Redo has no endpoint; a client sends the ops again (the web page sends undo and redo as ordinary op groups). JWT accounts,
-the Claude parse path and document deletion are not built.
+`/documents/.../exports` (use `POST /v1/exports`). Redo has no endpoint; a client sends the ops again (the web page sends undo and redo as ordinary op groups). JWT accounts
+and document deletion are not built.
 
 ### Errors
 

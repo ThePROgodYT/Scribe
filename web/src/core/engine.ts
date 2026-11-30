@@ -1,6 +1,7 @@
 // The SCRIBE engine: input routing (dictation vs command), Speak-to-Edit
 // command compiler (blueprint §4.5, §8), clarification answers, read-back.
-// Everything here works offline; nothing calls a network service.
+// Everything here works offline; nothing calls a network service. (A Result may carry words the student agreed to
+// send to Claude, in practice mode: see reading.ts. The page sends them, or does not.)
 
 import { AirStore, ChangeSummary } from './air/store';
 import { AirNode, Mode, OpSpec, PolicyError } from './air/types';
@@ -13,6 +14,7 @@ import { equivalent, factorOut } from './math/cas';
 import { speak, SpeechLevel, toPlain } from './math/print';
 import { GroundingRule } from './air/grounding';
 import { canonical } from './air/canonical';
+import { MAX_WORDS, Reading, ReadingOutcome, ReadingRequest, distinctReadings, parseAskClaude, readingChoice } from './reading';
 import { answerIndex, applyPartEdit, choiceNumber, isChoiceAnswer, isNo, isYes, normaliseCommand, ordinalWord, parsePartEdit, parsePartRef, parseRef, parseUndo, partChoice, PartRef, pickPart, stripPrefix } from './edit';
 
 export type Politeness = 'polite' | 'assertive';
@@ -25,6 +27,7 @@ export interface Result {
   change?: ChangeSummary;
   code?: string; // RFC 9457-style problem code on errors
   lang?: string; // BCP 47 language for read-back (e.g. 'ta-IN'); default is the TTS setting
+  askClaude?: ReadingRequest; // practice only, and only after a yes: the page sends these words
 }
 
 /** A subject module plugs its compiler, validator and read-back into the engine. */
@@ -48,6 +51,27 @@ export interface SubjectModule {
   afterDictation?: (change: ChangeSummary, engine: Engine) => Result | undefined;
   /** what changed between two versions of the document, in words, and the nodes those words speak for. No verdicts. */
   diff?: (before: AirNode[], after: AirNode[]) => { say: string; covers: string[] };
+  /** "ask Claude to read this": the unread words of a node, and the ops that use a reading the student picked */
+  reading?: {
+    words: (node: AirNode) => string | undefined;
+    ops: (node: AirNode, reading: Reading, by: { answer: LedgerEntry; index: number; of: number; model?: string }, store: AirStore) => OpSpec[];
+  };
+}
+
+/** The document a reading belongs to. Any change to it, or to the mode, makes the reading stale. */
+interface ReadingFor {
+  node: string;
+  words: string;
+  version: number;
+  subject?: SubjectModule;
+}
+
+interface PendingConfirm {
+  say: string;
+  run: () => Result;
+  head?: number;
+  /** what the question is about, when it is not a delete */
+  claude?: { node: string };
 }
 
 const VERDICT_WORD: Record<string, string> = {
@@ -63,8 +87,15 @@ export const isReadOnlyCommand = (t: string): boolean => /^(read( .*)?|what (has
 
 export class Engine {
   store = new AirStore('practice');
-  /** a delete that waits for a spoken "yes"; any other input cancels it */
-  pendingConfirm?: { say: string; run: () => Result; head?: number };
+  /** a delete, or words for Claude, that wait for a spoken "yes"; any other input cancels it */
+  pendingConfirm?: PendingConfirm;
+  /** the words the page was told to send to Claude, until the answer arrives or is no longer wanted */
+  private inFlight?: ReadingFor & ReadingRequest;
+  /** the readings that came back, until one is picked, all are turned down, or the document changes */
+  private offered?: ReadingFor & { readings: Reading[]; say: string; model?: string };
+  private readingCount = 0;
+  /** where the page sends the words, as said to the student */
+  readingService = 'the SCRIBE service on this computer';
   /** "which one do you mean?": what an answer does, or undefined when the input is not an answer to it */
   private pendingChoice?: (body: string) => ((answer: LedgerEntry) => Result) | undefined;
   /** the document before and after the last change, for "read what changed" */
@@ -73,6 +104,7 @@ export class Engine {
 
   setSubject(m: SubjectModule) {
     this.store.requireUnlocked('Changing the subject');
+    if (m !== this.subject) this.dropReading();
     this.subject = m;
     this.dropPending();
     for (const p of m.validatorPrefix) this.store.registerValidator(p, m.validator);
@@ -103,7 +135,9 @@ export class Engine {
   private tracked(run: () => Result): Result {
     const before = this.store.all();
     const head = this.store.headSeq();
-    const r = run();
+    let r = run();
+    // the document moved on under the readings: they are not kept, and that is said
+    if (this.offered && !this.stillFor(this.offered)) r = { ...r, say: `${r.say} ${this.dropReading()}` };
     if (this.store.headSeq() !== head && this.store.lastChange) this.lastDiff = { before, after: this.store.all(), change: this.store.lastChange };
     if (this.pendingConfirm && this.pendingConfirm.head === undefined) this.pendingConfirm.head = this.store.headSeq();
     return r;
@@ -111,10 +145,125 @@ export class Engine {
 
   /** Forget what SCRIBE was asking. Returns the words that say so, or nothing. */
   dropPending(): string {
-    const asked = !!this.pendingConfirm;
+    const asked = this.pendingConfirm;
     this.pendingConfirm = undefined;
     this.pendingChoice = undefined;
-    return asked ? 'Delete cancelled. ' : '';
+    return !asked ? '' : asked.claude ? 'Nothing was sent to Claude. ' : 'Delete cancelled. ';
+  }
+
+  // ------------------------------------------------------------------ readings by Claude (practice mode only)
+  /** The document, the mode and the subject are exactly what they were when the words were read out. */
+  private stillFor(r: ReadingFor): boolean {
+    return can(this.mode, 'content_proposals') && !this.store.locked && this.store.version === r.version && this.subject === r.subject && this.unreadWords(r.node) === r.words;
+  }
+
+  private unreadWords(id: string): string | undefined {
+    const n = this.store.get(id);
+    return n && this.subject?.reading?.words(n);
+  }
+
+  /** Could Claude be asked about this object, here and now? Asks nothing. */
+  canAskClaude(node: AirNode): boolean {
+    return can(this.mode, 'content_proposals') && !this.store.locked && this.unreadWords(node.id) !== undefined;
+  }
+
+  /** What the page shows about readings: a question before sending, a wait, or the readings to pick from. */
+  get reading(): { node: string; state: 'confirm' | 'waiting' } | { node: string; state: 'choose'; readings: Reading[]; model?: string } | undefined {
+    const c = this.pendingConfirm;
+    if (c?.claude && c.head === this.store.headSeq() && can(this.mode, 'content_proposals')) return { node: c.claude.node, state: 'confirm' };
+    if (this.inFlight) return this.stillFor(this.inFlight) ? { node: this.inFlight.node, state: 'waiting' } : undefined;
+    const o = this.offered;
+    return o && this.stillFor(o) ? { node: o.node, state: 'choose', readings: o.readings, model: o.model } : undefined;
+  }
+
+  /** The request the page should still be waiting for. */
+  get readingInFlight(): number | undefined {
+    return this.inFlight?.id;
+  }
+
+  /** Forget a request and any readings. Returns the words that say so, or nothing. */
+  dropReading(): string {
+    const said = this.inFlight ? 'What Claude reads is no longer wanted and will be thrown away.' : this.offered ? 'Claude’s readings were put away.' : '';
+    this.inFlight = undefined;
+    this.offered = undefined;
+    return said;
+  }
+
+  private askClaude(ref: string): Result {
+    if (this.store.locked) this.store.requireUnlocked('Asking Claude to read your words');
+    requireCap(this.mode, 'content_proposals', 'Asking Claude to read your words');
+    const no = (say: string): Result => ({ ok: false, say, politeness: 'polite', kind: 'error' });
+    const reader = this.subject?.reading;
+    if (!reader) return no('Claude can only be asked to read maths, in the maths demo.');
+    if (this.inFlight && !this.stillFor(this.inFlight)) this.inFlight = undefined; // its answer would be thrown away
+    if (this.inFlight) return no('Claude is already reading something. Say cancel to stop waiting.');
+    const q = this.pendingQuestionNode();
+    if (q) return no(`Answer the open question about ${this.handleOf(q)} first.`);
+    const unread = this.store.all().filter((n) => reader.words(n) !== undefined);
+    if (!unread.length) return no('There are no unread words here. Claude is only asked about words SCRIBE kept as typed.');
+    return this.withNode(ref, (node) => {
+      const words = reader.words(node);
+      const name = this.handleOf(node);
+      if (words === undefined) return no(`SCRIBE read ${name} itself. Claude is only asked about words kept as typed: ${listWords(unread.slice(0, 6).map((n) => this.handleOf(n)), 'or')}.`);
+      if (words.length > MAX_WORDS) return no(`${cap(name)} is longer than ${MAX_WORDS} characters, so it was not sent.`);
+      this.offered = undefined;
+      const at: ReadingFor = { node: node.id, words, version: this.store.version, subject: this.subject };
+      const say = `This sends the words “${words}” to ${this.readingService}, and from there over the internet to Anthropic, whose AI, Claude, suggests how to read them. Nothing else you wrote is sent. Say yes to send, or no.`;
+      this.pendingConfirm = {
+        say,
+        claude: { node: node.id },
+        run: () => {
+          requireCap(this.mode, 'content_proposals', 'Asking Claude to read your words');
+          if (!this.stillFor(at)) return this.staleReading('nothing was sent');
+          this.inFlight = { ...at, id: ++this.readingCount, text: words };
+          return { ok: true, say: 'Asking Claude. Your words stay as typed while it reads. Say cancel to stop waiting.', politeness: 'polite', kind: 'command', askClaude: { id: this.inFlight.id, text: words } };
+        },
+      };
+      return { ok: true, say, politeness: 'assertive', kind: 'confirm' };
+    });
+  }
+
+  private staleReading(so: string): Result {
+    return { ok: false, say: `The document or the mode changed since you asked, so ${so}. Ask again if you still want it.`, politeness: 'assertive', kind: 'error', code: 'stale_base' };
+  }
+
+  /** The answer to a request. Nothing in it changes the document; undefined when it is no longer waited for. */
+  finishReading(id: number, out: ReadingOutcome): Result | undefined {
+    const asked = this.inFlight;
+    if (asked?.id !== id) return undefined;
+    this.inFlight = undefined;
+    if (!this.stillFor(asked)) return this.staleReading('what Claude read was thrown away and nothing was changed');
+    const kept = 'Your words are kept as typed.';
+    if (!out.ok) return { ok: false, say: `${out.message} ${kept}`, politeness: 'assertive', kind: 'error' };
+    const { readings, invalid, same } = distinctReadings(out.candidates);
+    if (!readings.length) return { ok: false, say: `Claude gave no reading that SCRIBE can use. ${kept}`, politeness: 'assertive', kind: 'error', code: 'unparseable' };
+    const bad = invalid + (Number.isInteger(out.dropped) && out.dropped! > 0 ? Math.min(out.dropped!, 99) : 0);
+    const left = `${bad ? ` ${bad} more did not pass SCRIBE’s checks.` : ''}${same ? ` ${same} more meant the same.` : ''}`;
+    const list = readings.map((r, i) => `${cap(ordinalWord(i + 1))}: ${r.label}.`).join(' ');
+    const how = readings.length > 1 ? `Say ${listWords(readings.map((_, i) => ordinalWord(i + 1)), 'or')} to use one, or none` : 'Say first to use it, or none';
+    const say = `Claude, an AI, suggests ${readings.length === 1 ? 'one reading' : `${readings.length} readings`} of “${asked.words}”. ${list}${left} ${how} to keep your words as typed. Nothing was changed.`;
+    this.offered = { node: asked.node, words: asked.words, version: asked.version, subject: asked.subject, readings, say, model: out.model };
+    return { ok: true, say, politeness: 'assertive', kind: 'question' };
+  }
+
+  /** The student's whole input, as an answer to the readings on offer. */
+  private answerReading(body: string, answered: () => LedgerEntry): Result | undefined {
+    const o = this.offered;
+    const k = o && this.stillFor(o) ? readingChoice(body) : undefined;
+    if (!o || k === undefined) return undefined;
+    const answer = answered();
+    if (k < 0 || k > o.readings.length) return { ok: false, say: `There ${o.readings.length === 1 ? 'is only one reading' : `are only ${o.readings.length} readings`}. ${o.say}`, politeness: 'assertive', kind: 'question', code: 'ambiguous_reference' };
+    this.offered = undefined;
+    if (k === 0) return { ok: true, say: 'Okay. None was used. Your words are kept as typed.', politeness: 'polite', kind: 'answer' };
+    try {
+      requireCap(this.mode, 'content_proposals', 'Using an AI reading');
+      const specs = this.subject!.reading!.ops(this.store.get(o.node)!, o.readings[k - 1], { answer, index: k, of: o.readings.length, model: o.model }, this.store);
+      const change = this.store.apply(specs, 'use an AI reading');
+      const made = this.store.get(change.nodes[0])!;
+      return { ok: true, say: `${this.describe(made)} Say undo to go back to your words as typed.`, politeness: 'polite', kind: 'answer', change };
+    } catch (e) {
+      return this.fail(e);
+    }
   }
 
   get mode(): Mode {
@@ -124,6 +273,7 @@ export class Engine {
   setMode(mode: Mode): Result {
     const changed = mode !== this.store.mode;
     const touched = this.store.lastTouched;
+    let dropped = '';
     try {
       this.store.setMode(mode);
     } catch (e) {
@@ -142,6 +292,7 @@ export class Engine {
       }
       // what was asked, or read back, under one mode's rules is not carried into another's
       this.dropPending();
+      dropped = this.dropReading();
       this.store.lastChange = undefined;
       this.store.lastTouched = touched && this.store.get(touched) ? touched : undefined;
     }
@@ -149,7 +300,7 @@ export class Engine {
       mode === 'practice'
         ? 'Practice mode. Checking and questions are on.'
         : `${mode === 'scribe' ? 'Scribe' : 'Assessment'} mode. Notation checks only. No feedback, no tutoring, nothing is submitted automatically.`;
-    return { ok: true, say, politeness: 'polite', kind: 'command' };
+    return { ok: true, say: dropped ? `${say} ${dropped}` : say, politeness: dropped ? 'assertive' : 'polite', kind: 'command' };
   }
 
   // ------------------------------------------------------------------ input routing
@@ -172,8 +323,10 @@ export class Engine {
     if (pendingConfirm && (isYes(body) || isNo(body))) {
       answered();
       this.dropPending();
-      if (isNo(body)) return { ok: true, say: 'Cancelled. Nothing was deleted.', politeness: 'polite', kind: 'command' };
+      const { claude } = pendingConfirm;
+      if (isNo(body)) return { ok: true, say: claude ? 'Okay. Nothing was sent to Claude.' : 'Cancelled. Nothing was deleted.', politeness: 'polite', kind: 'command' };
       if (pendingConfirm.head !== undefined && pendingConfirm.head !== this.store.headSeq()) {
+        if (claude) return this.staleReading('nothing was sent');
         return { ok: false, say: 'The document changed since you were asked, so nothing was deleted. Say the command again.', politeness: 'assertive', kind: 'error', code: 'stale_base' };
       }
       try {
@@ -196,6 +349,13 @@ export class Engine {
       }
     }
     const note = this.dropPending();
+    const picked = this.answerReading(body, answered);
+    if (picked) return note ? { ...picked, say: note + picked.say } : picked;
+    if (this.inFlight && isNo(body)) {
+      answered();
+      this.dropReading();
+      return { ok: true, say: `${note}Okay. Claude’s answer will be thrown away if it comes. The words had already been sent.`, politeness: 'polite', kind: 'command' };
+    }
     const r = this.routeOn(trimmed, body, isCommand, pendingQ, opts);
     return note ? { ...r, say: note + r.say } : r;
   }
@@ -294,7 +454,7 @@ export class Engine {
   }
 
   /** A name that picks out one object: "step 4", or "the second unread text". */
-  private handleOf(n: AirNode): string {
+  handleOf(n: AirNode): string {
     const name = n.spoken_names[0] ?? n.type;
     const same = this.store.all().filter((x) => x.spoken_names.includes(name));
     return same.length > 1 ? `the ${ordinalWord(same.findIndex((x) => x.id === n.id) + 1)} ${name.replace(/^the /, '')}` : name;
@@ -415,6 +575,9 @@ export class Engine {
     const entries = this.store.ledger.all();
     const entry = entries[entries.length - 1];
     try {
+      const claude = parseAskClaude(t);
+      if (claude) return this.askClaude(claude.ref);
+      if (this.offered && /^(?:read|repeat) (?:the |these )?(?:readings|choices|options)(?: again)?$/i.test(t)) return { ok: true, say: this.offered.say, politeness: 'assertive', kind: 'question' };
       const sub = this.subject?.command?.(t, this);
       if (sub) return sub;
 

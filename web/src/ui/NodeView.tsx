@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { AirNode, Check, Verdict } from '../core/air/types';
 import { MathPayload } from '../demos/maths';
 import { toLatex } from '../core/math/print';
@@ -57,7 +58,7 @@ function CheckLine({ c }: { c: Check }) {
 
 const isMathsNode = (n: AirNode) => n.type.startsWith('math.') || n.type === 'text.raw';
 
-function MathsBody(props: { node: AirNode; speech: string; onAnswer: (choice: 'first' | 'second') => void }) {
+function MathsBody(props: { node: AirNode; speech: string; reading?: ReactNode; onAnswer: (choice: 'first' | 'second') => void }) {
   const p = props.node.payload as MathPayload;
   const latex = payloadLatex(p);
   return (
@@ -67,6 +68,14 @@ function MathsBody(props: { node: AirNode; speech: string; onAnswer: (choice: 'f
       {p.kind === 'raw' && (
         <p className="raw">
           <span className="amber-tag">Kept as typed</span> “{p.text}”
+        </p>
+      )}
+
+      {props.reading}
+
+      {p.kind === 'equation' && p.ai && (
+        <p className="raw">
+          <span className="tag tag-ai">AI reading by {p.ai.by}</span> Your words: “{p.ai.words}”
         </p>
       )}
 
@@ -109,6 +118,8 @@ export function NodeView(props: {
   /** a button inside a node that does what a voice command does */
   onCommand?: (text: string) => void;
   onExport?: (format: 'python' | 'html') => void;
+  /** maths, practice: "ask Claude to read this", under words kept as typed */
+  reading?: ReactNode;
   /** writing: show only the AI-touched sentences inside a block */
   aiOnly?: boolean;
 }) {
@@ -126,7 +137,7 @@ export function NodeView(props: {
   const music = isMusicNode(node);
   const code = isCodeNode(node);
   const writing = isWritingNode(node);
-  const status = isMathsNode(node) ? undefined : music ? musicStatus(node) : code ? codeStatus(node) : writing ? writingStatus(node) : physicsStatus(node);
+  const status = isMathsNode(node) ? (node.aiTouched ? ('Experimental' as const) : undefined) : music ? musicStatus(node) : code ? codeStatus(node) : writing ? writingStatus(node) : physicsStatus(node);
   return (
     <article
       className={`node${selected ? ' selected' : ''}${node.amber ? ' amber' : ''} status-${node.validation.status}`}
@@ -142,13 +153,13 @@ export function NodeView(props: {
         </h3>
         <span className="node-badges">
           {status && <StatusTag s={status} />}
-          {node.aiTouched && <span className="tag tag-ai">{writing ? 'AI-touched' : 'AI-generated question'}</span>}
+          {node.aiTouched && <span className="tag tag-ai">{writing || isMathsNode(node) ? 'AI-touched' : 'AI-generated question'}</span>}
           <VerdictBadge v={node.validation.status} />
         </span>
       </header>
 
       {isMathsNode(node) ? (
-        <MathsBody node={node} speech={props.speech} onAnswer={props.onAnswer} />
+        <MathsBody node={node} speech={props.speech} reading={props.reading} onAnswer={props.onAnswer} />
       ) : music ? (
         <MusicBody node={node} allChecks={props.allChecks} onAnnounce={props.onAnnounce} />
       ) : writing ? (
