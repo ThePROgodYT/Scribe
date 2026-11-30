@@ -118,3 +118,12 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Preferences saved to the account (components/scribe/account-provider.tsx) */
+html.large-text body { zoom: 1.125; }
+html.high-contrast { --foreground: #000; --card-foreground: #000; --muted-foreground: #3b3d42; --border: #6b6e75; --input: #6b6e75; --ring: #1d2fa8; --primary: #2536a8; }
+html.high-contrast.dark { --foreground: #fff; --card-foreground: #fff; --muted-foreground: #d6d8d3; --border: #9a9d98; --input: #9a9d98; --ring: #aab4ff; --primary: #aab4ff; }
+html.high-contrast :focus-visible { outline-width: 3px; }
+html[data-density="compact"] .scribe-panel { padding: .75rem; }
+html[data-density="compact"] .scribe-sidebar nav a { height: 2rem; }
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

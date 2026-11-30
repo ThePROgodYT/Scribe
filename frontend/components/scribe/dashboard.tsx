@@ -7,8 +7,11 @@ import { motion } from "framer-motion"
 import { Button } from "@/components/ui/button"
 import { MiniLabel, StatusDot, SubjectMark } from "@/components/scribe/primitives"
 import { documents, projectileConcepts, subjects } from "@/lib/mock-data"
+import { useAccount } from "@/components/scribe/account-provider"
 
 export function Dashboard() {
+  const { me } = useAccount()
+  const name = me?.display_name?.trim()
   const [insightOpen, setInsightOpen] = useState(true)
   const [recent, setRecent] = useState(documents.slice(0, 5))
   const recentActivities = ["Added a model assumption to Projectile Motion", "Demonstrated Binary Search with a trace", "Revisited the definition of velocity"]
@@ -20,7 +23,7 @@ export function Dashboard() {
   ]
   return <div className="mx-auto max-w-[1180px]">
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .35 }} className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end">
-      <div><p className="text-sm text-muted-foreground">Sunday, November 29</p><h2 className="mt-2 text-[28px] font-semibold tracking-[-.045em] sm:text-[34px]">Good evening, Avery.</h2><p className="mt-2 text-[15px] text-muted-foreground">What would you like to make sense of today?</p></div>
+      <div><p className="text-sm text-muted-foreground">Welcome back</p><h2 className="mt-2 text-[28px] font-semibold tracking-[-.045em] sm:text-[34px]">{name ? `Hello, ${name}.` : "Hello."}</h2><p className="mt-2 text-[15px] text-muted-foreground">What would you like to make sense of today?</p></div>
       <Link href="/app/create" className="inline-flex h-10 w-fit items-center gap-2 rounded-xl bg-[#4458d6] px-4 text-sm text-white hover:bg-[#384bbf]"><Plus className="size-4" />New document</Link>
     </motion.div>
 

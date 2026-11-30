@@ -1,5 +1,5 @@
-import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import { SessionProvider } from '@/components/scribe/session-provider'
 import { ThemeProvider } from '@/components/scribe/theme-provider'
 import './globals.css'
 
@@ -30,8 +30,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="antialiased">
-        <ThemeProvider>{children}</ThemeProvider>
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        {/* Vercel Analytics is off on purpose: the API has no consent field yet, so nothing may load without one. */}
+        <ThemeProvider><SessionProvider>{children}</SessionProvider></ThemeProvider>
       </body>
     </html>
   )
