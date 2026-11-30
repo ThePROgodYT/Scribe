@@ -1,4 +1,4 @@
-"""SCRIBE backend: exports (M9), the trust layer (M10), the optional Claude parse path (M11) and accounts (M12, /api/v1). Run: uvicorn app.main:app --host 127.0.0.1 --port 8000
+"""SCRIBE backend: exports (M9), the trust layer (M10), the optional Claude parse path (M11) and accounts and documents (M12, M13, /api/v1). Run: uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Document content is never logged: no request bodies, no pandoc/typst stderr, no exception text
 containing student input.
@@ -19,6 +19,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import tools
 from .api_v1.cors import RoutedCORS
+from .api_v1.document_routes import router as documents_router
 from .api_v1.routes import router as api_v1_router
 from .config import LIMITS, cors_origins
 from .errors import ProblemError
@@ -172,6 +173,7 @@ def health():
 app.include_router(trust_router)
 app.include_router(parse_router)
 app.include_router(api_v1_router)
+app.include_router(documents_router)
 
 
 @app.post("/v1/exports")

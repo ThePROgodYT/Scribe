@@ -462,7 +462,7 @@ def test_the_authorization_header(use):
 def test_exam_credentials_are_refused_everywhere(use):
     c = use(Settings(database_url=PG, dev_auth=True, production=False))
     paths = [(m, p) for p, ms in app.openapi()["paths"].items() for m in ms if p.startswith("/api/v1")]
-    assert len(paths) == 6
+    assert len(paths) == 6 + 18  # accounts, documents
     for method, path in paths:
         for header in ("X-Scribe-Policy", "X-Scribe-Examiner"):
             for value in ("", "v1.x.y"):

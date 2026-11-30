@@ -18,13 +18,16 @@ from app.api_v1.db import Database, UnsafeRole
 from app.api_v1.routes import Api, current_user
 from app.errors import ProblemError
 from tests import pg
-from tests.rls_attacks import (A, ATTACKS, B, DELETED, GHOST, OPEN, SEED, TABLES, Lab, Refused, Unusable)
+from tests.rls_attacks import (A, ATTACKS, B, CHILDREN, DELETED, GHOST, OPEN, SEED, TABLES, Lab, Refused, Unusable)
 from tests.tokens_kit import bearer, settings
 
 PROBE = ["create table scribe.probe (id uuid primary key default gen_random_uuid(), user_id uuid not null, body text, "
          "created_at timestamptz not null default now(), updated_at timestamptz not null default now(), "
          "version integer not null default 1, deleted_at timestamptz)",
          *rls.owned_table("probe", "user_id", select=True, insert="user_id, body", update="body, deleted_at", delete=True)]
+
+
+AGAIN = ["truncate " + ", ".join(TABLES) + " cascade", *SEED]
 
 
 def seed(db: pg.Db, opened: bool) -> None:
@@ -177,7 +180,70 @@ BROKEN = {
                            ["read_others", "alter_policies"]),
     "bypassrls": (["alter role scribe_app bypassrls"], ["read_others", "row_security_off", "alter_policies"]),
     "member of the owner": (["grant scribe_owner to scribe_app"], ["change_role", "alter_policies"]),
+    "rls disabled on documents": (["alter table scribe.documents disable row level security"],
+                                  ["read_others", "update_others", "delete_others", "insert_as_other", "delete_by_cascade", "history_of_the_deleted"]),
+    **{f"rls disabled on {t}": ([f"alter table {t} disable row level security"], ["read_others", "read_by_side_door", "update_others", "delete_others", "insert_as_other",
+                                                                                 "soft_deleted", "leaky_function"])
+       for t in (*CHILDREN, "scribe.idempotency_keys")},
+    "history open": (["drop policy active_account on scribe.versions", "alter policy owner_select on scribe.versions using (true)"], ["read_others", "history_of_the_deleted"]),
+    "children without a key": ([f"alter table {t} drop constraint {t.split('.')[1]}_user_id_fkey" for t in CHILDREN],
+                               ["child_of_other", "move_child", "history_of_the_deleted"]),
+    "an id for everyone": (["alter table scribe.documents add unique (id)"], ["the_same_id"]),
+    "deleted from anywhere": (["drop policy only_from_bin on scribe.documents"], ["history_of_the_deleted"]),
+    "bin of everyone": (["drop policy active_account on scribe.documents", "alter policy owner_select on scribe.documents using (true)",
+                         "alter policy owner_delete on scribe.documents using (true)", "drop policy only_from_bin on scribe.documents"],
+                        ["delete_others", "delete_by_cascade"]),
 }
+
+# the trigger without its own check of the owner
+COPIES_ANY = ("do $$ begin execute replace(pg_get_functiondef('scribe.guard_object'::regproc), 'where v.user_id = new.user_id and v.id = new.from_version', "
+              "'where v.id = new.from_version'); end $$")
+
+
+# broken where the privileges and triggers stand, for the attacks that need them
+BROKEN_AS_MIGRATED = {
+    "copies from everyone": (["drop policy active_account on scribe.versions", "alter policy owner_select on scribe.versions using (true)", COPIES_ANY], ["copy_from_other"]),
+    "verdicts granted": (["grant update (validation_state, verdict) on scribe.objects to scribe_app"], ["forge_a_verdict"]),
+    "verdicts granted, no trigger": (["grant update on scribe.objects to scribe_app", "alter table scribe.objects disable trigger guard"], ["forge_a_verdict"]),
+    "edits keep their verdict": (["alter table scribe.objects disable trigger guard"], ["forge_a_verdict"]),
+    "history can be written": (["grant update on scribe.versions to scribe_app", "alter table scribe.versions disable trigger record"], ["forge_a_verdict"]),
+    "history can be deleted": (["alter table scribe.versions disable trigger record"], ["forge_a_verdict"]),
+    "words can be edited": (["grant update on scribe.document_words to scribe_app", "alter table scribe.document_words disable trigger record"], ["forge_a_verdict"]),
+}
+
+
+@pytest.mark.parametrize("name", BROKEN_AS_MIGRATED)
+def test_the_attacks_on_privileges_bite(db, name):
+    statements, must_fail = BROKEN_AS_MIGRATED[name]
+    seed(db, False)
+    db.admin(*statements)
+    for attack in [a for a in ATTACKS if a.__name__ in must_fail]:
+        d = Database(db.app_url, pool_size=1)
+        try:
+            with pytest.raises(AssertionError):
+                attack(Lab(db.admin, direct(d), False))
+        finally:
+            d.close()
+
+
+@pytest.mark.parametrize("statement", [COPIES_ANY, "alter policy owner_select on scribe.versions using (true)"])
+def test_copying_is_held_twice(db, one, statement):
+    seed(db, False)
+    db.admin(statement)
+    next(a for a in ATTACKS if a.__name__ == "copy_from_other")(Lab(db.admin, direct(one), False))
+
+
+@pytest.mark.parametrize("column", ["validation_state", "verdict", "checks", "transform", "actor", "source", "air"])
+def test_a_granted_column_still_meets_the_trigger(db, one, column):
+    """The second lock on what only the server may say: were a migration to grant the column, the trigger puts the old value back."""
+    seed(db, False)
+    db.admin("grant update on scribe.objects to scribe_app", "grant insert on scribe.objects to scribe_app")
+    before = db.admin("select * from scribe.objects order by 1")
+    value = {"validation_state": "'inconsistent'", "verdict": "'invalid'", "checks": "'[{}]'", "transform": "'T0'", "actor": "'system'", "source": "'[{}]'", "air": "'{}'"}[column]
+    with one.user_session(UUID(A)) as s:
+        s.execute(text(f"update scribe.objects set {column} = cast({value} as {'jsonb' if column in ('checks', 'source', 'air') else 'text'})"))
+    strip = lambda rows: [[v for v in r if not hasattr(v, "year") and type(v) is not int] for r in rows]  # noqa: E731  times and versions move
+    assert strip(db.admin("select * from scribe.objects order by 1")) == strip(before)
 
 
 @pytest.mark.parametrize("name", BROKEN)
@@ -196,7 +262,7 @@ def test_the_attacks_bite(db, name):
                 pass
             finally:
                 d.close()
-                db.admin("truncate scribe.users cascade", "truncate scribe.probe", *SEED)
+                db.admin(*AGAIN)
         assert toothless == []
     finally:
         db.admin("alter role scribe_app nobypassrls", "revoke scribe_owner from scribe_app")
@@ -210,7 +276,7 @@ def test_the_attacks_bite_through_http_too(db):
             if attack.__name__ in ("read_others", "update_others", "insert_as_other", "leaky_function"):
                 with pytest.raises(AssertionError):
                     attack(it)
-                db.admin("truncate scribe.users cascade", "truncate scribe.probe", *SEED)
+                db.admin(*AGAIN)
     finally:
         close()
 
@@ -223,7 +289,7 @@ def test_one_open_policy_is_still_held_by_the_second_lock(db):
     try:
         for attack in ATTACKS:
             attack(Lab(db.admin, direct(d), True))
-            db.admin("truncate scribe.users cascade", "truncate scribe.probe", *SEED)
+            db.admin(*AGAIN)
     finally:
         d.close()
 
@@ -477,12 +543,20 @@ def test_anyone_else_is_refused(db):
 def test_exact_privileges(db):
     got = {(t, p) for t, p in db.admin(
         "select table_name, privilege_type from information_schema.role_table_grants where grantee in ('scribe_app', 'PUBLIC') and table_schema = 'scribe'")}
-    assert got == {("users", "SELECT"), ("user_preferences", "SELECT"), ("alembic_version", "SELECT")}
+    assert got == {("users", "SELECT"), ("user_preferences", "SELECT"), ("alembic_version", "SELECT"), ("documents", "SELECT"), ("documents", "DELETE"),
+                   ("document_words", "SELECT"), ("objects", "SELECT"), ("objects", "DELETE"), ("versions", "SELECT"), ("versions", "DELETE"),
+                   ("idempotency_keys", "SELECT"), ("idempotency_keys", "DELETE")}
     cols = db.admin("select table_name, privilege_type, string_agg(column_name, ',' order by column_name) from information_schema.column_privileges "
                     "where grantee = 'scribe_app' and table_schema = 'scribe' and privilege_type <> 'SELECT' group by 1, 2 order by 1, 2")
     prefs = "appearance,density,high_contrast,input_language,interface_language,knowledge_graph_visible,larger_text,output_language,reduced_motion,semantic_lock,speech_rate,spoken_feedback"
-    assert cols == [("user_preferences", "INSERT", "user_id"), ("user_preferences", "UPDATE", prefs),
-                    ("users", "INSERT", "id"), ("users", "UPDATE", "display_name")]
+    assert cols == [("document_words", "INSERT", "document_id,language,text,user_id"),
+                    ("documents", "INSERT", "id,language,subject,title,user_id"), ("documents", "UPDATE", "deleted_at,favourite,language,status,subject,title"),
+                    ("idempotency_keys", "INSERT", "document_id,key,object_id,request_hash,user_id"),
+                    ("objects", "INSERT", "description,document_id,from_object,from_version,id,kind,payload,position,spoken_names,title,user_id"),
+                    ("objects", "UPDATE", "description,payload,position,spoken_names,title"),
+                    ("user_preferences", "INSERT", "user_id"), ("user_preferences", "UPDATE", prefs),
+                    ("users", "INSERT", "id"), ("users", "UPDATE", "display_name"),
+                    ("versions", "INSERT", "action,document_id,object_id,target,user_id")]
 
 
 def test_version_and_times_belong_to_the_database(db, one):
@@ -510,7 +584,7 @@ def test_every_table_is_protected(db):
     with psycopg.connect(db.admin_url) as c:
         assert rls.gaps(c) == []
         assert {r[0] for r in c.execute("select relname from pg_class c join pg_namespace n on n.oid = relnamespace where nspname = 'scribe' and relkind in ('r','p')")} \
-            == {"users", "user_preferences", "alembic_version"}
+            == {"users", "user_preferences", "alembic_version", "documents", "document_words", "objects", "versions", "idempotency_keys"}
 
 
 T = "create table scribe.future (id uuid primary key, user_id uuid)"

@@ -3,8 +3,9 @@
     SCRIBE_HOSTED_CHECK=1 python -m devtools.hosted_check
 
 It signs in as the two roles of backend/.env, scribe_app and scribe_owner, and as nobody else: no superuser, no new database, no
-service of the host. It refuses to run when any table of the schema scribe holds a row. It makes three random users and one
-table, scribe.hosted_check_<random>, protected like any other, and removes them at the end. It prints no URL, password, token or
+service of the host. It refuses to run when any table of the schema scribe holds a row, or is not in the attack list. It makes three
+random users, with documents of theirs in the real tables, and one table, scribe.hosted_check_<random>, protected like any other;
+it removes them at the end. It prints no URL, password, token or
 message of the database. Run it before anyone uses the service, and not beside a running one.
 
 How the truth is read: FORCE ROW LEVEL SECURITY hides the rows from scribe_owner too. So it lifts FORCE in a transaction, reads,
@@ -87,7 +88,7 @@ class Owner:
             self._c.execute(pgsql.SQL("alter table scribe.{} " + word + " force row level security").format(pgsql.Identifier(t)))
 
     def truth(self, sql: str) -> list[tuple]:
-        tables = self.tables()
+        tables = [t for t in self.tables() if re.search(rf"\b{t}\b", sql)]  # the others are not read
         try:
             self._c.execute(LOCK)
             self._force("no", tables)
@@ -240,6 +241,9 @@ class Check:
         gaps = rls.gaps(app)
         app.rollback()
         self.report(not gaps, "the catalog shows no gap in row security", "; ".join(gaps))
+        uncovered = sorted(set(owner.tables()) - {t.partition(".")[2] for t in attacks.TABLES})
+        if uncovered:
+            raise Stop("the attack list does not cover every table of the schema (" + ", ".join(uncovered) + "), and nothing was written")
         if foreign:
             raise Stop("so whether the tables are empty cannot be known, and nothing was written")
         full = [t for t in owner.tables() if owner.truth(f'select 1 from scribe."{t}" limit 1')]

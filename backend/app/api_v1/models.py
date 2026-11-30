@@ -1,7 +1,8 @@
-"""Tables of /api/v1. The migrations are the truth (a test compares them); M13 adds its tables from the same mixins.
+"""Tables of /api/v1. The migrations are the truth (a test compares them, except for the CHECK constraints).
 
 Conventions: UUID keys; created_at, updated_at and version are set by a trigger (scribe.touch_row), never by the app;
-soft delete is a deleted_at time; every table belongs to one user and is made with rls.owned_table.
+soft delete is a deleted_at time; every table belongs to one user and is made with rls.owned_table. From M13 on, keys
+start with the owner (see migration 0002).
 """
 from __future__ import annotations
 
@@ -9,7 +10,9 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, MetaData, Numeric, Text, Uuid, text
+from sqlalchemy import (Boolean, CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, MetaData, Numeric, Text,
+                        UniqueConstraint, Uuid, text)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 SCHEMA = "scribe"
@@ -64,3 +67,89 @@ class UserPreferences(Versioned, Base):
     interface_language: Mapped[str] = mapped_column(Text, server_default="en")
     semantic_lock: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     knowledge_graph_visible: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+
+
+SUBJECTS = ("mathematics", "physics", "chemistry", "biology", "computer-science", "engineering", "music", "humanities", "geography")
+STATUSES = ("draft", "ready", "needs-review")
+KINDS = ("paragraph", "heading", "list", "equation", "diagram", "graph", "code", "music", "label")
+# SQLSTATE of the triggers that hold a limit -> (which, how much). The numbers are in migration 0002; the tests run into them.
+LIMITS = {"SCL01": ("documents", 500), "SCL02": ("words", 100), "SCL03": ("objects", 200), "SCL04": ("bytes", 524288)}
+MAX_VERSIONS, MAX_HISTORY_BYTES, MAX_WORDS_CHARACTERS = 100, 4194304, 200000
+
+
+class OwnedKey:
+    user_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
+
+
+def _child(unique: UniqueConstraint) -> tuple:
+    return (ForeignKeyConstraint(["user_id", "document_id"], ["scribe.documents.user_id", "scribe.documents.id"], ondelete="CASCADE"), unique)
+
+
+class Document(OwnedKey, Versioned, SoftDelete, Base):
+    __tablename__ = "documents"
+    __table_args__ = (ForeignKeyConstraint(["user_id"], ["scribe.users.id"], ondelete="CASCADE"),
+                      Index("documents_created", "user_id", "created_at", "id"), Index("documents_updated", "user_id", "updated_at", "id"))
+    title: Mapped[str] = mapped_column(Text)
+    subject: Mapped[str] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(Text, server_default="en")
+    status: Mapped[str] = mapped_column(Text, server_default="draft")
+    favourite: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    mode: Mapped[str] = mapped_column(Text, server_default="practice")
+
+
+class DocumentWords(OwnedKey, Versioned, Base):
+    __tablename__ = "document_words"
+    __table_args__ = _child(UniqueConstraint("user_id", "document_id", "seq", name="document_words_seq_key"))
+    document_id: Mapped[UUID] = mapped_column(Uuid)
+    seq: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    units: Mapped[int] = mapped_column(Integer)
+    language: Mapped[str] = mapped_column(Text, server_default="en")
+
+
+class Object(OwnedKey, Versioned, Base):
+    __tablename__ = "objects"
+    __table_args__ = _child(UniqueConstraint("user_id", "document_id", "position", name="objects_position_key", deferrable=True, initially="DEFERRED"))
+    document_id: Mapped[UUID] = mapped_column(Uuid)
+    kind: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text, server_default="")
+    description: Mapped[str] = mapped_column(Text, server_default="")
+    payload: Mapped[dict] = mapped_column(JSONB)
+    spoken_names: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    position: Mapped[int] = mapped_column(Integer)
+    source: Mapped[list] = mapped_column(JSONB, server_default="[]")
+    transform: Mapped[str | None] = mapped_column(Text)
+    actor: Mapped[str] = mapped_column(Text, server_default="student")
+    validation_state: Mapped[str] = mapped_column(Text, server_default="not-validated")
+    verdict: Mapped[str] = mapped_column(Text, server_default="unchecked")
+    checks: Mapped[list] = mapped_column(JSONB, server_default="[]")
+    air: Mapped[dict | None] = mapped_column(JSONB)
+    from_version: Mapped[UUID | None] = mapped_column(Uuid)
+    from_object: Mapped[UUID | None] = mapped_column(Uuid)
+
+
+class DocumentVersion(OwnedKey, Versioned, Base):
+    __tablename__ = "versions"
+    __table_args__ = _child(UniqueConstraint("user_id", "document_id", "number", name="versions_number_key"))
+    document_id: Mapped[UUID] = mapped_column(Uuid)
+    number: Mapped[int] = mapped_column(Integer)
+    action: Mapped[str] = mapped_column(Text)
+    object_id: Mapped[UUID | None] = mapped_column(Uuid)
+    target: Mapped[int | None] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(Text)
+    snapshot: Mapped[list] = mapped_column(JSONB)
+    object_count: Mapped[int] = mapped_column(Integer)
+    bytes: Mapped[int] = mapped_column(Integer)
+    state: Mapped[int] = mapped_column(Integer)
+    undo_to: Mapped[int | None] = mapped_column(Integer)
+    redo: Mapped[list[int]] = mapped_column(ARRAY(Integer))
+
+
+class IdempotencyKey(OwnedKey, Versioned, Base):
+    __tablename__ = "idempotency_keys"
+    __table_args__ = (ForeignKeyConstraint(["user_id"], ["scribe.users.id"], ondelete="CASCADE"), UniqueConstraint("user_id", "key", name="idempotency_keys_key_key"))
+    key: Mapped[str] = mapped_column(Text)
+    request_hash: Mapped[str] = mapped_column(Text)
+    document_id: Mapped[UUID] = mapped_column(Uuid)
+    object_id: Mapped[UUID | None] = mapped_column(Uuid)

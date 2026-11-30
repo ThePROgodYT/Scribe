@@ -67,7 +67,13 @@ def test_the_list_above_covers_every_exam_route():
              ("GET", "/v1/parse"), ("POST", "/v1/parse"),
              # accounts, the same (test_api_v1_auth.py)
              ("GET", "/api/v1/ready"), ("GET", "/api/v1/me"), ("PATCH", "/api/v1/me"), ("GET", "/api/v1/me/preferences"),
-             ("PATCH", "/api/v1/me/preferences"), ("POST", "/api/v1/auth/dev/sign-in")}
+             ("PATCH", "/api/v1/me/preferences"), ("POST", "/api/v1/auth/dev/sign-in"),
+             # documents, the same (test_api_v1_auth.py, test_api_v1_documents.py): practice work of an account, never a sitting's
+             *((m, f"/api/v1/documents{p}") for m, p in (
+                 ("GET", ""), ("POST", ""), ("GET", "/{doc}"), ("PATCH", "/{doc}"), ("DELETE", "/{doc}"), ("POST", "/{doc}/duplicate"), ("POST", "/{doc}/bin"),
+                 ("POST", "/{doc}/restore"), ("POST", "/{doc}/words"), ("POST", "/{doc}/objects"), ("POST", "/{doc}/objects/order"), ("PATCH", "/{doc}/objects/{obj}"),
+                 ("DELETE", "/{doc}/objects/{obj}"), ("POST", "/{doc}/undo"), ("POST", "/{doc}/redo"), ("GET", "/{doc}/versions"), ("GET", "/{doc}/versions/{number}"),
+                 ("POST", "/{doc}/versions/{number}/restore")))}
     assert all_ - listed == open_
 
 

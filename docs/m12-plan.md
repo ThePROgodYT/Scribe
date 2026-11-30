@@ -82,6 +82,19 @@ end in errors here; a run without it says that 18 was not tested. **Not tested: 
 any browser** (no frontend wiring in M12). Left for later: accounts closing, erasure and export; analytics consent; `/api/v1` knows nothing of a running exam yet, which M13 and M15 must
 settle before documents can be opened there.
 
+**M13, backend, is built** (2026-11-30; `documents.py`, `document_routes.py`, `payloads.py`, migration `0002`; contract in `backend/README.md`): documents, original words, objects, history, bin, idempotent creates. Tested on PostgreSQL 16.15
+here only, with the M12 attack list on every new table and new attacks (children of another's document, the same id, cascades, history of the deleted, copies from another's version, forged verdicts). **PostgreSQL 18, 17 and Supabase: not tested.**
+The frontend part of M13 is not in this.
+
+**Exam question, settled for documents as far as it can be now:** documents are practice work only (`documents.mode` takes one value, which the app cannot write), exam credentials stay refused, and nothing of a sitting touches `/api/v1`. What is *not* held: a
+candidate in a signed sitting can open their own documents elsewhere, because a `/v1` sitting has no account. **M15 must** bind a sitting to an account in this database; hide documents, words, objects and versions by a restrictive policy
+while that account sits an exam (so that it holds for every endpoint, old tokens included); decide what a sitting reads of a user's own work, if anything; and keep exam answers in their own tables with the T3/T4 rule in the
+database (`blueprint.md`), never in `documents`.
+
+**M14 must also:** write verdicts, classes, makers, sources and `air` as a role of its own (say `scribe_compiler`) with policies and column grants of its own, because `scribe_app` has none of these and a `SECURITY DEFINER` function is not allowed
+(`rls.gaps` then has to know that role); make a version in the same transaction as it changes objects (duplicate and undo copy versions, not rows); check again after undo, restore and duplicate, which drop all verdicts; and notice when a student re-types an AI's
+words into a new object, which the database cannot.
+
 **M14 must resolve:** `backend/.env` is read by `/api/v1` only; `/v1/parse` reads `ANTHROPIC_API_KEY` from the environment only, so a key put in `backend/.env` is not seen yet.
 
 M16 (the guided demo) comes after the app works (M12-M15): the owner's choice.

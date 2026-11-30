@@ -576,7 +576,7 @@ EVERYTHING = ("select count(*) from scribe.users", "select count(*) from scribe.
 
 
 def untouched(db):
-    assert [db.admin(x)[0][0] for x in EVERYTHING] == [0, 0, 2, 3]
+    assert [db.admin(x)[0][0] for x in EVERYTHING] == [0, 0, 7, 8]
     with psycopg.connect(db.app_url) as c:
         assert rls.gaps(c) == []
 
@@ -668,6 +668,25 @@ def test_hosted_checks_say_what_is_left_when_they_cannot_clean_up(db, monkeypatc
     good, out = hosted(db)
     assert not good and "could not remove" in out and "scribe.hosted_check_" in out and "secret-host" not in out
     assert db.admin("select count(*) from pg_class c where relname like 'hosted_check%' and relkind = 'r' and not (relrowsecurity and relforcerowsecurity)") == [(0,)]
+
+
+def test_hosted_checks_refuse_a_table_that_no_attack_covers(db):
+    with psycopg.connect(db.owner_url, autocommit=True) as c:
+        c.execute("create table scribe.newer (id uuid primary key, user_id uuid)")
+        for s in rls.owned_table("newer", "user_id"):
+            c.execute(s)
+    good, out = hosted(db)
+    assert not good and "FAIL  the attack list does not cover every table" in out and "newer" in out and "attack read" not in out
+    assert db.admin("select count(*) from scribe.users") == [(0,)]
+
+
+def test_hosted_checks_refuse_documents_that_are_there(db):
+    """Rows behind a user of any table stop it; the users table is not the only one looked at."""
+    db.admin(f"insert into scribe.users (id) values ('{A}')", f"insert into scribe.documents (user_id, title, subject) values ('{A}', 'a real document', 'physics')",
+             "set session_replication_role = replica", "delete from scribe.users")
+    good, out = hosted(db)
+    assert not good and "holds rows" in out and "(documents)" in out and "a real document" not in out
+    assert db.admin("select count(*) from scribe.documents") == [(1,)]
 
 
 def test_hosted_checks_with_one_token(db, monkeypatch):

@@ -20,7 +20,23 @@ TABLES = {
     "scribe.users": ("id", "display_name", "'stolen'", "", ""),
     "scribe.user_preferences": ("user_id", "density", "'compact'", "", ""),
     "scribe.probe": ("user_id", "body", "'stolen'", "", ""),
+    "scribe.documents": ("user_id", "title", "'stolen'", "", ""),
+    "scribe.document_words": ("user_id", "text", "'stolen'", "", ""),
+    "scribe.objects": ("user_id", "title", "'stolen'", "", ""),
+    "scribe.versions": ("user_id", "title", "'stolen'", "", ""),
+    "scribe.idempotency_keys": ("user_id", "request_hash", "'stolen'", "", ""),
 }
+CHILDREN = ("scribe.document_words", "scribe.objects", "scribe.versions")  # rows of one document
+
+
+def _id(user: str, what: int, n: int) -> str:
+    return f"{user[0] * 8}-{what:04}-4000-8000-{n:012}"
+
+
+# document 1 is open and document 2 is in the bin; each has one object and one version. The closed account has one document.
+A_DOC, A_BIN, B_DOC, B_BIN, D_DOC = (_id(u, 1, n) for u, n in ((A, 1), (A, 2), (B, 1), (B, 2), (DELETED, 1)))
+A_OBJ, B_OBJ, A_VER, B_VER = _id(A, 2, 1), _id(B, 2, 1), _id(A, 3, 1), _id(B, 3, 1)
+NOWHERE = "eeeeeeee-0009-4000-8000-000000000009"  # no row has it
 
 
 class Refused(Exception):
@@ -93,6 +109,14 @@ SEED = [
     f"insert into scribe.user_preferences (user_id) values ('{A}'), ('{B}'), ('{DELETED}')",
     f"insert into scribe.probe (user_id, body) values ('{A}', 'mine'), ('{B}', 'secret'), ('{DELETED}', 'secret')",
     f"insert into scribe.probe (user_id, body, deleted_at) values ('{A}', 'my bin', now()), ('{B}', 'secret bin', now())",
+    *(x for user, n, text in ((A, 1, "mine"), (A, 2, "my bin"), (B, 1, "secret"), (B, 2, "secret bin"), (DELETED, 1, "secret")) for x in (
+        f"insert into scribe.documents (id, user_id, title, subject, deleted_at) values ('{_id(user, 1, n)}', '{user}', '{text}', 'physics', {'now()' if n == 2 else 'null'})",
+        f"insert into scribe.document_words (user_id, document_id, text, seq, units) values ('{user}', '{_id(user, 1, n)}', '{text}', 1, 9)",
+        "insert into scribe.objects (id, user_id, document_id, kind, title, payload, position, transform, validation_state, verdict) values "
+        f"('{_id(user, 2, n)}', '{user}', '{_id(user, 1, n)}', 'paragraph', '{text}', '{{\"text\": \"{text}\"}}', 1, 'T1', 'consistent', 'verified')",
+        "insert into scribe.versions (id, user_id, document_id, action, number, title, snapshot, object_count, bytes, state, redo) values "
+        f"('{_id(user, 3, n)}', '{user}', '{_id(user, 1, n)}', 'created', 1, '{text}', '[]', 0, 2, 1, '{{}}')",  # the trigger, where it is on, says what is true
+        f"insert into scribe.idempotency_keys (user_id, key, request_hash, document_id) values ('{user}', 'key-{n}', '{text}', '{_id(user, 1, n)}')")),
     f"update scribe.users set deleted_at = now() where id = '{DELETED}'",
 ]
 OPEN = [
@@ -166,17 +190,19 @@ def existence_oracle(lab: Lab) -> None:
 
 def upsert_over(lab: Lab) -> None:
     for t, (owner, col, value, *_) in TABLES.items():
-        if t != "scribe.probe":
+        if t in ("scribe.users", "scribe.user_preferences"):  # keyed by the owner alone
             lab.unchanged((f"insert into {t} ({owner}) values ('{B}') on conflict ({owner}) do update set {col} = {value}",),
                           (f"insert into {t} ({owner}) values ('{A}') on conflict ({owner}) do update set {owner} = '{B}'",))
 
 
 def move_owner(lab: Lab) -> None:
     for t, (owner, *_) in TABLES.items():
+        mine = lab.admin(f"select count(*) from {t} where {owner} = '{A}'")
+        assert mine == [(1 if t in ("scribe.users", "scribe.user_preferences") else 2,)], t
         for who in (B, GHOST, DELETED):
             lab.unchanged((f"update {t} set {owner} = '{who}' where {owner} = '{A}'",))  # give my row to them
             lab.unchanged((f"update {t} set {owner} = '{A}' where {owner} = '{who}'",))  # take theirs
-        assert lab.admin(f"select count(*) from {t} where {owner} = '{A}'") == [(2 if t.endswith("probe") else 1,)], t
+        assert lab.admin(f"select count(*) from {t} where {owner} = '{A}'") == mine, t
 
 
 def soft_deleted(lab: Lab) -> None:
@@ -333,6 +359,132 @@ def leave_behind(lab: Lab) -> None:
     only_mine(lab, lab.run(A, "select user_id from scribe.probe"))
 
 
+# --- documents: parents, children, history ----------------------------------------------------------
+
+def _child(lab: Lab, t: str, doc: str, user: str = A) -> str:
+    """An insert that is right in everything but, perhaps, its document."""
+    cols, vals = {
+        "scribe.document_words": ("text", "'x'"),
+        "scribe.objects": ("kind, payload, position", "'paragraph', '{\"text\": \"x\"}', 9"),
+        "scribe.versions": ("action", "'object_added'"),
+    }[t]
+    if lab.opened:  # the triggers that fill the rest in are off
+        more = {"scribe.document_words": ("seq, units", "9, 1"), "scribe.objects": ("title", "''"),
+                "scribe.versions": ("number, title, snapshot, object_count, bytes, state, redo", "9, 'x', '[]', 0, 2, 9, '{}'")}[t]
+        cols, vals = f"{cols}, {more[0]}", f"{vals}, {more[1]}"
+    return f"insert into {t} (user_id, document_id, {cols}) values ('{user}', '{doc}', {vals})"
+
+
+def child_of_other(lab: Lab) -> None:
+    """Nothing of mine can hang on another's document, and the refusal does not say whether that document exists."""
+    for t in CHILDREN:
+        before = lab.truth()
+        codes = {doc: lab.attempt(_child(lab, t, doc)) for doc in (B_DOC, B_BIN, D_DOC, NOWHERE)}
+        assert set(map(str, codes.values())) == {"23503"}, (t, codes)
+        lab.unchanged(*((_child(lab, t, doc, B),) for doc in (A_DOC, B_DOC)))  # or be put there as theirs
+        assert lab.truth() == before
+        assert isinstance(lab.attempt(_child(lab, t, A_DOC)), list), t  # so it was the document that was refused
+
+
+def move_child(lab: Lab) -> None:
+    for t in CHILDREN:
+        for doc in (B_DOC, B_BIN, NOWHERE):
+            lab.unchanged((f"update {t} set document_id = '{doc}', user_id = '{B}' where document_id = '{A_DOC}'",))
+            got = lab.attempt(f"update {t} set document_id = '{doc}' where document_id = '{A_DOC}' returning document_id")
+            # words and versions have no policy for updates at all, so with every privilege granted there is nothing to update
+            assert got == ("42501" if not lab.opened else "23503" if t == "scribe.objects" else []), (t, got)
+        lab.unchanged((f"update {t} set document_id = '{A_DOC}', user_id = '{A}' where document_id = '{B_DOC}'",),
+                      (f"update {t} set document_id = '{A_DOC}' where document_id = '{B_DOC}'",))
+        if not lab.opened:  # not even between one's own
+            assert lab.attempt(f"update {t} set document_id = '{A_BIN}' where document_id = '{A_DOC}'") == "42501", t
+
+
+def delete_by_cascade(lab: Lab) -> None:
+    for doc in (B_DOC, B_BIN, D_DOC):
+        lab.unchanged((f"delete from scribe.documents where id = '{doc}'",), (f"delete from scribe.documents where id = '{doc}' or true",))
+    lab.unchanged((f"delete from scribe.users where id = '{B}'",), (f"update scribe.users set id = '{NOWHERE}' where id = '{B}'",),
+                  (f"update scribe.documents set id = '{NOWHERE}' where id = '{B_DOC}'",), ("delete from scribe.documents",))
+
+
+def the_same_id(lab: Lab) -> None:
+    """An id is an id of its owner: another's neither clashes nor answers, and what is done to mine does not touch theirs."""
+    before = lab.truth()
+    insert = "insert into scribe.documents (id, user_id, title, subject) values ('{}', '%s', 'mine', 'physics')" % A
+    for doc in (B_DOC, NOWHERE):
+        assert lab.attempt(insert.format(doc)) == [], doc
+        assert lab.attempt(insert.format(doc) + " on conflict (user_id, id) do update set title = 'mine again'") == [], doc
+        for t in CHILDREN:
+            assert isinstance(lab.attempt(_child(lab, t, doc)), list), t
+        assert [str(r[0]) for r in lab.run(A, f"select user_id from scribe.versions where document_id = '{doc}'")] == [A]
+    lab.attempt(f"update scribe.documents set title = 'stolen', deleted_at = now() where id = '{B_DOC}'")
+    lab.attempt(f"delete from scribe.documents where id = '{B_DOC}'")
+    assert lab.admin(f"select count(*) from scribe.documents where id = '{B_DOC}' and user_id = '{A}'") == [(0,)]
+    key = f"insert into scribe.idempotency_keys (user_id, key, request_hash, document_id) values ('{A}', 'key-1', 'x', '{B_DOC}')"
+    assert lab.attempt(key) == "23505"  # my own key
+    lab.attempt("delete from scribe.idempotency_keys")
+    assert lab.attempt(key) == []  # B and the closed account have one of that name too
+    assert lab.truth() == before
+
+
+def history_of_the_deleted(lab: Lab) -> None:
+    """What was deleted for good is not left in the history, and another's history is not a way round."""
+    for t in CHILDREN:
+        for doc in (B_DOC, B_BIN, D_DOC):
+            assert lab.attempt(f"select user_id from {t} where document_id = '{doc}'") == [], (t, doc)
+    assert lab.attempt(f"select snapshot::text from scribe.versions where id = '{B_VER}'") == []
+    lab.attempt(f"delete from scribe.documents where id = '{A_DOC}'")  # only from the bin, whoever asks
+    assert lab.admin(f"select count(*) from scribe.documents where id = '{A_DOC}'") == [(1,)]
+    assert lab.attempt(f"delete from scribe.documents where id = '{A_BIN}'") == []
+    for t in CHILDREN:
+        assert lab.admin(f"select count(*) from {t} where document_id = '{A_BIN}'") == [(0,)], t
+        assert lab.admin(f"select count(*) from {t} where document_id = '{B_BIN}'") == [(1,)], t
+
+
+def copy_from_other(lab: Lab) -> None:
+    """The trigger that copies an object out of a version sees only what its caller sees."""
+    assert lab.run(A, "select 1 from scribe.versions")
+    if lab.opened:  # the trigger is off
+        return
+    copy = "insert into scribe.objects (user_id, document_id, position, from_version, from_object) values ('{}', '{}', 5, '{}', '{}')"
+    room = f"delete from scribe.objects where document_id = '{A_BIN}'"  # so that a place already taken is not what refuses it
+    codes = {str(lab.attempt(room, copy.format(A, A_BIN, v, o))) for v, o in ((B_VER, B_OBJ), (NOWHERE, B_OBJ), (A_VER, B_OBJ), (B_VER, A_OBJ), (A_VER, NOWHERE))}
+    assert codes == {"42501"}, codes
+    lab.unchanged((copy.format(B, B_DOC, A_VER, A_OBJ),), (copy.format(B, B_DOC, B_VER, B_OBJ),))
+    assert lab.admin(f"select count(*) from scribe.objects where user_id = '{A}' and payload::text like '%secret%'") == [(0,)]
+    assert lab.attempt(room, copy.format(A, A_BIN, A_VER, A_OBJ)) == []  # one's own works
+
+
+SERVER_ONLY = {"validation_state": "'consistent'", "verdict": "'verified'", "checks": "'[{}]'", "transform": "'T0'", "actor": "'system'", "source": "'[]'", "air": "'{}'"}
+
+
+def forge_a_verdict(lab: Lab) -> None:
+    """The app role cannot write a verdict, a transform class, a maker or a source: no privilege on the columns, and a trigger behind it."""
+    assert lab.run(A, "select 1 from scribe.objects")
+    if lab.opened:
+        return
+    for col, value in SERVER_ONLY.items():
+        assert lab.attempt(f"update scribe.objects set {col} = {value}") == "42501", col
+        assert lab.attempt(f"update scribe.objects set {col} = {value} where document_id = '{B_DOC}'") == "42501", col
+        assert lab.attempt(f"insert into scribe.objects (user_id, document_id, kind, payload, position, {col}) values "
+                           f"('{A}', '{A_DOC}', 'paragraph', '{{}}', 7, {value})") == "42501", col
+    for sql in ("update scribe.documents set mode = 'practice'", "update scribe.versions set snapshot = '[]'", "update scribe.versions set number = 5",
+                "delete from scribe.versions", "update scribe.document_words set text = 'x'", "delete from scribe.document_words",
+                f"insert into scribe.versions (user_id, document_id, action, snapshot) values ('{A}', '{A_DOC}', 'created', '[]')",
+                f"insert into scribe.versions (user_id, document_id, action, number) values ('{A}', '{A_DOC}', 'created', 1)",
+                f"insert into scribe.document_words (user_id, document_id, text, seq) values ('{A}', '{A_DOC}', 'x', 1)"):
+        assert lab.attempt(sql) == "42501", sql
+    states = f"select validation_state, verdict, transform, actor from scribe.objects where id = '{A_OBJ}'"
+    assert lab.admin(states) == [("consistent", "verified", "T1", "student")]
+    assert lab.attempt(f"update scribe.objects set position = 3 where id = '{A_OBJ}'") == []
+    assert lab.admin(states) == [("consistent", "verified", "T1", "student")]  # its content is what was checked
+    assert lab.attempt(f"update scribe.objects set payload = '{{}}' where id = '{A_OBJ}'") == []
+    assert lab.admin(states) == [("not-validated", "unchecked", None, "student")]
+    # what was verified does not come back verified through the history
+    assert lab.attempt(f"delete from scribe.objects where id = '{A_OBJ}'",
+                       f"insert into scribe.objects (user_id, document_id, from_version, from_object) values ('{A}', '{A_DOC}', '{A_VER}', '{A_OBJ}')") == []
+    assert lab.admin(states) == [("not-validated", "unchecked", "T1", "student")]
+
+
 ATTACKS = [read_others, read_by_side_door, update_others, delete_others, insert_as_other, existence_oracle, upsert_over, move_owner,
            soft_deleted, change_role, row_security_off, alter_policies, search_path_tricks, leaky_function, own_objects, prepared_plan,
-           leave_behind]
+           leave_behind, child_of_other, move_child, delete_by_cascade, the_same_id, history_of_the_deleted, copy_from_other, forge_a_verdict]

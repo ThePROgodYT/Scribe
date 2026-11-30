@@ -41,6 +41,13 @@ def owned_table(table: str, owner: str, *, select: bool = True, insert: str = ""
     return out
 
 
+def only_from_bin(table: str, owner: str) -> list[str]:
+    """Besides owned_table, with delete=True: a row is deleted for good only when it is in the bin (deleted_at). Migrations use this: never
+    change what it makes."""
+    return [f"create policy only_from_bin on {SCHEMA}.{_name(table)} as restrictive for delete to {APP} "
+            f"using ({_name(owner)} = {SCHEMA}.current_user_id() and deleted_at is not null)"]
+
+
 _TABLES = """
 select c.oid::bigint, n.nspname::text, c.relname::text, c.relkind::text, c.relrowsecurity, c.relforcerowsecurity,
        pg_get_userbyid(c.relowner)::text, coalesce(c.reloptions::text, ''),

@@ -22,8 +22,8 @@ class RoutedCORS:
 
     def __init__(self, app: Any, **v1: Any):
         self._v1 = CORSMiddleware(app, **v1)
-        self._api = CORSMiddleware(app, allow_origins=_origins(), allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
-                                   allow_headers=["Content-Type", "Authorization"], max_age=600)
+        self._api = CORSMiddleware(app, allow_origins=_origins(), allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+                                   allow_headers=["Content-Type", "Authorization", "Idempotency-Key"], max_age=600)
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         path = scope.get("path", "")

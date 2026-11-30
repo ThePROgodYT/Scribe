@@ -13,6 +13,7 @@ from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import Session
 
 from .errors import ApiError, not_configured
+from .models import LIMITS
 
 log = logging.getLogger("scribe.api_v1")
 
@@ -115,6 +116,9 @@ def _translate(e: Exception) -> ApiError:
         return ApiError("busy", "The database took too long; retry shortly.")
     if state in ("42P01", "3F000"):
         return ApiError("not_ready", "The database has not been set up.")
+    if state in LIMITS:
+        which, most = LIMITS[state]
+        return ApiError("limit_reached", f"The limit of {which} was reached. Nothing was stored.", limit=which, max=most)
     if state == "42501":
         return ApiError("policy_forbidden", "The database refused this.", reason="storage_refused")
     if isinstance(e, (exc.OperationalError, exc.InterfaceError)) or isinstance(orig, (psycopg.OperationalError, psycopg.InterfaceError)) \

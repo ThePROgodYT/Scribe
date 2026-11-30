@@ -12,6 +12,7 @@ from app.api_v1.db import sqlalchemy_url
 from app.api_v1.models import SCHEMA, Base
 from tests import pg
 
+USER, OTHER = "a0000000-0000-4000-8000-00000000000a", "b0000000-0000-4000-8000-00000000000b"
 OBJECTS = """
 select 'table ' || relname || coalesce(relacl::text, '') || relrowsecurity || relforcerowsecurity from pg_class where relnamespace = 'scribe'::regnamespace and relkind = 'r'
 union all select 'column ' || attrelid::regclass || attname || format_type(atttypid, atttypmod) || attnotnull || coalesce(pg_get_expr(adbin, adrelid), '')
@@ -57,6 +58,31 @@ def test_each_step_down_and_up_again(empty):
             assert rls.gaps(c) == []
         migrate.downgrade(empty.owner_url, "-1")
     migrate.upgrade(empty.owner_url)
+
+
+def test_documents_come_and_go_without_touching_the_accounts(empty):
+    migrate.upgrade(empty.owner_url, "0001")
+    empty.admin(f"insert into scribe.users (id, display_name) values ('{USER}', 'Ann')", f"insert into scribe.user_preferences (user_id, density) values ('{USER}', 'compact')")
+    look = "select u.*, p.* from scribe.users u join scribe.user_preferences p on p.user_id = u.id"
+    before, objects = empty.admin(look), empty.admin(OBJECTS)
+    migrate.upgrade(empty.owner_url)
+    empty.admin(f"insert into scribe.documents (user_id, title, subject) values ('{USER}', 'x', 'physics')")
+    assert empty.admin(look) == before
+    migrate.downgrade(empty.owner_url, "0001")
+    assert empty.admin(look) == before and empty.admin(OBJECTS) == objects
+    migrate.upgrade(empty.owner_url)
+    assert empty.admin(look) == before and empty.admin("select count(*) from scribe.documents") == [(0,)]
+
+
+def test_an_account_that_is_erased_takes_its_documents_along(db):
+    db.admin(*(f"insert into scribe.users (id) values ('{u}')" for u in (USER, OTHER)),
+             *(x for u in (USER, OTHER) for x in (f"insert into scribe.documents (id, user_id, title, subject) values ('{USER}', '{u}', 'x', 'music')",
+                                                   f"insert into scribe.document_words (user_id, document_id, text) values ('{u}', '{USER}', 'x')",
+                                                   f"insert into scribe.objects (user_id, document_id, kind, payload, position) values ('{u}', '{USER}', 'label', '{{}}', 1)",
+                                                   f"insert into scribe.versions (user_id, document_id, action) values ('{u}', '{USER}', 'created')")))
+    db.admin(f"delete from scribe.users where id = '{USER}'")
+    for t in ("documents", "document_words", "objects", "versions"):
+        assert db.admin(f"select user_id::text from scribe.{t}") == [(OTHER,)], t
 
 
 def test_the_models_are_what_the_migrations_make(db):

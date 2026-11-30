@@ -1,16 +1,15 @@
-"""The /api/v1 endpoints: who is calling, strict bodies, and nothing else. What they do is in accounts.py."""
+"""The /api/v1 endpoints of accounts, and what all endpoints need: who is calling, strict bodies. What they do is in accounts.py."""
 from __future__ import annotations
 
 import logging
 import threading
-import unicodedata
 from collections.abc import Callable
 from typing import Annotated, Any, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, Request
 from fastapi.exceptions import RequestValidationError
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError, model_validator
 from sqlalchemy import exc, text
 
 from ..trust.api import Json, body
@@ -19,6 +18,7 @@ from .db import Database, UnsafeRole
 from .devauth import DevSignIn
 from .errors import ApiError, not_configured, unauthenticated
 from .models import SPEECH_RATES
+from .payloads import _whole, one_line
 from .settings import Settings, SettingsError
 from .tokens import Principal, TokenError, Verifier
 
@@ -100,20 +100,6 @@ def current_user(request: Request, api: Api = Depends(get_api)) -> Principal:
 
 
 # --- bodies: exact fields, exact types ---------------------------------------------------------------
-JOINERS = "\u200c\u200d"  # part of correct spelling in several Indian scripts
-
-
-def _plain(v: str) -> str:
-    v = v.strip()
-    if not v or len(v) > 100 or any(unicodedata.category(c)[0] == "C" and c not in JOINERS for c in v) or any(unicodedata.category(c) in ("Zl", "Zp") for c in v):
-        raise ValueError("1 to 100 characters, without control characters")
-    return v
-
-
-def _whole(v: Any) -> Any:
-    return int(v) if type(v) is float and v == v and abs(v) < 2**31 and v == int(v) else v  # JSON numbers arrive as floats
-
-
 def _rate(v: Any) -> float:
     if type(v) not in (int, float) or v not in SPEECH_RATES:
         raise ValueError("0.75, 1, 1.25 or 1.5")
@@ -135,7 +121,7 @@ class _Patch(BaseModel):
 
 
 class UserPatch(_Patch):
-    display_name: Annotated[str, AfterValidator(_plain)] | None = None
+    display_name: Annotated[str, one_line(100)] | None = None
 
 
 Language = Literal["en", "ta", "hi", "te", "ml", "kn"]

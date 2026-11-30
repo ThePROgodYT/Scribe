@@ -7,7 +7,7 @@ FastAPI service with four parts:
   The exam pages use it for **signed sittings** (M11 part A; main README). An unsigned sitting still runs offline and calls nothing.
 
 - **Claude parse path (M11 part D):** optional, off without a key, practice mode only. **Never run against the real API.**
-- **Accounts (M12):** `/api/v1` on PostgreSQL, off without a database. **Never run on Supabase or any hosted database:** only on a local simulation of Supabase's roles.
+- **Accounts and documents (M12, M13):** `/api/v1` on PostgreSQL, off without a database. **Never run on Supabase or any hosted database:** only on a local simulation of Supabase's roles.
 
 Pandoc (bundled by `pypandoc_binary`) builds the DOCX and the Typst source; the `typst` PyPI package
 compiles the PDF. Nothing else is needed on the machine.
@@ -53,7 +53,7 @@ rate limit. Interactive API docs: http://127.0.0.1:8000/docs
 The variables of `/api/v1` are in the next section. Only they are also read from `backend/.env`; the ones above (`ANTHROPIC_API_KEY` too) come
 from the environment.
 
-## Accounts (`/api/v1`, M12)
+## Accounts and documents (`/api/v1`, M12 and M13)
 
 Code: `app/api_v1/`, migrations in `migrations/`. `/v1`, its SQLite file and its rules are untouched, and work the same with or without this.
 
@@ -107,7 +107,7 @@ Supabase's published scripts (`tests/supabase_like.py`) and a small stand-in for
 5. **Run the migrations:** `.venv/Scripts/python -m app.api_v1.migrate upgrade`. It runs as `scribe_owner`. No output but Alembic's and exit code 0 is success; an error names no value.
    *Undo:* `... migrate downgrade base` (deletes every account; an empty schema with the version table stays).
 6. **Check it**, before anyone uses it and with the service stopped: `$env:SCRIBE_HOSTED_CHECK="1"; .venv/Scripts/python -m devtools.hosted_check` in PowerShell. It is off without that variable. It uses the
-   two roles and nothing else, refuses when any table holds a row, and makes and removes three random users and one protected table. Over the internet it may take 10 to 30 minutes. It prints no
+   two roles and nothing else, refuses when any table holds a row or is not in the attack list, and makes and removes three random users (with documents) and one protected table. Over the internet it may take 15 to 60 minutes (a guess: it was never done). It prints no
    URL, password or token; read the top of the file for how it reads the truth and what cannot run. To check one real access token too, set `SCRIBE_HOSTED_TOKEN` for that run only. **Send back the
    output.** If it was killed midway: it says what it could not remove; otherwise run the undo of step 5 and step 5 again, while there are no real accounts.
 7. **Start the service** and open `/api/v1/ready`: 200 with five `ok`.
@@ -149,6 +149,89 @@ the host do to any of this. The **real tokens**, their claims and the JWKS were 
 `head_version`. Unknown fields, wrong types, nulls and nothing to change: 422. Other codes: 401 `unauthenticated` (`reason`: `missing`, `expired`, `invalid`), 403
 `account_closed`, 503 `not_configured`, `not_ready`, `database_unavailable`, `auth_unavailable`, `busy`.
 
+### Documents (M13)
+
+Code: `documents.py`, `document_routes.py`, `payloads.py`, migration `0002`. All paths below start with `/api/v1/documents`; all need the token, and refuse an exam credential (403).
+JSON bodies (`Content-Type: application/json`), exact fields, no unknown ones. Times are ISO 8601 in UTC. Ids are lower-case UUIDs.
+
+**`base_version` is the `version` of the document**, never of an object, in the body (in the query for `DELETE`). Every accepted write makes it one higher and answers with the new one; a write on any other version is 409 `stale_base`
+with `head_version`, and nothing is written. **`Idempotency-Key`** (a header, 1 to 128 printable ASCII characters, one per thing the user wants made, the same on a retry) is required where the table says *key*. The first
+call answers 201, a repeat of the same request 200 with the thing as it is now (or 404 if it was deleted since), even though its `base_version` is old by then. A key used for another request is 409 `idempotency_key_reused`. Keys
+are remembered for a day (and at most the newest 2000).
+
+| Method and path | Request | Answer |
+| --- | --- | --- |
+| `GET` (no more path: the list) | query, all optional: `limit` 1-100 (20), `cursor`, `sort` `created` (default) or `updated`, `subject`, `favourite` `true`/`false`, `bin` `true`/`false` (default `false`; `true` lists only the bin), `updated_from` (inclusive), `updated_to` (exclusive): date and time with offset, `q`: part of a title, 1-100 characters | `{items: [Summary], next_cursor: string or null}` |
+| `POST` (no more path) *key* | `title`, `subject`, optional `language` (`en`), `words` (1-20000 characters, kept exactly), `words_language` (the document's) | Document |
+| `GET /{id}` | (also for a document in the bin) | Document |
+| `PATCH /{id}` | `base_version` and one or more of `title`, `subject`, `language`, `status`, `favourite` | Summary |
+| `POST /{id}/duplicate` *key* | `base_version` (of the original, which does not change), optional `title` (default: the title and ` copy`) | Document, the new one |
+| `POST /{id}/bin` | `base_version` | Summary |
+| `POST /{id}/restore` | `base_version` (out of the bin) | Summary |
+| `DELETE /{id}?base_version=N` | no body. Only from the bin: otherwise 409 `not_in_bin`. Gone for good, with words, objects and history | `{deleted: id}` |
+| `POST /{id}/words` *key* | `base_version`, `text` (1-20000), `language` | Document |
+| `POST /{id}/objects` *key* | `base_version`, `kind`, `payload`, optional `title` (0-200), `description` (0-2000), `spoken_names` (up to 10 of 1-100), `after`: an object's id, `null` for the first place, not sent for the last | Document and `object_id` |
+| `PATCH /{id}/objects/{object_id}` | `base_version` and one or more of `payload` (whole, of the same kind), `title`, `description`, `spoken_names` | Document |
+| `DELETE /{id}/objects/{object_id}?base_version=N` | no body | Document |
+| `POST /{id}/objects/order` | `base_version`, `ids`: every object of the document once, in the new order | Document |
+| `POST /{id}/undo`, `POST /{id}/redo` | `base_version`. 409 `nothing_to_undo`, `nothing_to_redo` | Document |
+| `GET /{id}/versions` | query: `limit` 1-100 (20), `before` (a number) | `{items: [Version], next_before: number or null}`, newest first |
+| `GET /{id}/versions/{number}` | | Version and `objects` |
+| `POST /{id}/versions/{number}/restore` | `base_version` | Document |
+
+    Summary  = {id, title, subject, language, status, favourite, mode, excerpt, object_count, version, created_at, updated_at, deleted_at}
+    Document = Summary + {words: [Words], objects: [Object], history: {number, can_undo, can_redo}}
+    Words    = {seq, text, language, received_at}
+    Object   = {id, kind, title, description, payload, spoken_names, position,
+                provenance: {transform, actor, sources: [{id, span: [start, end]}]}, validation: {state, verdict, checks: [{checker, verdict, detail, ...}]}}
+    Version  = {number, action, object_id, target, title, object_count, created_at}
+
+`subject`: `mathematics physics chemistry biology computer-science engineering music humanities geography`. `language`: `en ta hi te ml kn`. `status`: `draft ready needs-review`, the student's own label: it says nothing about
+whether anything was checked. `mode` is always `practice`. `excerpt`: the first 200 characters of the first words, or empty. `deleted_at`: when it was put in the bin, or null. `position` counts from 1. `action`: `created
+duplicated object_added object_changed object_removed objects_reordered undone redone restored`; `object_id` and `target` (the version that was restored or gone to) may be null. `title` of a Version: the document's title then.
+
+| `kind` | `payload` (exactly these fields, 32768 bytes of JSON at most) |
+| --- | --- |
+| `paragraph` | `text` (0-20000) |
+| `heading` | `text` (0-300), `level` 1-3 |
+| `list` | `ordered` boolean, `items` (up to 200 of 0-2000) |
+| `equation` | `latex` (1-5000), optional `variables`: up to 50 of `{symbol, meaning, unit?}` (0-300 each) |
+| `diagram` | `labels` (up to 100 of 0-300) |
+| `graph` | `x_label`, `y_label` (0-300), `points`: up to 1000 of `{x, y}` (0, or 1e-12 to 1e12 in size) |
+| `code` | `language` (0-300), `code` (0-20000) |
+| `music` | `notation` (0-300), `text` (0-20000) |
+| `label` | `text` (0-300) |
+
+Titles and spoken names are trimmed and may not hold control characters. Other text is kept as it is; a null character or half of a surrogate pair cannot be stored and is refused (422), never dropped.
+
+**Errors** besides those above: 404 `not_found`, word for word the same for an id that is another user's, unknown, misspelt or deleted; 409 `in_bin` for any write to a document in the bin but `restore` and `DELETE`; 422
+`validation_error` (`errors` as elsewhere; no value is quoted); 422 `limit_reached` with `limit` and `max`. Limits: 500 documents per user, bin included (`documents`); per document 200 objects (`objects`), 100 pieces of words
+and 200000 characters of them (`words`), 524288 bytes of objects (`bytes`); 1 MB per request (413).
+
+**Pages.** The order `created` never changes, so a document that exists throughout is listed exactly once whatever is written meanwhile. With `sort=updated` a document is never listed twice, but one that is changed while the
+pages are read moves to the front and can be missed; use it for "recent", first page only, or read again. Any accepted `PATCH` counts as an update, a favourite too. A cursor works only with the filters and the order it came from. The search
+compares titles only (not content), ignoring case; `%`, `_` and `\` are ordinary characters.
+
+**Words** are what the student gave, kept exactly and in order (`seq`). Nothing edits or deletes one, short of deleting the document: no endpoint, no privilege, and a trigger that refuses even a superuser who has not switched it off. `sources` of an object point into them:
+`id` is `seq`, `span` counts UTF-16 code units (JavaScript's `slice`), and the database checks that it lies inside.
+
+**Verdicts, transform classes, makers and sources belong to the server.** A new object has `validation {state: "not-validated", verdict: "unchecked", checks: []}`, `transform` null ("not classified"), `actor` `student`, no sources. `scribe_app`, the role
+all requests run as, has **no privilege to insert or update** the columns `validation_state`, `verdict`, `checks`, `transform`, `actor`, `source` and `air` (column grants of migration 0002), and a trigger puts the old values back should
+one ever be granted. M14 writes them as another role. Changing `payload`, `title` or `description` sets the validation back and drops a `T0` or `T1`; a `T2`, `T3` or `T4` and the maker stay, also through undo, restore and
+duplicate, which bring back **no verdict** for any object of the document: they are to be checked again. `state` is one of `consistent needs-review inconsistent not-validated`, `verdict` one of `verified consistent unchecked conflict invalid`, and the database
+refuses a pair that disagrees. In M13 nothing sets them.
+
+**History.** Every change of the objects (add, change, remove, reorder) makes one version: an immutable picture of all objects, taken by the database itself from the rows (the app supplies only the reason). Undo, redo and restore add a version
+too; none is ever rewritten. Undo goes back to the state before the one shown, redo goes forward again, with the same object ids; a new edit or a restore ends the redo (what was undone stays in the history and can be
+restored). **Not undone**, and not ending a redo: title, subject, language, status, favourite, the bin, words, verdicts. A restore can be undone. Kept per document: the newest 100 versions, and of those no more than 4 MB; older ones are dropped for good
+by the database when a new one is made, which is the only way a version goes while its document exists. So `can_undo` can become false with older states gone.
+
+**Ids and owners.** Every key is `(user_id, id)`, and a child refers to `(user_id, document_id)`. Foreign and unique keys are checked past row security; made this way, they compare only rows of one owner, so they tell nobody
+whether an id exists, and deleting a document can only reach its owner's rows. Deleting for good needs `deleted_at` (a restrictive policy).
+
+**Exams.** Documents are practice work: the column `mode` takes nothing but `practice` and the app cannot write it, and exam credentials are refused, so no exam answer lands here. `/api/v1` **cannot know that its user is sitting an
+exam** (a `/v1` sitting has no account), so it does not stop a candidate from opening their own documents on another screen. M15 must (docs/m12-plan.md).
+
 ### What holds one user's rows away from another
 
 1. **Tokens** (`tokens.py`, `jwks.py`): HS256 only with the secret, ES256 and RS256 (2048 bits or more) only with a key of the JWKS, chosen by key id and checked for type,
@@ -157,12 +240,12 @@ the host do to any of this. The **real tokens**, their claims and the JWKS were 
 2. **Transaction** (`db.py`): the service logs in as `scribe_app`, which owns nothing and belongs to no role, so there is nothing to `SET ROLE` to. It refuses (503) to run as
    a superuser, owner, `BYPASSRLS` role or member of any role. Each request is one transaction with `scribe.user_id` set for that transaction only, a fixed `search_path` and timeouts;
    a connection is rolled back and `DISCARD ALL`ed before its first use and whenever it goes back to the pool.
-3. **Row level security**, enabled and forced, `USING` and `WITH CHECK`, on every table of the schema `scribe`; column grants (the app cannot write ids, owners, versions, times
-   or `deleted_at`, and cannot delete); a trigger that keeps ids fixed and counts versions. No `SECURITY DEFINER` function.
+3. **Row level security**, enabled and forced, `USING` and `WITH CHECK`, on every table of the schema `scribe`; column grants (the app cannot change ids, owners, versions or times,
+   or close an account; it may delete documents in the bin, objects, idempotency keys and versions out of the window); a trigger that keeps ids fixed and counts versions. No `SECURITY DEFINER` function.
 4. **A catalog check** (`rls.gaps`), in the tests and in `/ready`, that reports a table without this, anything in the schema granted to anyone but the two roles, and any table outside it
    that the app can reach. New tables use `rls.owned_table`.
 
-Schema: `users` (id = the token's `sub`, display name, times, version, `deleted_at`) and `user_preferences` (one row per user). It is not in `public`, which Supabase's own API exposes.
+Schema: `users` (id = the token's `sub`, display name, times, version, `deleted_at`), `user_preferences` (one row per user), and from M13 `documents`, `document_words`, `objects`, `versions`, `idempotency_keys`. It is not in `public`, which Supabase's own API exposes.
 
 ### Limits
 
@@ -183,7 +266,8 @@ Schema: `users` (id = the token's `sub`, display name, times, version, `deleted_
 **PostgreSQL 18 only runs with `SCRIBE_TEST_PG18=1`;** every run without it ends by saying that 18 was not tested. Windows Smart App Control blocks the unsigned executables of 18.6 in the wheel (`WinError 4551`): asked for and blocked,
 those tests end in errors, not skips. A computer that sleeps during the run can make tests fail. `test_api_v1_supabase.py` runs the setup script, the migrations, `rls.gaps`, the attack list and `hosted_check` on the simulation of Supabase's roles, with attempts by `anon`,
 `authenticated` and `service_role`. `SCRIBE_TEST_PG16_BIN` and `SCRIBE_TEST_PG18_BIN` point them at other binaries. The attack list is `tests/rls_attacks.py`: it runs directly and through HTTP with a token,
-on the privileges as migrated and with every privilege opened so that only the policies stand, and once more on databases broken on purpose, where it must fail.
+on the privileges as migrated and with every privilege opened so that only the policies stand, and once more on databases broken on purpose, where it must fail. `test_api_v1_documents.py` is the document API on one shared
+database, a new user per test. The whole suite took 12 to 14 minutes here.
 
 ## Claude parse path (optional)
 

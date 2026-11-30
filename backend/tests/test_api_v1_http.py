@@ -191,7 +191,7 @@ def test_too_large(api):
 
 
 def test_unknown_paths_and_methods(api):
-    for path in ("/api/v1", "/api/v1/nope", "/api/v1/users", f"/api/v1/users/{B}", f"/api/v1/me/{B}", "/api/v1/documents"):
+    for path in ("/api/v1", "/api/v1/nope", "/api/v1/users", f"/api/v1/users/{B}", f"/api/v1/me/{B}", "/api/v1/nothing"):
         assert api.get(path, headers=bearer(A)).json()["code"] == "not_found"
     for verb in ("post", "put", "delete"):
         assert getattr(api, verb)("/api/v1/me", headers=bearer(A)).status_code == 405
