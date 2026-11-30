@@ -1,0 +1,120 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@xyflow/react/dist/style.css';
+@import 'katex/dist/katex.min.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --radius-sm: calc(var(--radius) * .6);
+  --radius-md: calc(var(--radius) * .8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+:root {
+  color-scheme: light;
+  --background: #f7f7f5;
+  --foreground: #20211f;
+  --card: #fff;
+  --card-foreground: #20211f;
+  --popover: #fff;
+  --popover-foreground: #20211f;
+  --primary: #4458d6;
+  --primary-foreground: #fff;
+  --secondary: #f0f1f4;
+  --secondary-foreground: #41434a;
+  --muted: #f0f1f2;
+  --muted-foreground: #767a84;
+  --accent: #eef0ff;
+  --accent-foreground: #394cc0;
+  --destructive: #c74747;
+  --border: #e7e8e7;
+  --input: #e3e5e7;
+  --ring: #7e8be8;
+  --chart-1: #5267dc;
+  --chart-2: #72a893;
+  --chart-3: #d9a767;
+  --chart-4: #a577a6;
+  --sidebar: #f5f5f3;
+  --sidebar-foreground: #45474c;
+  --radius: .75rem;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #171817;
+  --foreground: #f1f1ee;
+  --card: #1e201f;
+  --card-foreground: #f1f1ee;
+  --popover: #222422;
+  --popover-foreground: #f1f1ee;
+  --primary: #8290f0;
+  --primary-foreground: #111320;
+  --secondary: #2b2d2c;
+  --secondary-foreground: #e1e2df;
+  --muted: #292b2a;
+  --muted-foreground: #a2a49e;
+  --accent: #272b42;
+  --accent-foreground: #bdc5ff;
+  --destructive: #f07878;
+  --border: #343735;
+  --input: #393c3a;
+  --ring: #7987e4;
+  --chart-1: #8290f0;
+  --chart-2: #81bea5;
+  --chart-3: #e0b372;
+  --chart-4: #bd8ebe;
+  --sidebar: #1c1e1d;
+  --sidebar-foreground: #d7d8d3;
+}
+
+@layer base {
+  * { @apply border-border outline-ring/40; }
+  html { scroll-behavior: smooth; }
+  body { @apply bg-background text-foreground; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif; }
+  button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+}
+
+.scribe-shell { min-height: 100vh; }
+.scribe-sidebar { background: var(--sidebar); border-color: var(--border); }
+.scribe-panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
+.scribe-kicker { font-size: 10px; line-height: 1.4; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; color: var(--muted-foreground); }
+.scribe-select { appearance: none; border: 1px solid var(--border); border-radius: 9px; background-color: var(--card); color: var(--foreground); padding: 9px 30px 9px 11px; font-size: 13px; }
+.scribe-textarea { resize: vertical; width: 100%; border: 0; background: transparent; color: var(--foreground); outline: none; }
+.scribe-textarea::placeholder { color: #a2a5ab; }
+.scribe-scrollbar { scrollbar-width: thin; scrollbar-color: #d8dade transparent; }
+.dark .scribe-scrollbar { scrollbar-color: #4c504e transparent; }
+.katex { font-size: 1.2em; }
+.react-flow__node { border-radius: 12px; }
+.react-flow__controls button { background: var(--card); color: var(--foreground); border-color: var(--border); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

@@ -1,0 +1,72 @@
+# M12+ plan: the v0 frontend on a real backend, and the guided demo
+
+Source: the owner's "Master backend engineering" prompt (2026-11-30) and `project(1).zip` (a v0 export), imported
+unchanged as `frontend/` (Next.js 16, React 19, Tailwind 4; type-checks clean, builds 20 pages). The prompt asks to
+inspect first; this file is that audit. Nothing below is built unless it says so.
+
+## What exists
+
+- `frontend/`: the new UI. **No backend, no auth, no persistence.** All data comes from `lib/mock-data`, seven services in
+  `lib/mock-services` and component state. `next.config.mjs` ignores type errors at build (to be turned off).
+- `backend/`: FastAPI (M9-M11). Exports (real Word equations, PDF), signed exams, SymPy checks, the Claude parse path. SQLite,
+  under `/v1`. No accounts.
+- `web/`: the M1-M11 app. Its TypeScript core is the only working knowledge compiler (maths, physics, music, code, writing).
+- `supabase/migrations/001_init.sql`: the trust-layer schema, never applied to a hosted database.
+
+## Feature map
+
+| Feature | Frontend today | What it needs |
+| --- | --- | --- |
+| Authentication | None. "Sign in" links straight to `/app`; profile is hardcoded ("Avery Morgan") | Sign-in page, session, token on every call |
+| Documents | `documents-library`, `dashboard`: local state, unsaved. `document/[id]` falls back to the first sample for any unknown id | CRUD, duplicate, favourite, filters on real dates, 404 |
+| Versions / undo / history | Modal with sample versions; Undo, Redo, Compare and Restore only show a toast | Versions, restore, undo |
+| Compiler | `create-workspace`: timed fake stages, always the projectile sample whatever is typed | `compiler/compile`; stages only if real |
+| Object editing | `ObjectEditor`: any command gives the same hardcoded result | `objects/{id}/edit` with a version check |
+| Semantic Lock | Toggle and buttons show notices; hardcoded before/after | Original kept, transformations, accept/reject/restore |
+| Ambiguity | One hardcoded question | Real questions, saved answers |
+| Validation | Hardcoded findings ("2 of 3 checks") | Deterministic checks with honest limits |
+| Subjects (9 pages) | Hardcoded examples | Stay as labelled examples; link to the workspace |
+| Languages (6) | Selects that do nothing | Stored; Tamil input works in maths and physics only; the rest needs a provider |
+| Voice | Simulator inserting a fixed sentence | Browser speech where present; otherwise say so |
+| Oral defence | Keyword feedback, unsaved | Sessions, questions from the document's concepts, evidence, no score |
+| Knowledge graph | Hardcoded. **Bug:** the related-concept button "Rate of change" selects an id that does not exist and crashes the page | Persisted nodes, edges, evidence; edit and delete |
+| Exam | Local timer and answers; hint in Practice; "simulate submission" | Server timer, modes enforced by the server, explicit completion |
+| Export | "Preview only" | The existing DOCX/PDF service, private files, job status |
+| Settings | Local, unsaved except theme | Preferences API |
+| Guided demo | None | New (below) |
+| Analytics | `@vercel/analytics` runs in production without consent | Off unless consented |
+
+## Proposed decisions (the owner may change any)
+
+1. **Both frontends stay.** `frontend/` becomes the product; `web/` stays as the offline and signed-exam reference, with its tests.
+2. **One backend.** `/api/v1` is added to the existing FastAPI app; `/v1` and its guards are untouched.
+3. **Compiler without an AI key.** The tested TypeScript core is bundled and run by the backend in a Node worker, so
+   maths, physics, code, music and writing compile for real. An AI provider is optional behind one interface. Words neither can
+   read are kept as text, marked unread; no sample is substituted. Anything an AI wrote is labelled and never Verified.
+   The UI's four states map from verdicts: verified and consistent -> "consistent" (with the exact word shown), conflict and
+   invalid -> "inconsistent", unchecked -> "not-validated"; "needs-review" is an open question, warning or unread text.
+4. **Database.** PostgreSQL, SQLAlchemy 2, Alembic, RLS on every user table, tested on a real Postgres engine. Every request runs as
+   a non-owner role with the user's id set, so RLS applies to the API too. UUID keys, versions, soft delete.
+5. **Auth.** Supabase Auth JWTs, verified by the backend. Without a Supabase project, an explicit development sign-in (off by
+   default, refused in production) issues tokens of the same shape.
+6. **Exam modes.** The three UI modes map to scribe, practice and assessment of the existing policy matrix, checked on the server.
+   Nothing submits by itself. Assessment calls never reach an AI provider.
+7. **Guided demo.** Deterministic, works with the backend stopped, ten steps and a final one, labelled as a demonstration.
+
+## Milestones (a commit after each; agents per CLAUDE.md)
+
+| | What | Agent | Done when |
+| --- | --- | --- | --- |
+| M12 | Postgres schema, Alembic, RLS, auth, users, preferences | core-architect | RLS attack tests pass on real Postgres |
+| M13 | Documents, versions, objects API; API client; sign-in; dashboard, library, settings connected | core-architect, then demo-builder | Create, edit, reload and find it again in a browser |
+| M14 | Compiler worker, object editing, Semantic Lock, ambiguity, validation, provenance; create workspace connected | core-architect | Every seeded example compiles and checks; unread words kept |
+| M15 | Oral defence, knowledge graph, exam, exports, voice; pages connected | core-architect (exam), demo-builder | Mode separation tests; a real DOCX and PDF downloaded |
+| M16 | Guided demo | demo-builder | Keyboard, screen-reader structure, reduced motion, backend stopped |
+| M17 | Accessibility audit, full run, deployment docs, status table | demo-builder, test-runner | Prompt Part 20 checked item by item |
+
+M16 depends on nothing and can run in parallel with M12.
+
+## Needs from the owner
+
+- A Supabase project (URL, anon key, database URL) before anything can be called tested on Supabase. Until then: local Postgres.
+- Optional: an AI provider key. Docker is installed but its engine was not running at audit time; an embedded Postgres can be used instead.
