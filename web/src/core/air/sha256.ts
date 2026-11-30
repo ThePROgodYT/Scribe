@@ -12,8 +12,9 @@ const K = new Uint32Array([
   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ]);
 
-export function sha256(text: string): string {
-  const msg = new TextEncoder().encode(text);
+export const sha256 = (text: string): string => sha256Bytes(new TextEncoder().encode(text));
+
+export function sha256Bytes(msg: Uint8Array): string {
   const bitLen = msg.length * 8;
   const padLen = (((msg.length + 9 + 63) >> 6) << 6);
   const buf = new Uint8Array(padLen);

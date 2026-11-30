@@ -62,7 +62,8 @@ make sql-test      # optional: the Supabase migration on in-process Postgres (PG
 | M8 Demo 5 Writing (self-correction, headings/paragraphs/list from your words, simulated polish with a claim-diff meaning lock, held T3 changes, a 150-word cut plan you approve cut by cut, Markdown + HTML export) | Built, with parser golden and false-positive tests, a 50-pair claim-diff mutation table (each pair both ways), random (fuzz) checks, grounding-forgery tests in both exam modes a UI click-through in all three modes and a run of the whole demo script in headless Edge (practice and scribe). Polish is a **simulator with fixed rules, not an AI model**; the claim diff is a word-level heuristic |
 | M9 Exam flow + exports (examiner console stub, candidate view, session clock with compensatory time, locked exam sessions, integrity events, hash-chained answer bundle and verifier, answer script / transcript / report, LaTeX, HTML, Markdown and AIR JSON in the browser, DOCX and PDF through the export service, scripted exam demo) | Built and tested: 1171 vitest tests and 147 pytest tests, plus a run in headless Edge (all 5 demos in all 3 modes with their full scripts, the whole exam script, 90 real exports opened and checked, with real Word equations and figures in DOCX and PDF). The QR code on the answer script is **not** built |
 | Backend: export service (FastAPI + Pandoc + Typst: DOCX with real equations, PDF) | Built and tested (see `backend/README.md`) |
-| M10 Backend trust layer (SQLite behind a repository with append-only and exam-guard triggers, Python ports of the hash chains, policy and exam clock checked against shared vectors, Ed25519 policy tokens, SymPy checks in killable workers, signed record) | Built and tested; **no page uses it yet** (M11). The server checks citations, not full grounding (see `backend/README.md`) |
+| M10 Backend trust layer (SQLite behind a repository with append-only and exam-guard triggers, Python ports of the hash chains, policy and exam clock checked against shared vectors, Ed25519 policy tokens, SymPy checks in killable workers, signed record) | Built and tested; used by the exam pages since M11 part A (signed sittings). The server checks citations, not full grounding (see `backend/README.md`) |
+| M11 part A: signed sittings (the exam pages on the M10 backend: choice at creation, per-question outbox with verified answers, server-first examiner actions and submission, signed record checked in the browser and compared with the local copy). The unsigned offline path is the default and unchanged | Built and tested: unit tests against a stand-in server, UI click-throughs, an opt-in end-to-end test on a real server (five subjects, both exam modes) and one run in headless Edge |
 | Supabase migration (`supabase/migrations/001_init.sql`) | Written; tested on in-process Postgres 17.5 (PGlite) with a stand-in auth schema; never applied to a real Supabase |
 
 ### What is real vs stubbed right now
@@ -87,8 +88,8 @@ make sql-test      # optional: the Supabase migration on in-process Postgres (PG
   authority, server-held clock, append-only storage refused by the database itself, SymPy verdicts with a hard 2 s budget, a signed record the
   TypeScript verifier accepts. **Not established by the server:** that an answer is what the words compile to (the compiler runs only in the
   client), or that the ledger holds what was really said. **Stand-in:** the examiner is whoever holds `SCRIBE_EXAMINER_SECRET`.
-- **Not built yet:** the web app talking to the M10 backend (exams in the page still run offline, unsigned), examiner accounts, the Claude parse
-  path, and a QR code on the answer script (see M9 below).
+- **Signed sittings (M11 part A), real:** see "Signed sittings" below. **Not built:** coming back to a signed sitting after the page is closed.
+- **Not built yet:** the SymPy checks called from the page, examiner accounts, the Claude parse path, and a QR code on the answer script (see M9 below).
 
 ### What grounding guarantees in scribe and assessment modes
 
@@ -270,6 +271,16 @@ It is a sample, not a proof of equivalence.
 - The HTML print page has not been opened in a printer. The Export panel (M9) makes a PDF of the three views through the export service.
 
 
+## Offline use
+
+After the first visit to a production build (`npm run build`, then `npm run preview`, or any HTTPS deployment at the site root) the app opens
+with no network. A hand-written service worker (`web/src/pwa/`, built by `web/pwa-plugin.ts`) caches the app shell only: HTML, JS, CSS, KaTeX
+woff2 fonts, manifest and icons. It handles same-origin GETs for those files and page navigations. It never touches `/v1/*`, POSTs, other
+origins or requests with `Authorization` or `X-Scribe-*` headers, so no student content is cached. It is not registered in dev or tests.
+A new version starts only when every SCRIBE tab is closed, so an update cannot interrupt a sitting. The status line says "Ready to work offline"
+only when the full cache is confirmed. **A sitting is not saved:** closing the page still loses it. Checked in headless Edge with the server
+stopped, and with failed and successful updates; not tried in other browsers.
+
 ## Exam flow and exports (M9)
 
 ### Export service (optional, for Word and PDF only)
@@ -288,8 +299,8 @@ cd web && VITE_SCRIBE_API=http://127.0.0.1:8765 npm run dev     # set SCRIBE_COR
 
 Before any content is sent the page calls `/v1/health` and checks that the answer has SCRIBE's shape (`status: "ok"`, a pandoc version, typst).
 If something else answers, or nothing does, nothing is sent, and the page says so and that everything else works offline. The service's
-problem+json `detail` is shown as it is. LaTeX, HTML, Markdown and AIR JSON are made in the browser and never need the service; exam sessions
-never need it either.
+problem+json `detail` is shown as it is. LaTeX, HTML, Markdown and AIR JSON are made in the browser and never need the service; unsigned exam
+sessions never need it either; a signed sitting does.
 
 ### Exam script (about 3 minutes: "Exam" in the left rail, then "Scripted demo" and "Play next step", or Alt+Enter)
 
@@ -314,19 +325,62 @@ After hand-in the examiner downloads the answer script, the original-intent tran
 PDF) and the bundle JSON, and can verify any bundle file. The bundle is **hash-chained, not signed**; the notice inside it says what that does and
 does not show.
 
+### Signed sittings (M11 part A)
+
+In the examiner console, before the start, "How this sitting is recorded" offers **Unsigned (offline)**, the default, which asks no server for anything,
+and **Signed (server)**. The scripted demo is always unsigned. For a signed sitting start the service with a secret and tell the page where it is:
+
+```bash
+cd backend && SCRIBE_EXAMINER_SECRET=<16 characters or more> .venv/Scripts/python -m uvicorn app.main:app --host 127.0.0.1 --port 8765
+cd web && VITE_SCRIBE_API=http://127.0.0.1:8765 npm run dev
+```
+
+- **Before anything is sent** the page checks `/v1/health` and `/v1/keys`: SCRIBE's shape, an Ed25519 key, and the key the examiner pinned if one was pasted.
+  The same check runs again before every use of the secret and after every loss of the network. Another program or another key: it says so and sends
+  nothing more. The address must be https, or this machine; redirects are not followed.
+- **The examiner's secret** is typed into an uncontrolled field, sent in one header of one call, and kept nowhere. Handing over to the candidate drops the
+  examiner's token; the console asks for the secret again. Issuing a token replaces the earlier one of that role, which the page says.
+- **Mirroring:** the page still compiles and runs the full grounding check. Each utterance and each group of changes (undo and redo too) goes to the server in
+  order, one at a time per question, with a stable idempotency key. Every answer is recomputed (chain, hashes, content). An answer that is not what was sent,
+  or a refusal for good, stops that question: "out of step with the signed record", in words, with everything kept on the device.
+- **Network loss:** input stays open, the page says so, and the queue is sent when the server is back (1 to 30 s between tries). The server stamps words when they
+  arrive. Words that arrive after it closed go to its late record, not the answer, and the question is out of step.
+- **The server decides** state and time: examiner actions are applied here only after it accepted them (a lost answer is found out, not assumed), and the local clock
+  follows its count. Input is closed when either side says so. Nothing submits by itself.
+- **Handing in** waits for the queue. With anything unsent or out of step it is refused and lists exactly the words that would be missing; going on is a separate choice
+  ("submit without them", or the button). Then the server's request and confirm. Voice also has "server status".
+- **After sign-off** the server's signed record is downloaded and checked in the browser (digest, Ed25519 signature, chains, the sign-off receipt, the answer derived
+  again) and compared with the local copy; differences are named. A key fetched from the same server is labelled as proving little. `withheld: []` in the record is
+  shown as "Not determined by the server", beside what this device worked out. The answer script, transcript and report say that they are not signed and how they stand
+  to the signed record. Session logs, times and hashes are not compared: they differ by design.
+- **Try it for real (opt-in test):** with a throwaway server running, `SCRIBE_E2E_URL=http://127.0.0.1:8765 SCRIBE_E2E_SECRET=... npx vitest run src/core/exam/signed/e2e`.
+
+**Known weaknesses of signed sittings**
+
+- Closing or reloading the page loses the sitting here (there is a warning). The server's session goes on and cannot be rejoined; it is never submitted.
+- A question that went out of step, for whatever reason, is not mirrored again in that sitting. So one late arrival during a pause costs the question its signed continuation.
+- A server restarted with the same key and the same store is treated as the same server: the page cannot tell it from a lost connection. Another key or another store stops it.
+- The server does not recompile the answer. Someone who changes the program in the browser can send words that were not said; the signature does not cover that.
+- The candidate's token is in page memory and goes to whatever answers at the address with the right shape; only the signatures tell servers apart, and only if the key was pinned.
+  Use https for anything but this machine.
+- Browser events (focus, network) are reported at least once; each carries a number, so a repeated one can be recognised. The server's log has no navigation or read-back commands.
+- Browsers without Ed25519 in WebCrypto cannot check signatures; the page then says "NOT checked".
+- A browser may offer to remember the typed secret; that is outside the page.
+- The server refuses labels over 500 characters, so the undo of a change whose label is almost that long would put the question out of step.
+
 ### Real vs stubbed (M9)
 
 - **Real:** the session state machine and clock (monotonic: a clock change cannot add or remove time), compensatory time, the exam lock on every engine
   and store, the hash-chained session log, the refused-attempt record, the bundle builder and verifier, per-subject exports, SVG figures turned into PNG
   by the browser's canvas (the text description is kept when the canvas cannot draw), real Word equations and PDF through Pandoc and Typst.
-- **Stubbed:** examiner login and the signed policy token (names are typed, not authenticated, and anyone holding the device can press any button);
-  persistence (closing the page loses the session; there is a warning).
+- **Stubbed:** examiner login (in an unsigned sitting names are typed, not authenticated, and anyone holding the device can press any button; in a
+  signed one the examiner is whoever has the secret); persistence (closing the page loses the session; there is a warning).
 - **Not built:** the QR code on the answer script. No encoder was shipped because it could not be checked against an independent one here; the hash is
   printed in full instead.
 
 ### Known weaknesses (M9)
 
-- The exam lock stops every path through the program's API; it cannot stop someone who edits the program in the browser. That needs the page to use the signed backend (M10, not wired yet).
+- The exam lock stops every path through the program's API; it cannot stop someone who edits the program in the browser. A signed sitting (below) puts the mode, the clock, the state and the op rules on the server; the full grounding check still runs only in the page.
 - Integrity events are what the browser reports: window blur and focus, page hidden, offline and online, and a change of input source for words typed or
   spoken in the app. A keyboard dictation tool outside the page cannot be seen. In headless Edge a real tab switch was logged as "lost focus", but
   "regained" needs the page to be both visible and focused and headless Edge never reported focus back, so that half was only tested with synthetic events.

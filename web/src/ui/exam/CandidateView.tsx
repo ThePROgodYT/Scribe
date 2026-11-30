@@ -7,7 +7,9 @@ import { formatDuration } from '../../core/exam';
 import type { Result } from '../../core/engine';
 import { parseExportCommand } from '../exports/formats';
 import { answerBlocks } from '../exports/subjectDoc';
+import { signedOf } from '../../core/exam/signed';
 import { DocView } from './DocView';
+import { MissingList, SignedBanner } from './SignedViews';
 import { micAvailable, startMic } from './examMic';
 
 export type Announce = (r: { say: string; politeness: 'polite' | 'assertive'; lang?: string }) => void;
@@ -31,6 +33,8 @@ type Line = { id: number; who: 'you' | 'scribe'; text: string; error?: boolean }
 
 export function CandidateView({ s, announce, lang, onCallExaminer }: { s: ExamSession; announce: Announce; lang: string; onCallExaminer: () => void }) {
   const [, force] = useReducer((x: number) => x + 1, 0);
+  const signed = signedOf(s);
+  const [busy, setBusy] = useState(false);
   const state = s.state;
   const q = s.currentQuestion;
   const started = state !== 'draft' && state !== 'questions_approved';
@@ -53,15 +57,25 @@ export function CandidateView({ s, announce, lang, onCallExaminer }: { s: ExamSe
     return s.engine().store.subscribe(force);
   }, [s, qid]);
   useEffect(() => s.subscribe(() => force()), [s]);
+  // what the server's side says is announced by the stage; here it stays readable
+  useEffect(() => signed?.subscribe((e) => {
+    if (e.say) push('scribe', e.say, e.politeness === 'assertive');
+    force();
+  }), [signed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // focus follows the view: the heading when the state changes, the confirmation when it opens
   useEffect(() => {
     headRef.current?.focus();
   }, [state]);
   const confirming = s.awaitingSubmitConfirm;
+  const offer = signed?.offer;
+  const offerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (confirming) confirmRef.current?.focus();
   }, [confirming]);
+  useEffect(() => {
+    if (offer) offerRef.current?.focus();
+  }, [offer]);
   useEffect(() => () => mic?.(), [mic]);
 
   const push = (who: Line['who'], t: string, error = false) => setLines((l) => [...l.slice(-30), { id: ++counter.current, who, text: t, error }]);
@@ -80,7 +94,13 @@ export function CandidateView({ s, announce, lang, onCallExaminer }: { s: ExamSe
       show({ say: 'Files are made by the examiner after you have handed in. Nothing can be exported during the exam.', politeness: 'polite' });
       return;
     }
-    show(s.handle(input, { asCommand: o.command ?? asCommand, layer: o.layer ?? 'L1', source: o.source ?? 'keyboard text' }));
+    const opts = { asCommand: o.command ?? asCommand, layer: o.layer ?? ('L1' as const), source: o.source ?? 'keyboard text' };
+    const r = signed ? signed.handle(input, opts) : s.handle(input, opts);
+    if (!(r instanceof Promise)) return show(r);
+    // only submission waits for the server; nothing else does
+    setBusy(true);
+    announce({ say: 'Asking the server.', politeness: 'polite' });
+    r.then(show, (e: Error) => show({ say: e.message, politeness: 'assertive' })).finally(() => setBusy(false));
   };
 
   const submitText = (e?: React.FormEvent) => {
@@ -108,12 +128,15 @@ export function CandidateView({ s, announce, lang, onCallExaminer }: { s: ExamSe
   const held = started && q ? nodes.filter((n) => s.engine().store.withheld(n.id)).length : 0;
   const shown = nodes.filter((n) => !s.engine().store.withheld(n.id));
   const blocks = answerBlocks(shown.filter((n) => n.parent === null), shown);
+  const closedHere = signed && q ? s.engine().store.closedReason() : undefined;
   const pending = shown.find((n) => (n.payload as { pending?: unknown })?.pending);
 
   return (
     <section className="candidate" aria-labelledby="cand-h">
       <h2 id="cand-h" ref={headRef} tabIndex={-1}>Candidate view: {s.paper().title}</h2>
       <p className="exam-status"><StateBadge state={state} /> <span className="fine">Mode: {s.mode}. No feedback, no hints, nothing is submitted automatically.</span></p>
+
+      {signed && <SignedBanner x={signed} />}
 
       <div className="exam-timer" role="group" aria-label="Time">
         <p className="timer-text" id="timer-text">{showTimer ? <>Time left: <strong>{timerText}</strong></> : 'The timer is hidden. Press “Time left” to hear it. Warnings are still announced.'}</p>
@@ -174,6 +197,7 @@ export function CandidateView({ s, announce, lang, onCallExaminer }: { s: ExamSe
             }}
             placeholder={asCommand ? 'e.g. next question · read my answer · how much time is left · submit' : 'Say or type your answer. Start with “Scribe,” for a command.'}
           />
+          {open && signed && closedHere && <p className="fine" role="status">Input is closed. {closedHere} Words you add are refused and kept as late attempts outside your answer.</p>}
           {!open && <p className="fine">Input is closed. {state === 'paused' ? 'The exam is paused.' : 'Time is up.'} Words you add are refused and kept as late attempts outside your answer.</p>}
           <div className="dict-btns">
             <button type="submit" className="primary">{asCommand ? 'Run command' : 'Add to my answer'}</button>
@@ -202,18 +226,33 @@ export function CandidateView({ s, announce, lang, onCallExaminer }: { s: ExamSe
         </section>
       )}
 
+      {offer && !confirming && (open || state === 'time_up') && (
+        <div className="confirm-box" role="alertdialog" aria-labelledby="offer-h" aria-describedby="offer-d" ref={offerRef} tabIndex={-1}>
+          <h3 id="offer-h">Not everything has reached the signed record</h3>
+          <div id="offer-d">
+            <p>Nothing has been handed in. If you hand in now, this would stay on this device and would not be in the signed answer:</p>
+            <MissingList missing={[...offer]} />
+          </div>
+          <div className="exam-btns">
+            <button type="button" className="primary" disabled={busy} onClick={() => signed!.clearOffer()}>Go back and wait</button>
+            <button type="button" disabled={busy} onClick={() => send('submit without them', { command: true, quiet: true })}>Hand in without these</button>
+          </div>
+        </div>
+      )}
       {(open || state === 'time_up') && !confirming && (
         <div className="exam-btns">
-          <button type="button" className="primary" onClick={() => send('submit', { command: true, quiet: true })}>Submit my answers</button>
+          <button type="button" className="primary" disabled={busy} onClick={() => send('submit', { command: true, quiet: true })}>Submit my answers</button>
+          {busy && <span role="status">Asking the server…</span>}
         </div>
       )}
       {confirming && (
         <div className="confirm-box" role="alertdialog" aria-labelledby="confirm-h" aria-describedby="confirm-d" ref={confirmRef} tabIndex={-1}>
           <h3 id="confirm-h">Hand in your answers?</h3>
           <p id="confirm-d">Nothing has been handed in yet. After you confirm, nothing can be changed. You can also say “confirm submit” or “cancel”.</p>
+          {signed && signed.missing().length > 0 && <><p>This will not be in the signed answer:</p><MissingList missing={signed.missing()} /></>}
           <div className="exam-btns">
-            <button type="button" className="primary" onClick={() => send('confirm submit', { command: true, quiet: true })}>Confirm: hand in</button>
-            <button type="button" onClick={() => send('cancel', { command: true, quiet: true })}>Cancel: keep writing</button>
+            <button type="button" className="primary" disabled={busy} onClick={() => send('confirm submit', { command: true, quiet: true })}>Confirm: hand in</button>
+            <button type="button" disabled={busy} onClick={() => send('cancel', { command: true, quiet: true })}>Cancel: keep writing</button>
           </div>
         </div>
       )}

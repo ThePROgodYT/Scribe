@@ -30,7 +30,7 @@ export interface ChangeSummary {
 const GENESIS = '0'.repeat(64);
 
 /** Hash of EVERYTHING recorded about an op (all fields except the hash itself). */
-function opHash(op: Omit<Op, 'hash'>): string {
+export function opHash(op: Omit<Op, 'hash'>): string {
   const { hash: _drop, ...rest } = op as Op;
   return sha256(canonical(rest));
 }

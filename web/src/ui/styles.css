@@ -354,6 +354,9 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; paddi
 .exam-banner-strong { border-color: var(--conflict); background: var(--conflict-bg); font-weight: 600; }
 .exam-timer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .timer-text { margin: 0; font-size: 18px; }
+.signed-banner p { margin: 0 0 4px; }
+.signed-check, .missing-list { overflow-wrap: anywhere; }
+.secret-form { display: flex; flex-direction: column; gap: 10px; }
 .exam-btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .qnav { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .qnav button { width: 100%; text-align: left; }
@@ -363,7 +366,7 @@ textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; paddi
 .confirm-box { border: 3px solid var(--accent); }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
 .field.wide { flex: 1 1 100%; }
-.field input[type='text'], .field input[type='number'], .field select { min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 16px; font-weight: 400; }
+.field input[type='text'], .field input[type='password'], .field input[type='number'], .field select { min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 16px; font-weight: 400; }
 .field-row, .exq-edit, .paper-form, .exq-add { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
 .exq-list, .int-list, .late-list, .demo-log { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .int-list, .late-list, .demo-log { font-size: 14px; }

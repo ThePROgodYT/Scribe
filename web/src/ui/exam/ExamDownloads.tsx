@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { ExamSession, verifyBundle } from '../../core/exam';
 import type { ExportDoc } from '../../core/doc';
+import { signedOf, signingStatement } from '../../core/exam/signed';
 import { checkHealth } from '../exports/backend';
 import { runExport } from '../exports/exportRun';
 import { FORMAT_LABEL, jsonFile, saveFile } from '../exports/formats';
@@ -51,10 +52,12 @@ export function ExamDownloads({ s, announce, onBundleSaved }: { s: ExamSession; 
   const [busy, setBusy] = useState(false);
   const [service, setService] = useState<string>('');
   const bundle = s.bundle();
+  const signed = signedOf(s);
+  const signing = signed && signingStatement(signed);
   const docs: { id: string; label: string; doc: ExportDoc }[] = [
-    { id: 'script', label: 'Answer script', doc: answerScriptDoc(bundle) },
-    { id: 'transcript', label: 'Original-intent transcript', doc: transcriptDoc(bundle) },
-    { id: 'report', label: 'Transformation report', doc: reportDoc(bundle) },
+    { id: 'script', label: 'Answer script', doc: answerScriptDoc(bundle, signing) },
+    { id: 'transcript', label: 'Original-intent transcript', doc: transcriptDoc(bundle, signing) },
+    { id: 'report', label: 'Transformation report', doc: reportDoc(bundle, signing) },
   ];
   const tell = (ok: boolean, text: string) => {
     setMsg({ ok, text });
@@ -64,6 +67,7 @@ export function ExamDownloads({ s, announce, onBundleSaved }: { s: ExamSession; 
     <section aria-labelledby="dl-h" className="downloads">
       <h3 id="dl-h">Downloads for the examiner</h3>
       <p className="fine"><strong>Status: {bundle.status}.</strong> Verification hash (SHA-256): <code className="hash-full">{bundle.verificationHash}</code>. There is no QR code (no QR encoder here could be checked against an independent one). {bundle.notice}</p>
+      {signing && <p className="fine"><strong>Signing:</strong> {signing} It is printed in each document below. The signed file is the server’s record, above; these files and the bundle are not signed.</p>}
       <table className="var-table">
         <caption className="sr-only">Documents and formats</caption>
         <thead><tr><th scope="col">Document</th>{DOC_FORMATS.map((f) => <th key={f} scope="col">{FORMAT_LABEL[f]}</th>)}</tr></thead>

@@ -8,6 +8,9 @@
 //    can never submit. Only submit request + confirm, both by the candidate, can.
 //  - Examiner actions take the examiner's name. Nothing here authenticates it: the
 //    signed policy token of the backend is the place for that.
+//  - In a SIGNED sitting (exam/signed) an `authority` is given: examiner actions and submission are refused
+//    here unless the server has accepted them first, only the server can end the writing time, and input is
+//    closed when either side says so. Without an authority nothing about the sitting changes.
 
 import { canonical, clone, deepFreeze } from '../air/canonical';
 import { ledgerFault } from '../air/ledger';
@@ -46,9 +49,18 @@ interface Slot {
   engine: Engine;
 }
 
+/** A signed sitting: the server decides, this session follows. Given at creation and never removed. */
+export interface ServerAuthority {
+  /** Why the server's side is closed for words, or undefined while it is open. */
+  readonly closed: () => string | undefined;
+  /** True only while something the server has accepted is being applied here. */
+  readonly applying: () => boolean;
+}
+
 export interface ExamOptions {
   modules: Record<string, SubjectModule>;
   clock?: ExamClock;
+  authority?: ServerAuthority;
 }
 
 export interface HandleOpts {
@@ -65,6 +77,7 @@ export class ExamSession {
   #log = new SessionLog();
   #clock: ExamClock;
   #modules: Record<string, SubjectModule>;
+  #authority?: ServerAuthority;
   #origin: number;
   #lastMono = -Infinity;
   #drift?: { wall: number; mono: number };
@@ -81,6 +94,7 @@ export class ExamSession {
   constructor(paper: PaperInput, opts: ExamOptions) {
     this.#modules = { ...opts.modules };
     this.#clock = opts.clock ?? systemClock;
+    this.#authority = opts.authority && Object.freeze({ ...opts.authority });
     this.#origin = this.#mono();
     this.#meta = this.#checkMeta({ title: paper.title, examiningBody: paper.examiningBody, mode: paper.mode, baseMinutes: paper.baseMinutes, override: paper.compensatoryMinutes });
     this.#write('created', 'system', { ...this.#metaRecord() });
@@ -331,12 +345,7 @@ export class ExamSession {
     if (this.#state !== 'live') return;
     const left = this.#remaining();
     if (left <= 0) {
-      this.#stopClock();
-      this.#usedMs = this.#totalMs();
-      this.#state = 'time_up';
-      this.#dropPending('time up');
-      const entry = this.#write('time_up', 'system', { submitted: false });
-      this.#emit({ type: 'time_up', say: 'Time is up. Input is closed. Nothing has been submitted. Say submit when you are ready.', entry });
+      if (!this.#authority) this.#timeUp(); // in a signed sitting input is closed (see #closed) and the server is asked
       return;
     }
     const due = [...[10, 5, 1].map((m) => [String(m), m * 60000] as const), ['half', this.#half] as const].filter(([k, ms]) => left <= ms && (k === 'half' || ms < this.#totalMs()) && !this.#warned.has(k));
@@ -345,6 +354,21 @@ export class ExamSession {
     const onlyHalf = due.every(([k]) => k === 'half');
     const entry = this.#write('time_warning', 'system', { thresholds: due.map(([k]) => k), remainingMs: left });
     this.#emit({ type: 'time_warning', say: `${onlyHalf ? 'Half of your time has gone. ' : ''}${formatDuration(left)} left.`, entry });
+  }
+
+  /** Signed sittings: the server has ended the writing time. */
+  endTime(): void {
+    this.#accepted('Ending the writing time');
+    this.tick();
+    if (this.#state === 'live') this.#timeUp();
+  }
+  #timeUp() {
+    this.#stopClock();
+    this.#usedMs = this.#totalMs();
+    this.#state = 'time_up';
+    this.#dropPending('time up');
+    const entry = this.#write('time_up', 'system', { submitted: false });
+    this.#emit({ type: 'time_up', say: 'Time is up. Input is closed. Nothing has been submitted. Say submit when you are ready.', entry });
   }
 
   // ------------------------------------------------------------------ candidate: navigation
@@ -376,6 +400,7 @@ export class ExamSession {
   // ------------------------------------------------------------------ candidate: submission (two steps)
   requestSubmit(): Result {
     return this.#candidate(() => {
+      this.#accepted('Submission');
       this.#require(['live', 'time_up'], 'submit');
       const empty = this.#slots.filter((s) => !this.#answered(s)).map((s) => s.q.number);
       this.#pendingSubmit = true;
@@ -391,6 +416,7 @@ export class ExamSession {
   }
   confirmSubmit(): Result {
     return this.#candidate(() => {
+      this.#accepted('Submission');
       this.#require(['live', 'time_up'], 'submit');
       if (!this.#pendingSubmit) throw new PolicyError('policy_forbidden', 'Nothing was submitted. Say “submit” first, then “confirm submit”.');
       this.#stopClock();
@@ -429,7 +455,7 @@ export class ExamSession {
         note = 'Submit cancelled. ';
       }
       // words the question's own ledger will not hold go in the session log
-      const closedRead = this.#state !== 'live' && (opts.asCommand || prefixed) && isReadOnlyCommand(body);
+      const closedRead = this.#closed() !== undefined && (opts.asCommand || prefixed) && isReadOnlyCommand(body);
       if ((cmd && cmd.k !== 'where' && cmd.k !== 'status') || closedRead) this.#write('command', 'candidate', { text, question: this.currentQuestion?.id ?? null, layer: opts.layer ?? 'L1', source: opts.source ?? 'keyboard text' });
       const r = cmd ? this.#examCommand(cmd, text, opts) : this.#toEngine(text, opts);
       return note ? { ...r, say: note + r.say } : r;
@@ -519,10 +545,7 @@ export class ExamSession {
     e.setSubject(this.#modules[q.module]);
     e.setMode(this.#meta.mode);
     const lock: StoreLock = {
-      closed: () => {
-        this.tick();
-        return this.#state === 'live' ? undefined : CLOSED[this.#state];
-      },
+      closed: () => this.#closed(),
       late: (i: RefusedInput) => {
         this.#write(this.#started() ? 'late_attempt' : 'early_attempt', 'candidate', {
           question: q.id, text: i.text, channel: i.channel, layer: i.layer ?? 'L1', source: i.source ?? 'keyboard text', state: this.#state, note: 'Refused. Not part of the answer.',
@@ -572,6 +595,18 @@ export class ExamSession {
   }
   #examiner(by: string) {
     if (!by?.trim()) throw new PolicyError('policy_forbidden', 'An examiner action needs the examiner’s name.');
+    this.#accepted('An examiner action');
+  }
+  /** In a signed sitting nothing happens here that the server has not accepted. */
+  #accepted(what: string) {
+    if (this.#authority && !this.#authority.applying()) throw new PolicyError('policy_forbidden', `${what} in a signed sitting goes to the server first.`);
+  }
+  /** Why words are refused now: this session's state, the server's, or the writing time having run out. */
+  #closed(): string | undefined {
+    this.tick();
+    if (this.#state !== 'live') return CLOSED[this.#state];
+    if (!this.#authority) return undefined;
+    return this.#authority.closed() ?? (this.#remaining() <= 0 ? 'The writing time has run out by this device’s count, so input is closed until the server confirms.' : undefined);
   }
   #require(states: ExamState[], what: string) {
     this.tick();

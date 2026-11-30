@@ -28,17 +28,21 @@ export interface AppendOpts {
 
 const ENTRY_KEYS = new Set(['seq', 'ts', 'layer', 'source', 'kind', 'text', 'prevHash', 'hash']);
 
+/** Hash of one entry, chained to the one before it. */
+export const entryHash = (prev: string, { seq, ts, layer, source, kind, text }: Omit<LedgerEntry, 'prevHash' | 'hash'>): string =>
+  sha256(prev + JSON.stringify({ seq, ts, layer, source, kind, text }));
+
 /** What is wrong with a chain of entries (recomputed from the entries alone), or undefined. */
 export function ledgerFault(entries: readonly LedgerEntry[], head?: string): string | undefined {
   let prev = GENESIS;
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i];
-    const { seq, ts, layer, source, kind, text } = e;
+    const { seq } = e;
     const extra = Object.keys(e).find((k) => !ENTRY_KEYS.has(k));
     if (extra) return `entry ${i + 1} has an unknown field "${extra}"`;
     if (seq !== i + 1) return `entry ${i + 1} is numbered ${seq}`;
     if (e.prevHash !== prev) return `entry ${i + 1} does not follow the entry before it`;
-    if (sha256(prev + JSON.stringify({ seq, ts, layer, source, kind, text })) !== e.hash) return `entry ${i + 1} was altered`;
+    if (entryHash(prev, e) !== e.hash) return `entry ${i + 1} was altered`;
     prev = e.hash;
   }
   return head !== undefined && head !== prev ? 'it does not end at the recorded head' : undefined;
@@ -65,7 +69,7 @@ export class Ledger {
       kind: opts.kind ?? 'dictation',
       text,
     };
-    const hash = sha256(prevHash + JSON.stringify(body));
+    const hash = entryHash(prevHash, body);
     const entry: LedgerEntry = Object.freeze({ ...body, prevHash, hash });
     this.entries.push(entry);
     return entry;

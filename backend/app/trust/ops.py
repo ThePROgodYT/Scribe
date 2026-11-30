@@ -3,6 +3,7 @@ and of replayOps/fates in web/src/core/exam/bundle.ts. State changes only throug
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable
 from typing import Any
 
 from .canonical import GENESIS, UNDEFINED, canonical
@@ -228,7 +229,8 @@ def stands_stack(ops: list[Op]) -> list[int]:
 
 # --- the whole gate ------------------------------------------------------------------------------
 
-def _check_result(nodes: dict[str, Node], specs: list[Op], mode: str, ledger: list[dict[str, Any]]) -> None:
+def _check_result(nodes: dict[str, Node], specs: list[Op], mode: str, ledger: list[dict[str, Any]],
+                  is_undo: Callable[[], bool]) -> None:
     if len(nodes) > MAX_NODES:
         raise Refusal("payload_too_large", "The document has too many objects.")
     for s in specs:
@@ -240,7 +242,8 @@ def _check_result(nodes: dict[str, Node], specs: list[Op], mode: str, ledger: li
             raise invalid(f"the change would leave a malformed object: {fault}")
         if mode == "practice":
             continue
-        if s["kind"] == "insert" and "original" in n and canonical(n["original"]) != canonical(s["node"]["payload"]):
+        if s["kind"] == "insert" and "original" in n and canonical(n["original"]) != canonical(s["node"]["payload"]) and not is_undo():
+            # an exact undo of a deletion brings back an edited object, whose edits are already in the log
             raise Refusal("ungrounded", "Refused: an object declares an original that differs from its content (citation check).")
         fault = citation_fault(n, ledger)
         if fault:
@@ -256,7 +259,7 @@ def propose(log: list[Op], specs: list[Op], mode: str, ledger: list[dict[str, An
     nodes = replay(log)
     new = apply_ops(nodes, specs, group=(log[-1]["group"] if log else 0) + 1, seq=len(log),
                     prev=log[-1]["hash"] if log else GENESIS, ts=ts)
-    _check_result(nodes, specs, mode, ledger)
+    _check_result(nodes, specs, mode, ledger, lambda: fates(log + new)[-1]["status"] == "is an undo")
     return new
 
 

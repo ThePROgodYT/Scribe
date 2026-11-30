@@ -19,18 +19,20 @@ export const NO_QR_NOTE = 'No QR code is printed: SCRIBE has no QR encoder that 
 
 const marks = (q: BundleQuestion) => (q.marks === undefined ? '' : ` (${q.marks} mark${q.marks === 1 ? '' : 's'})`);
 
-function head(b: AnswerBundle, what: string): DocBlock[] {
+/** `signing`: for a signed sitting, how this file stands to the server's signed record. */
+function head(b: AnswerBundle, what: string, signing?: string): DocBlock[] {
   return [
     para(strong(`${what}. `), t(`${b.paper.title}, ${b.paper.examiningBody}. Mode: ${b.paper.mode}. Status: ${b.status}.`)),
     para(strong('Verification hash (SHA-256): ')),
     { k: 'code', text: b.verificationHash },
     para(t(NO_QR_NOTE)),
     para(t(b.notice)),
+    ...(signing ? [para(strong('Signing: '), t(signing))] : []),
   ];
 }
 
-export function answerScriptDoc(b: AnswerBundle): ExportDoc {
-  const blocks: DocBlock[] = [...head(b, 'Answer script')];
+export function answerScriptDoc(b: AnswerBundle, signing?: string): ExportDoc {
+  const blocks: DocBlock[] = [...head(b, 'Answer script', signing)];
   for (const q of b.questions) {
     blocks.push(h(`Question ${q.number}${marks(q)}`));
     blocks.push(para(strong('The question: '), t(q.text)));
@@ -56,8 +58,8 @@ export function answerScriptDoc(b: AnswerBundle): ExportDoc {
   return { title: `${b.paper.title}: answer script`, lang: 'en', blocks };
 }
 
-export function transcriptDoc(b: AnswerBundle): ExportDoc {
-  const blocks: DocBlock[] = [...head(b, 'Original-intent transcript'), para(t('Layer A: exactly what the candidate typed or said, in order, with the input source of each line. Nothing here was corrected.'))];
+export function transcriptDoc(b: AnswerBundle, signing?: string): ExportDoc {
+  const blocks: DocBlock[] = [...head(b, 'Original-intent transcript', signing), para(t('Layer A: exactly what the candidate typed or said, in order, with the input source of each line. Nothing here was corrected.'))];
   for (const q of b.questions) {
     blocks.push(h(`Question ${q.number}`));
     if (!q.transcript.length) {
@@ -83,9 +85,9 @@ export function transcriptDoc(b: AnswerBundle): ExportDoc {
   return { title: `${b.paper.title}: original-intent transcript`, lang: 'en', blocks };
 }
 
-export function reportDoc(b: AnswerBundle): ExportDoc {
+export function reportDoc(b: AnswerBundle, signing?: string): ExportDoc {
   const blocks: DocBlock[] = [
-    ...head(b, 'Transformation report'),
+    ...head(b, 'Transformation report', signing),
     para(t('Every change to the answer, with its class (T0 transcription, T1 notation), the time on the candidate\'s device, and the clarification that justified it. T2 to T4 never occur in an exam; the verifier rejects them.')),
   ];
   for (const q of b.questions) {

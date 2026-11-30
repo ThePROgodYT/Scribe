@@ -634,3 +634,38 @@ def test_cors_allows_the_trust_headers(kit):
     assert r.status_code == 200
     r = kit.http.options("/v1/exam-sessions", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"})
     assert "access-control-allow-origin" not in r.headers
+
+
+def _edited_then_deleted(kit, label="delete paragraph 1"):
+    """An exam document whose object was edited (so it differs from its `original`) and then deleted."""
+    s, _, cand = kit.live()
+    doc = s["questions"][0]["document_id"]
+    kit.say(doc, "x then y", seq=1, token=cand)
+    kit.ops(doc, [insert(payload={"text": "x"}, original={"text": "x"})], 0, token=cand)
+    kit.ops(doc, [{"kind": "replace_subtree", "target": "n_a", "after": {"text": "y"}, "transform": "T0", "actor": "student", "label": "edit"}], 1, token=cand)
+    r = kit.ops(doc, [{"kind": "delete", "target": "n_a", "transform": "T0", "actor": "student", "label": label}], 2, token=cand)
+    assert r.status_code == 200, r.text
+    return doc, cand, r.json()["ops"][0]
+
+
+@pytest.mark.parametrize("how", ["ops", "undo"])
+def test_undoing_the_deletion_of_an_edited_object_is_allowed(kit, how):
+    doc, cand, deleted = _edited_then_deleted(kit)
+    if how == "undo":
+        r = kit.post(f"/documents/{doc}/undo", {"base_seq": 3, "count": 1}, token=cand, idem="u")
+    else:
+        r = kit.ops(doc, [{**deleted["inverse"], "label": "undo delete paragraph 1"}], 3, token=cand)
+    assert r.status_code == 200, r.text
+    assert kit.get(f"/documents/{doc}", token=cand).json()["nodes"][0]["payload"] == {"text": "y"}
+
+
+def test_only_an_exact_undo_may_bring_back_an_object_that_differs_from_its_original(kit):
+    doc, cand, deleted = _edited_then_deleted(kit)
+    back = deleted["inverse"]
+    forged = {**back, "node": {**back["node"], "payload": {"text": "z"}}}
+    refused(kit.ops(doc, [{**forged, "label": "undo delete paragraph 1"}], 3, token=cand), 403, "policy_forbidden", "ungrounded")
+    refused(kit.ops(doc, [{**back, "label": "insert"}], 3, token=cand), 403, "policy_forbidden", "ungrounded")
+    extra = insert("n_b", payload={"text": "x"}, original={"text": "x"})
+    refused(kit.ops(doc, [{**back, "label": "undo delete paragraph 1"}, extra], 3, token=cand), 403, "policy_forbidden", "ungrounded")
+    other = {**back["node"], "id": "n_c"}
+    refused(kit.ops(doc, [{**back, "target": "n_c", "node": other, "label": "undo delete paragraph 1"}], 3, token=cand), 403, "policy_forbidden", "ungrounded")

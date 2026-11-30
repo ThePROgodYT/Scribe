@@ -4,24 +4,26 @@
 
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { ExamSession, exportAir } from '../../core/exam';
+import { SignedSitting, signedOf, signingStatement } from '../../core/exam/signed';
 import { jsonFile, saveFile } from '../exports/formats';
 import { Announce, CandidateView, StateBadge } from './CandidateView';
 import { DEMO_BANNER, DEMO_STEPS, DemoCtx, newDemoSession } from './examDemo';
 import { ExaminerConsole } from './ExaminerConsole';
-import { VerifyBundleFile } from './ExamDownloads';
+import { ExamDownloads, VerifyBundleFile } from './ExamDownloads';
 import { watchBrowser } from './integrity';
 import { EXAM_MODULES, samplePaper } from './paper';
+import { HaltedConsole, REISSUE_NOTE, SecretForm, UnlockConsole } from './SignedViews';
 
 export const SITTING = ['live', 'paused', 'time_up'];
 export const isSitting = (state: string | undefined): boolean => !!state && SITTING.includes(state);
 
-type Role = 'examiner' | 'candidate' | 'to-candidate' | 'to-examiner';
+type Role = 'examiner' | 'admit' | 'candidate' | 'to-candidate' | 'to-examiner';
 
 export function newRealSession(): ExamSession {
   return new ExamSession(samplePaper(), { modules: EXAM_MODULES });
 }
 
-function HandOver({ to, onDone, live }: { to: 'candidate' | 'examiner'; onDone: () => void; live: boolean }) {
+function HandOver({ to, onDone, live, signed }: { to: 'candidate' | 'examiner'; onDone: () => void; live: boolean; signed: boolean }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => ref.current?.focus(), []);
   return (
@@ -29,14 +31,33 @@ function HandOver({ to, onDone, live }: { to: 'candidate' | 'examiner'; onDone: 
       <h2 id="ho-h" ref={ref} tabIndex={-1}>Hand-over: {to === 'candidate' ? 'examiner to candidate' : 'candidate to examiner'}</h2>
       <p>{to === 'candidate' ? 'The examiner console is closed. Give the device to the candidate. The candidate then opens their own view.' : 'The candidate view is closed. Give the device to the examiner. The examiner then opens the console.'}</p>
       {live && <p className="fine">The clock keeps running during a hand-over. The examiner can pause it first.</p>}
-      <p className="fine">There is no login in this prototype: whoever holds the device can press the button below, so the hand-over is a step people take, not one the software can check.</p>
+      {signed ? (
+        <p className="fine">{to === 'candidate' ? 'This page no longer holds the examiner’s token, only the candidate’s.' : 'The console asks for the examiner’s secret.'} Who presses the button below is not checked.</p>
+      ) : (
+        <p className="fine">There is no login in this prototype: whoever holds the device can press the button below, so the hand-over is a step people take, not one the software can check.</p>
+      )}
       <button type="button" className="primary" onClick={onDone}>{to === 'candidate' ? 'I am the candidate: open my view' : 'I am the examiner: open the console'}</button>
     </section>
   );
 }
 
-function Stage(props: { s: ExamSession; real: boolean; announce: Announce; lang: string; by: string; setBy: (n: string) => void; onNew: () => void; onBundleSaved: () => void; demoBar?: React.ReactNode }) {
+/** A signed sitting: the candidate's token is issued before the examiner's is dropped. */
+function AdmitCandidate({ x, announce, onDone, onBack }: { x: SignedSitting; announce: Announce; onDone: () => void; onBack: () => void }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <section className="handover" aria-labelledby="ac-h">
+      <h2 id="ac-h" ref={ref} tabIndex={-1}>Before handing over: the candidate’s token</h2>
+      <p>The server issues a token with which this page can act as the candidate, and only as the candidate.</p>
+      <SecretForm button="Issue the candidate’s token and close the console" note={REISSUE_NOTE} announce={announce} run={(secret) => x.admitCandidate(secret)} onDone={onDone} />
+      <div className="exam-btns"><button type="button" onClick={onBack}>Back to the console</button></div>
+    </section>
+  );
+}
+
+function Stage(props: { s: ExamSession; real: boolean; announce: Announce; lang: string; by: string; setBy: (n: string) => void; onNew: () => void; onSigned?: (x: SignedSitting) => void; onBundleSaved: () => void; demoBar?: React.ReactNode }) {
   const { s, real, announce } = props;
+  const signed = signedOf(s);
   const [role, setRole] = useState<Role>('examiner');
   const [, force] = useReducer((x: number) => x + 1, 0);
   const state = s.state;
@@ -47,6 +68,17 @@ function Stage(props: { s: ExamSession; real: boolean; announce: Announce; lang:
     force();
     if (e.say) announce({ say: e.say, politeness: 'polite' });
   }), [s, announce]);
+  // a signed sitting: what the server's side says, announced once
+  useEffect(() => signed?.subscribe((e) => {
+    force();
+    if (e.say) announce(e);
+  }), [signed, announce]);
+  useEffect(() => {
+    if (!signed) return;
+    const again = () => signed.retryNow();
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, [signed]);
   // the clock: tick every second. It can end the writing time; it can never submit.
   useEffect(() => {
     const id = setInterval(() => {
@@ -59,20 +91,40 @@ function Stage(props: { s: ExamSession; real: boolean; announce: Announce; lang:
   const sitting = isSitting(state);
   useEffect(() => {
     if (!real || !sitting) return;
-    return watchBrowser((kind, detail) => s.recordIntegrity(kind, detail));
-  }, [s, real, sitting]);
+    return watchBrowser((kind, detail) => (signed ?? s).recordIntegrity(kind, detail));
+  }, [s, signed, real, sitting]);
   useEffect(() => {
     prevState.current = state;
   }, [state]);
 
   const live = sitting;
   const to = (r: Role) => setRole(r);
+  /** From here on the page holds the candidate's authority only. */
+  const handOver = () => {
+    try {
+      signed?.dropExaminer();
+      to('to-candidate');
+    } catch (e) {
+      announce({ say: (e as Error).message, politeness: 'assertive' });
+      to('examiner');
+    }
+  };
   return (
     <div className="stage">
       {props.demoBar}
-      {role === 'to-candidate' && <HandOver to="candidate" live={live} onDone={() => to('candidate')} />}
-      {role === 'to-examiner' && <HandOver to="examiner" live={live} onDone={() => to('examiner')} />}
-      {role === 'examiner' && <ExaminerConsole s={s} by={props.by} setBy={props.setBy} announce={announce} real={real} onNew={props.onNew} onBundleSaved={props.onBundleSaved} onHandOver={() => to('to-candidate')} />}
+      {role === 'admit' && signed && <AdmitCandidate x={signed} announce={announce} onDone={handOver} onBack={() => to('examiner')} />}
+      {role === 'to-candidate' && <HandOver to="candidate" live={live} signed={!!signed} onDone={() => to('candidate')} />}
+      {role === 'to-examiner' && <HandOver to="examiner" live={live} signed={!!signed} onDone={() => to('examiner')} />}
+      {role === 'examiner' && signed?.halted && (
+        <HaltedConsole x={signed}>
+          {(state === 'submitted' || state === 'signed_off') && <ExamDownloads s={s} announce={announce} onBundleSaved={props.onBundleSaved} />}
+          <div className="exam-btns">
+            {sitting ? <button type="button" onClick={() => to('candidate')}>Give the device back to the candidate</button> : <button type="button" onClick={props.onNew}>Discard this session and start again with the sample paper</button>}
+          </div>
+        </HaltedConsole>
+      )}
+      {role === 'examiner' && signed && !signed.halted && !signed.hasExaminer && <UnlockConsole x={signed} announce={announce} onBack={sitting ? () => to('candidate') : undefined} />}
+      {role === 'examiner' && (!signed || signed.hasExaminer) && <ExaminerConsole s={s} by={props.by} setBy={props.setBy} announce={announce} real={real} onNew={props.onNew} onSigned={props.onSigned} onBundleSaved={props.onBundleSaved} onHandOver={() => (!signed ? to('to-candidate') : signed.hasCandidate ? handOver() : to('admit'))} />}
       {role === 'candidate' && <CandidateView s={s} announce={announce} lang={props.lang} onCallExaminer={() => to('to-examiner')} />}
     </div>
   );
@@ -82,6 +134,7 @@ function Stage(props: { s: ExamSession; real: boolean; announce: Announce; lang:
 export const unfinishedRecord = (s: ExamSession) => ({
   format: 'scribe-unfinished-sitting',
   notice: 'An unfinished sitting. It was not submitted and is not an answer script.',
+  ...(signedOf(s) ? { signing: signingStatement(signedOf(s)!) } : {}),
   state: s.state,
   paper: s.paper(),
   sessionLog: { entries: s.log.all(), head: s.log.head() },
@@ -99,6 +152,7 @@ function LeaveDialog({ s, onCancel, onLeave }: { s: ExamSession; onCancel: () =>
       <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="lv-h">
         <h2 id="lv-h" ref={ref} tabIndex={-1}>Leave the exam? Examiner only</h2>
         <p>The sitting is not finished (<StateBadge state={state} />). Leaving <strong>ends it</strong>: nothing is submitted, and this browser forgets the session, because there is no saved copy. The candidate's words are lost unless you save them first. The saved file is a record of the words; it cannot be handed in or reopened as a sitting.</p>
+        {signedOf(s) && <p>The server’s session is <strong>not</strong> ended by this. It keeps what it has received, it is not submitted, and its clock goes on. This page cannot come back to it.</p>}
         <p className="fine">The name is not checked: there is no login. It makes leaving a deliberate step, and it is shown on screen.</p>
         <label className="field">Examiner's name<input type="text" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" /></label>
         <p role="status">{savedMsg}</p>
@@ -184,13 +238,18 @@ export function ExamApp(props: { holder: { current?: ExamSession }; announce: An
     return () => clearInterval(id);
   }, []);
 
-  const newSitting = () => {
-    holder.current = newRealSession();
+  const replace = (next: ExamSession) => {
+    const old = holder.current && signedOf(holder.current);
+    if (old && next !== holder.current) old.dispose();
+    holder.current = next;
     setGen((g) => g + 1);
     setSaved(false);
     setLeaving(false);
-    announce({ say: 'A new sample sitting was made.', politeness: 'polite' });
     force();
+  };
+  const newSitting = () => {
+    replace(newRealSession());
+    announce({ say: 'A new sample sitting was made.', politeness: 'polite' });
   };
 
   if (left) {
@@ -224,7 +283,7 @@ export function ExamApp(props: { holder: { current?: ExamSession }; announce: An
       </header>
 
       {(tab === 'real' || sitting) && (
-        <Stage key={`real-${gen}`} s={s} real announce={announce} lang={props.lang} by={by} setBy={setBy} onNew={newSitting} onBundleSaved={() => setSaved(true)} />
+        <Stage key={`real-${gen}`} s={s} real announce={announce} lang={props.lang} by={by} setBy={setBy} onNew={newSitting} onSigned={(x) => replace(x.session)} onBundleSaved={() => setSaved(true)} />
       )}
 
       {tab === 'demo' && !sitting && (
@@ -250,6 +309,7 @@ export function ExamApp(props: { holder: { current?: ExamSession }; announce: An
 
       {leaving && (
         <LeaveDialog s={s} onCancel={() => setLeaving(false)} onLeave={(name) => {
+          signedOf(s)?.dispose();
           holder.current = undefined;
           setLeaving(false);
           setLeft(`The sitting was ended by ${name} (name as typed, not checked). Nothing was submitted and this browser has forgotten the session.`);

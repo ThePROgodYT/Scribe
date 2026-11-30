@@ -260,7 +260,7 @@ export function App() {
               </select>
             </label>
           </fieldset>
-          <p className="fine">Real here: the session clock, the locks, the hash-chained logs, the bundle verifier, offline exports. Stubbed: examiner login, signed policy tokens, a saved copy of the session (closing this page loses it).</p>
+          <p className="fine">Real here: the session clock, the locks, the hash-chained logs, the bundle verifier, offline exports. Optional: a signed sitting on the SCRIBE server, with signed tokens and a signed record. Stubbed: examiner login (whoever holds the secret is the examiner), a saved copy of the session (closing this page loses it).</p>
         </nav>
         <ExamApp
           holder={examHolder}
@@ -402,8 +402,8 @@ export function App() {
             <li><span className="tag tag-experimental">Experimental</span> Writing: self-correction (“no wait”) applied only when the replaced words can be found with certainty, otherwise kept as typed; <strong>Simulated polish (fixed rules, no AI model)</strong>, which includes one deliberately unsafe rewrite to show the lock; the cut suggestion rule. Facts are never checked</li>
             <li><span className="tag tag-experimental">Experimental</span> In-app speech for Indian languages (Web Speech API stand-in)</li>
             <li><span className="tag tag-experimental">Experimental</span> Oral defence (rule-based feedback, practice only); Tamil glossary (needs teacher review); prose ↔ claims lift (heuristic: Consistent at most)</li>
-            <li><span className="tag tag-proposed">Proposed</span> Exam flow: examiner console stub, session clock with compensatory time, locked exam sessions, hash-chained answer bundle and a verifier (hash-chained, not signed); exports to LaTeX, HTML, Markdown and AIR JSON in the browser, Word and PDF through the export service</li>
-            <li><span className="tag tag-planned">Not built</span> SymPy backend cross-check, Ed25519 exam tokens, examiner login, a QR code on the answer script</li>
+            <li><span className="tag tag-proposed">Proposed</span> Exam flow: examiner console stub, session clock with compensatory time, locked exam sessions, hash-chained answer bundle and a verifier (hash-chained, not signed); optionally a signed sitting, mirrored to the SCRIBE server and compared with its signed record; exports to LaTeX, HTML, Markdown and AIR JSON in the browser, Word and PDF through the export service</li>
+            <li><span className="tag tag-planned">Not built</span> A SymPy cross-check called from the page, examiner accounts, a QR code on the answer script</li>
           </ul>
         </div>
       </nav>

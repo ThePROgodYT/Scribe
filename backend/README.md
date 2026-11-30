@@ -4,7 +4,7 @@ FastAPI service with two parts:
 
 - **Exports (M9):** turns an `ExportDoc` into a real `.docx` (Word equations, OMML) or a `.pdf`.
 - **Trust layer (M10):** hash-chained storage, exam sessions with signed policy tokens, the op validator, and SymPy checks.
-  **No web page calls it yet** (wiring is M11). The client still runs exams offline on its own.
+  The exam pages use it for **signed sittings** (M11 part A; main README). An unsigned sitting still runs offline and calls nothing.
 
 Pandoc (bundled by `pypandoc_binary`) builds the DOCX and the Typst source; the `typst` PyPI package
 compiles the PDF. Nothing else is needed on the machine.
@@ -89,7 +89,7 @@ closes the candidate's tokens for good. `reason` in the problem body says which 
 **Left out on purpose** (blueprint §14 lists them; here they would be stubs): the WebSocket stream, `/speech/sessions`,
 `/commands`, `/diff`, `/proposals`, `/validate` and `/conflicts` (the client has them), `/clarifications`, `/nodes/.../speak`,
 `/defence`, `/me/*`, `/exams` with paper upload and OCR, `/report` (the client builds the report from the record), and
-`/documents/.../exports` (use `POST /v1/exports`). Redo has no endpoint; a client can send the ops again. JWT accounts,
+`/documents/.../exports` (use `POST /v1/exports`). Redo has no endpoint; a client sends the ops again (the web page sends undo and redo as ordinary op groups). JWT accounts,
 the Claude parse path and document deletion are not built.
 
 ### Errors
@@ -164,10 +164,13 @@ The service has no Postgres implementation of its repository.
 
 ### Other known limits
 
-- Chains made offline by a client cannot be uploaded: the server writes its own chain with its own times. A sync path is M11 or later.
+- Chains made offline by a client cannot be uploaded: the server writes its own chain with its own times. The page mirrors a signed sitting call by call
+  instead, and words that arrive after closing go to the late record.
+- An inserted object must equal its declared `original`, except in an exact undo of a deletion (same content, same label as the undo of the top group): an edited
+  object that was deleted differs from its `original` by edits that are already in the log. The client's undo never checked this; the server used to refuse it.
 - `undo` recognises undo and redo groups by content and label, as the client's report does, so an op labelled and shaped exactly like an
   undo counts as one.
-- Question numbers are compared without the client's number words ("two" and "2" count as different here).
+- Question numbers are compared without the client's number words ("two" and "2" count as different here; the page refuses such a pair before sending it).
 - A document is replayed from its log on every write; limits are 20,000 ops and 5,000 objects.
 - Submission records `withheld: []`, because the server cannot run the grounding rules that decide what is withheld.
 - The session log of a sitting grows with refused attempts (limit 20,000 entries; timing and submission are never blocked by it).

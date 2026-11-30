@@ -4,6 +4,7 @@
 // Port 8000 may belong to some other program. Before any student content leaves the page, /v1/health must
 // answer with SCRIBE's own shape. Anything else: nothing is sent.
 
+import { isScribeHealth } from '../../core/scribeHealth';
 import { cleanText } from '../../core/doc/safe';
 import type { DocBlock, ExportDoc, Inline } from '../../core/doc';
 
@@ -35,16 +36,9 @@ export const offlineMessage = (base: string): string =>
 export const wrongServiceMessage = (base: string): string =>
   `Something answers at ${base}, but it is not the SCRIBE export service, so nothing was sent. Start SCRIBE's service on a free port and set VITE_SCRIBE_API. ${OFFLINE_NOTE}`;
 
-type Fetch = typeof fetch;
+export { isScribeHealth };
 
-/** SCRIBE's /v1/health shape: {status:"ok", pandoc:{version,...}, typst:{...}}. */
-export function isScribeHealth(x: unknown): x is { status: 'ok'; pandoc: { version?: unknown }; typst: unknown } {
-  const o = x as Record<string, unknown> | null;
-  if (!o || typeof o !== 'object' || o.status !== 'ok') return false;
-  const p = o.pandoc as Record<string, unknown> | null;
-  if (!p || typeof p !== 'object' || typeof p.version !== 'string' || typeof p.api_version === 'undefined') return false;
-  return typeof o.typst === 'object' && o.typst !== null;
-}
+type Fetch = typeof fetch;
 
 async function withTimeout<T>(ms: number, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const ctl = new AbortController();
