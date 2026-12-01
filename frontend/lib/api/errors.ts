@@ -14,6 +14,10 @@ export type ApiErrorKind =
   | "idempotency_key_reused" // 409: the same Idempotency-Key was sent with a different request
   | "limit_reached" // 422: a stored limit (documents, objects, words, bytes) was reached; `limit` and `max` say which
   | "unavailable" // 502/503/504: accounts not set up, database or sign-in service down, busy
+  | "compiler_unavailable" // 503 compiler_unavailable: the engine could not work on the words just now (`compilerReason` says why). Nothing was stored or changed
+  | "command_refused" // 422: SCRIBE did not do it; `detail` is in words to read aloud and `refusal` is the reason code. Nothing was stored
+  | "confirmation_needed" // 409: ask (`say`), then repeat with a NEW key and confirm: true
+  | "ai_unavailable" // 503: no AI is set up, or it gave nothing usable
   | "network" // the request never got an answer
   | "timeout" // no answer within the time allowed
   | "aborted" // the caller (an unmounted page) cancelled it
@@ -37,6 +41,10 @@ const MESSAGES: Record<ApiErrorKind, string> = {
   idempotency_key_reused: "This request was already used for something different. Try again.",
   limit_reached: "A limit was reached. Nothing was saved.",
   unavailable: "The SCRIBE server is not available right now.",
+  compiler_unavailable: "SCRIBE could not work on the words just now. They are kept exactly as given, and nothing was changed.",
+  command_refused: "SCRIBE did not do this. Nothing was changed.",
+  confirmation_needed: "SCRIBE needs your confirmation first.",
+  ai_unavailable: "The AI reading is not available. Everything else works without it.",
   network: "The SCRIBE server could not be reached. Check your connection.",
   timeout: "The SCRIBE server took too long to answer.",
   aborted: "The request was cancelled.",
@@ -57,14 +65,21 @@ export class ApiError extends Error {
   readonly fields?: FieldProblem[]
   /** The server's error code, only if it is one of the known ones. */
   readonly code?: string
-  /** limit_reached only: which limit (documents, objects, words, bytes) and its maximum. */
-  readonly limit?: "documents" | "objects" | "words" | "bytes"
+  /** limit_reached only: which limit (documents, objects, words, bytes, and from M14 object_bytes, object_text, result_bytes, compiler_input) and its maximum. */
+  readonly limit?: string
   readonly max?: number
+  /** compiler_unavailable and ai_unavailable: the server's reason code (not_configured, no_node, bundle, timeout, crashed, bad_output, too_much_output, limits, stopped; no_api_key ...). */
+  readonly compilerReason?: string
+  /** command_refused: the reason code (unparseable, ambiguous_reference, more_than_one, no_change, by_hand, compile_first, no_reader, not_open, not_unread, already_held, too_long, stale_base, failed, or the engine's own). */
+  readonly refusal?: string
+  /** command_refused and confirmation_needed: what the engine said, in words to read aloud. Bounded; only ever shown as text. */
+  readonly detail?: string
+  readonly say?: string
 
   constructor(
     kind: ApiErrorKind,
     status: number | null,
-    extra: { reason?: TokenReason; headVersion?: number; fields?: FieldProblem[]; code?: string; limit?: ApiError["limit"]; max?: number } = {},
+    extra: { reason?: TokenReason; headVersion?: number; fields?: FieldProblem[]; code?: string; limit?: string; max?: number; compilerReason?: string; refusal?: string; detail?: string; say?: string } = {},
   ) {
     super(MESSAGES[kind])
     this.name = "ApiError"
@@ -75,19 +90,22 @@ export class ApiError extends Error {
 
   /** True when waiting and trying again could work: the user's change should stay on screen. */
   get retryable(): boolean {
-    return this.kind === "unavailable" || this.kind === "network" || this.kind === "timeout" || this.kind === "server"
+    return this.kind === "unavailable" || this.kind === "compiler_unavailable" || this.kind === "network" || this.kind === "timeout" || this.kind === "server"
   }
 }
 
 const KNOWN_CODES = new Set([
   "unauthenticated", "account_closed", "policy_forbidden", "not_found", "stale_base", "internal_error", "not_configured",
   "not_ready", "database_unavailable", "auth_unavailable", "busy", "validation_error", "in_bin", "not_in_bin", "nothing_to_undo",
-  "nothing_to_redo", "idempotency_key_reused", "limit_reached",
+  "nothing_to_redo", "idempotency_key_reused", "limit_reached", "command_refused", "confirmation_needed", "compiler_unavailable", "ai_unavailable",
 ])
 const CONFLICTS: Record<string, ApiErrorKind> = {
   in_bin: "in_bin", not_in_bin: "not_in_bin", nothing_to_undo: "nothing_to_undo", nothing_to_redo: "nothing_to_redo", idempotency_key_reused: "idempotency_key_reused",
 }
-const LIMITS = new Set(["documents", "objects", "words", "bytes"])
+const LIMITS = new Set(["documents", "objects", "words", "bytes", "object_bytes", "object_text", "result_bytes", "compiler_input"])
+const CODE_LIKE = /^[a-z][a-z0-9_]{0,40}$/
+const codeOf = (v: unknown) => (typeof v === "string" && CODE_LIKE.test(v) ? v : undefined)
+const wordsOf = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? v.slice(0, 600) : undefined)
 const REASONS: ReadonlySet<string> = new Set(["missing", "expired", "invalid"])
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -115,6 +133,10 @@ export function errorFromResponse(status: number, body: unknown): ApiError {
   }
   if (status === 403) return new ApiError(code === "account_closed" ? "account_closed" : "forbidden", 403, { code })
   if (status === 404) return new ApiError("not_found", 404, { code })
+  if (code === "confirmation_needed" && status === 409) return new ApiError("confirmation_needed", 409, { code, say: wordsOf(b.say) ?? wordsOf(b.detail) })
+  if (code === "command_refused" && status === 422) return new ApiError("command_refused", 422, { code, refusal: codeOf(b.reason), detail: wordsOf(b.say) ?? wordsOf(b.detail) })
+  if (code === "compiler_unavailable" && status === 503) return new ApiError("compiler_unavailable", 503, { code, compilerReason: codeOf(b.reason) })
+  if (code === "ai_unavailable" && (status === 503 || status === 504 || status === 502)) return new ApiError("ai_unavailable", status, { code, compilerReason: codeOf(b.reason) })
   if (status === 409) {
     const specific = code ? CONFLICTS[code] : undefined
     if (specific) return new ApiError(specific, 409, { code })
@@ -125,7 +147,7 @@ export function errorFromResponse(status: number, body: unknown): ApiError {
     })
   }
   if (status === 422 && code === "limit_reached") {
-    const limit = typeof b.limit === "string" && LIMITS.has(b.limit) ? (b.limit as ApiError["limit"]) : undefined
+    const limit = typeof b.limit === "string" && LIMITS.has(b.limit) ? b.limit : undefined
     const max = typeof b.max === "number" && Number.isFinite(b.max) ? b.max : undefined
     return new ApiError("limit_reached", 422, { code, limit, max })
   }

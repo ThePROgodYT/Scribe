@@ -3,9 +3,15 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowDown, ArrowUp, Clock3, Loader2, Pencil, Plus, Redo2, Star, Trash2, Undo2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Clock3, Loader2, Pencil, Plus, Redo2, ScanSearch, Star, Trash2, Undo2 } from "lucide-react"
 import { ConfirmDialog } from "@/components/scribe/confirm-dialog"
 import { LeaveGuard } from "@/components/scribe/leave-guard"
+import { AiReadingBox, ChangesPanel } from "@/components/scribe/changes-panel"
+import { CompileSection } from "@/components/scribe/compile-section"
+import { CommandBox, ProvenanceView, SpeechView } from "@/components/scribe/object-tools"
+import { PageNav } from "@/components/scribe/page-nav"
+import { QuestionsPanel } from "@/components/scribe/questions-panel"
+import { ObjectChecks, VerdictBadge } from "@/components/scribe/verdict"
 import { ObjectBody } from "@/components/scribe/object-view"
 import { ObjectForm, blankForm, formFromObject, type FormState } from "@/components/scribe/object-form"
 import { MiniLabel } from "@/components/scribe/primitives"
@@ -15,7 +21,9 @@ import { ApiError } from "@/lib/api/errors"
 import { draftKey, setDraft } from "@/lib/draft-store"
 import { countChars, languageName, statusName, subjectName } from "@/lib/documents/labels"
 import { errorWords, isAborted } from "@/lib/documents/messages"
-import { KIND_LABEL, actionWords, isKind, provenanceWords, timeWords, validationWords } from "@/lib/documents/objects"
+import { KIND_LABEL, actionWords, isKind, objectLabel, provenanceWords, timeWords } from "@/lib/documents/objects"
+import { useCompiler } from "@/lib/documents/use-compiler"
+import { verdictFor } from "@/lib/compiler/words"
 import { keyed, useDocument } from "@/lib/documents/use-document"
 import { useStoredState } from "@/lib/documents/use-stored-state"
 
@@ -24,7 +32,6 @@ const ICON = "inline-flex size-11 shrink-0 items-center justify-center rounded-l
 const FIELD = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-1"
 const MAX_WORDS = 20000
 
-const objectLabel = (o: ApiObject) => `${isKind(o.kind) ? KIND_LABEL[o.kind] : "Object"} ${o.position}${o.title ? `, ${o.title}` : ""}`
 
 function Notice({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
@@ -86,6 +93,9 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
   const unsaved = words.dirty || Object.values(dirtyForms).some(Boolean)
 
   const write = ctl.write
+  const compiler = useCompiler(api, ctl, id, userId)
+  const comp = compiler.compilation
+  const [wordsKind, setWordsKind] = useState<"dictation" | "command">("dictation")
   const clearDraft = (slot: string) => setDraft(draftKey(userId, slot), {})
 
   // --- document-level changes ------------------------------------------------------------------------------------
@@ -120,10 +130,11 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
     if (words.value.trim() === "" || wordsTooLong) { ctl.announce(wordsTooLong ? `Words are at most ${MAX_WORDS} characters at a time.` : "There is nothing to add."); return }
     const text = words.value
     const language = wordsLanguage.value
-    const r = await write("Add words", (d) => keyed(`${userId}:${id}:words`, JSON.stringify({ text, language }), d, (base, key) => api.documents.addWords(id, base, text, language, key)), {
+    const kind = wordsKind
+    const r = await write(kind === "command" ? "Add the command" : "Add words", (d) => keyed(`${userId}:${id}:words`, JSON.stringify({ text, language, kind }), d, (base, key) => api.documents.addWords(id, base, text, language, key, {}, kind)), {
       onOk: () => { words.reset(); wordsLanguage.reset() },
     })
-    if (r.ok) ctl.announce("Your words were added exactly as you wrote them.")
+    if (r.ok) ctl.announce(kind === "command" ? "Your command was saved as words, exactly as you wrote it. Compile again to carry it out." : "Your words were added exactly as you wrote them. Compile again to read them.")
   }
 
   // --- objects ---------------------------------------------------------------------------------------------------
@@ -253,32 +264,13 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
         </section>
       )}
 
-      <section aria-labelledby="words-title" className="mt-8">
-        <h3 id="words-title" className="text-[17px] font-semibold tracking-[-.02em]">Your words</h3>
-        <p className="mt-1 text-xs text-muted-foreground">Kept exactly as you gave them: spaces, line breaks and capital letters included. Compiling them into objects arrives next.</p>
-        {doc.words.length === 0 && <p className="mt-3 rounded-xl border border-dashed border-border p-4 text-xs text-muted-foreground">No words were saved with this document.</p>}
-        <ol className="mt-3 flex flex-col gap-3">
-          {[...doc.words].sort((a, b) => a.seq - b.seq).map((w) => (
-            <li key={w.seq} className="rounded-xl border border-border bg-card p-3">
-              <p className="text-[11px] text-muted-foreground">Piece {w.seq} · {languageName(w.language)}{w.received_at && <> · saved <time dateTime={w.received_at}>{timeWords(w.received_at)}</time></>}</p>
-              <div data-words style={{ whiteSpace: "pre-wrap" }} className="mt-1 break-words text-sm leading-6">{w.text}</div>
-            </li>
-          ))}
-        </ol>
-        {!inBin && (
-          <form onSubmit={(e) => void addWords(e)} className="mt-3 flex flex-col gap-2">
-            {words.restored && <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs">Your earlier unsaved words are back.</p>}
-            <label htmlFor="more-words" className="text-xs font-medium">Add more words</label>
-            <textarea id="more-words" value={words.value} rows={4} onChange={(e) => words.setValue(e.target.value)} aria-describedby="more-words-count" className={FIELD} />
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="text-xs text-muted-foreground"><span className="sr-only">Language of these words</span>
-                <select value={wordsLanguage.value} onChange={(e) => wordsLanguage.setValue(e.target.value)} className={`${FIELD} scribe-select min-h-11 w-auto`}>{DOC_LANGUAGES.map((l) => <option key={l} value={l}>{languageName(l)}</option>)}</select></label>
-              <span id="more-words-count" className={`text-[11px] ${wordsTooLong ? "text-[#b84e4e]" : "text-muted-foreground"}`}>{wordsCount} of {MAX_WORDS} characters</span>
-              <button type="submit" disabled={words.value.trim() === "" || wordsTooLong} className="inline-flex min-h-11 items-center rounded-lg bg-[#4458d6] px-4 text-xs text-white hover:bg-[#384bbf] disabled:opacity-50">Add words</button>
-            </div>
-          </form>
-        )}
-      </section>
+      <CompileSection doc={doc} compiler={compiler} inBin={inBin} add={{
+        value: words.value, setValue: words.setValue, restored: words.restored, language: wordsLanguage.value, setLanguage: wordsLanguage.setValue,
+        kind: wordsKind, setKind: setWordsKind, count: wordsCount, max: MAX_WORDS, submit: (e) => void addWords(e),
+      }} />
+
+      <div role="alert" aria-live="assertive" aria-atomic="true" className="sr-only" data-assertive>{compiler.alert.replace(/​/g, "")}</div>
+      <QuestionsPanel questions={comp?.questions ?? []} objects={objects} busy={busy || compiler.working !== null || inBin} onAnswer={compiler.answer} />
 
       <section aria-labelledby="objects-title" className="mt-9">
         <div className="flex flex-wrap items-end justify-between gap-2">
@@ -291,6 +283,7 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
             <button type="button" disabled={inBin || adding} onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-[#4458d6] px-3 text-xs text-white hover:bg-[#384bbf] disabled:opacity-50"><Plus className="size-3.5" />Add object</button>
           </div>
         </div>
+        <PageNav announce={ctl.announce} count={objects.length} questions={comp?.questions.length ?? 0} />
         <p className="mt-1 text-[11px] text-muted-foreground">{inBin ? "Restore the document to change its objects." : `${!doc.history.can_undo ? "Nothing to undo. " : ""}${!doc.history.can_redo ? "Nothing to redo." : ""}`}</p>
 
         {versionsOpen && <VersionsPanel id={id} doc={doc} inBin={inBin} onRestore={(n) => write(`Restore version ${n}`, (d) => api.documents.restoreVersion(id, n, d.version), { onOk: () => ctl.announce(`Version ${n} was restored as a new version. Undo is available.`) })} />}
@@ -301,13 +294,19 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
           </div>
         )}
 
-        {objects.length === 0 && !adding && <p className="mt-4 rounded-xl border border-dashed border-border p-5 text-center text-xs text-muted-foreground">This document has no objects yet. Add one by hand; compiling your words into objects arrives next.</p>}
+        {objects.length === 0 && !adding && <p className="mt-4 rounded-xl border border-dashed border-border p-5 text-center text-xs text-muted-foreground">This document has no objects yet. Compile your words to make them, or add one by hand.</p>}
         <ol className="mt-4 flex flex-col gap-3">
           {objects.map((o, i) => {
             const form = editing === o.id ? formFromObject(o) : null
-            const v = validationWords(o)
+            const changed = compiler.marks.changed.has(o.id)
+            const rechecked = compiler.marks.rechecked.has(o.id)
+            const kept = comp?.kept_as_edited.includes(o.id) ?? false
+            const stale = comp?.stale.filter((x) => x.object_id === o.id) ?? []
+            const verdict = verdictFor(o)
+            const heldAi = compiler.transformations.some((t) => t.what === "reading" && t.object_id === o.id && t.status === "held")
+            const here = `${objectLabel(o)} of ${objects.length}: ${verdict.word}${kept ? ", kept as you edited it" : ""}${stale.length ? ", may be out of date" : ""}`
             return (
-              <li key={o.id} data-obj={o.id} className="rounded-xl border border-border bg-card p-4">
+              <li key={o.id} data-obj={o.id} data-nav data-where={here} data-changed={changed || undefined} data-rechecked={rechecked || undefined} className={`rounded-xl border bg-card p-4 ${changed ? "border-2 border-[#4458d6]" : rechecked ? "border-2 border-dashed border-[#4458d6]" : "border-border"}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[11px] font-medium uppercase tracking-[.08em] text-muted-foreground">{isKind(o.kind) ? KIND_LABEL[o.kind] : "Unknown kind"} · {o.position} of {objects.length}</p>
@@ -323,6 +322,13 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
                   )}
                 </div>
                 {!o.title && <span data-focus tabIndex={-1} className="sr-only outline-none">{objectLabel(o)}</span>}
+                <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px]"><VerdictBadge small object={o} />
+                  {changed && <span data-mark="changed" className="inline-flex items-center gap-1 rounded-md border-2 border-[#4458d6] px-1.5 py-0.5 font-medium"><Pencil className="size-3" aria-hidden="true" />Changed by your last action</span>}
+                  {rechecked && <span data-mark="rechecked" className="inline-flex items-center gap-1 rounded-md border-2 border-dashed border-[#4458d6] px-1.5 py-0.5 font-medium"><ScanSearch className="size-3" aria-hidden="true" />Checked again by your last action</span>}
+                </p>
+                {compiler.back.has(o.id) && <p data-back className="mt-2 rounded-lg border border-[#e5d79c] bg-[#faf6e8] p-2 text-xs dark:bg-[#393526]"><span className="font-medium">Back from your words. </span>You removed this by hand, but your words still say it, so compiling made it again. To remove it for good, give the command in its command box, for example “delete it”: if it is linked to other objects, the engine says what to say instead.</p>}
+                {kept && <p data-kept className="mt-2 rounded-lg border border-[#e5d79c] bg-[#faf6e8] p-2 text-xs dark:bg-[#393526]"><span className="font-medium">Kept as you edited it. </span>You changed this by hand, so compiling did not overwrite it. It has not been checked, and SCRIBE does not read it from your words any more.</p>}
+                {stale.map((x, k) => <p key={k} data-stale className="mt-2 rounded-lg border border-[#e5d79c] bg-[#faf6e8] p-2 text-xs dark:bg-[#393526]"><span className="font-medium">May be out of date. </span>{x.why || "Something it depends on was changed."}</p>)}
                 <div className="mt-2">
                   {editing === o.id && !form ? (
                     <div><p role="alert" className="text-xs text-muted-foreground">This object cannot be edited here: it does not have the shape its kind needs.</p><button type="button" onClick={() => setEditing(null)} className={`${BTN} mt-2`}>Close</button></div>
@@ -334,13 +340,21 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
                 {o.spoken_names.length > 0 && <p className="mt-1 break-words text-[11px] text-muted-foreground">Spoken as: {o.spoken_names.join("; ")}</p>}
                 <dl className="mt-3 grid gap-x-4 gap-y-1 border-t border-border/70 pt-2 text-[11px] sm:grid-cols-2">
                   <div><dt className="font-medium">Where it came from</dt><dd className="text-muted-foreground">{provenanceWords(o, doc.words).map((line, k) => <span key={k} className="block break-words">{line}</span>)}</dd></div>
-                  <div><dt className="font-medium">Checks</dt><dd className="text-muted-foreground"><span className="block font-medium text-foreground">{v.headline}</span><span className="block">{v.detail}</span>{v.checks.map((c, k) => <span key={k} className="block break-words">{c}</span>)}</dd></div>
+                  <div><dt className="font-medium">Checks</dt><dd className="text-muted-foreground"><ObjectChecks object={o} objects={objects} /></dd></div>
                 </dl>
+                <div className="mt-3 flex flex-col gap-3 border-t border-border/70 pt-3">
+                  <ProvenanceView doc={doc} object={o} objects={objects} />
+                  <SpeechView doc={doc} object={o} />
+                  {!inBin && <CommandBox doc={doc} object={o} disabled={busy || compiler.working !== null} canUndo={doc.history.can_undo} onUndo={() => void undo(false)} onSend={(text, confirm) => compiler.edit(o.id, text, confirm)} />}
+                  <AiReadingBox doc={doc} object={o} status={compiler.status} busy={busy || compiler.working !== null || inBin} held={heldAi} onAsk={compiler.askAi} />
+                </div>
               </li>
             )
           })}
         </ol>
       </section>
+
+      <ChangesPanel doc={doc} comp={comp} transformations={compiler.transformations} busy={busy || compiler.working !== null} inBin={inBin} onLock={compiler.setLock} onPolish={compiler.polish} onDecide={compiler.decide} />
 
       <ConfirmDialog open={confirmDelete} tone="danger" title={`Delete “${doc.title}” for good?`} confirmLabel="Delete for good" busy={busy} onCancel={() => setConfirmDelete(false)} onConfirm={() => void deleteForGood()}>
         <p>This deletes the document, your words, its objects and its history. It cannot be undone.</p>

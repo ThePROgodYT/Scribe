@@ -55,7 +55,7 @@ describe("document page: states", () => {
     expect(await screen.findByText(/document could not be loaded/i)).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: /try again/i }))
     expect(await screen.findByRole("heading", { name: "Projectile" })).toBeTruthy()
-    expect(m.seen.filter((s) => s.method === "GET" && /documents\/0/.test(s.path)).length).toBe(2)
+    expect(m.seen.filter((s) => s.method === "GET" && /documents\/0[^/]*$/.test(s.path)).length).toBe(2) // the document itself: M14 adds reads of /compilation and /transformations
   })
 
   it("shows a document in the bin read-only, with restore and delete for good, and no edit controls", async () => {

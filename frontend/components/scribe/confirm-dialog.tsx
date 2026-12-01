@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useId, useRef } from "react"
+import { createPortal } from "react-dom"
 
 type Props = {
   open: boolean
@@ -15,6 +16,8 @@ type Props = {
   onCancel: () => void
   /** Called when the element that opened the dialog is gone (a row that disappeared): put focus somewhere sensible. */
   onFocusLost?: () => void
+  /** Draw the dialog directly in the page body, so that everything else is inert even when the dialog is used deep inside a card. */
+  portal?: boolean
 }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -23,7 +26,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), in
  * A real dialog: role, name and description, focus moves in and is trapped, Escape cancels, and focus returns to what
  * opened it. The page behind is inert while it is open.
  */
-export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = "Cancel", tone = "normal", busy = false, onConfirm, onCancel, onFocusLost }: Props) {
+export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = "Cancel", tone = "normal", busy = false, onConfirm, onCancel, onFocusLost, portal = false }: Props) {
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
@@ -61,7 +64,7 @@ export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
   }
-  return (
+  const node = (
     <div className="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onCancel() }}>
       <div ref={box} role="alertdialog" aria-modal="true" aria-labelledby={`${id}-t`} aria-describedby={`${id}-d`} onKeyDown={onKeyDown} className="w-full max-w-[420px] rounded-2xl border border-border bg-card p-5 shadow-2xl">
         <h2 id={`${id}-t`} className="text-[15px] font-semibold break-words">{title}</h2>
@@ -73,4 +76,5 @@ export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel
       </div>
     </div>
   )
+  return portal ? createPortal(node, document.body) : node
 }

@@ -50,13 +50,13 @@ describe("settings", () => {
     expect(root.dataset.density).toBe("compact")
   })
 
-  it("labels the preferences nothing uses yet as not in effect", async () => {
+  it("labels the preferences nothing uses yet as not in effect, and not the ones that are", async () => {
     stubApi(({ path }) => (path.endsWith("/preferences") ? json(200, PREFS) : json(200, ME)))
     renderSettings()
     await screen.findByRole("switch", { name: /semantic lock/i })
     expect(screen.getAllByText(/not yet in effect/i).length).toBeGreaterThanOrEqual(5)
     const lockLabel = document.getElementById(sw(/semantic lock/i).getAttribute("aria-labelledby")!)!
-    expect(lockLabel.textContent).toMatch(/not yet in effect/i)
+    expect(lockLabel.textContent).not.toMatch(/not yet in effect/i) // in effect since M14: the starting lock of a new document
     const highContrastLabel = document.getElementById(sw(/high contrast/i).getAttribute("aria-labelledby")!)!
     expect(highContrastLabel.textContent).not.toMatch(/not yet in effect/i)
   })

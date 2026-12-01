@@ -2,14 +2,17 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import Link from "next/link"
+import { Loader2 } from "lucide-react"
 import { LeaveGuard } from "@/components/scribe/leave-guard"
 import { MiniLabel } from "@/components/scribe/primitives"
 import { useSession } from "@/components/scribe/session-provider"
+import type { CompilerStatus, Done } from "@/lib/api/compiler"
 import { DOC_LANGUAGES, SUBJECTS, type DocumentFull } from "@/lib/api/documents"
 import type { ApiError } from "@/lib/api/errors"
 import { intentFor, outcomeUnknown, settleIntent } from "@/lib/api/intent"
+import { LANGUAGE_SUPPORT, wordSummary } from "@/lib/compiler/words"
 import { countChars, languageName, subjectName } from "@/lib/documents/labels"
-import { errorWords } from "@/lib/documents/messages"
+import { engineReason, errorWords } from "@/lib/documents/messages"
 import { useStoredState } from "@/lib/documents/use-stored-state"
 
 const FIELD = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-1"
@@ -18,9 +21,9 @@ type Form = { title: string; subject: string; language: string; words: string }
 const BLANK: Form = { title: "", subject: "physics", language: "en", words: "" }
 
 /**
- * Creates a real document with the person's exact words. Nothing is compiled yet (that arrives with the compiler), so
- * the page says so and shows no sample result. One try is one thing made: the Idempotency-Key stays the same while the
- * answer is unknown, so a retry cannot make a second document.
+ * Creates a real document with the person's exact words, then (on a click) compiles them. One try is one thing made: the
+ * Idempotency-Key stays the same while the answer is unknown, so a retry cannot make a second document. Compiling is one
+ * synchronous call: the page says it is working, never shows stages, and leaving the page stops waiting for it.
  */
 export function CreateDocument() {
   const { api, session } = useSession()
@@ -34,7 +37,41 @@ export function CreateDocument() {
   const sending = useRef(false)
   const done = useRef<HTMLHeadingElement>(null)
   const id = useId()
-  useEffect(() => { if (made) done.current?.focus() }, [made])
+  useEffect(() => { if (made) done.current?.focus() }, [made?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [status, setStatus] = useState<CompilerStatus | null>(null)
+  const [statusFailed, setStatusFailed] = useState(false)
+  const [compiling, setCompiling] = useState(false)
+  const [compileError, setCompileError] = useState<ApiError | null>(null)
+  const [compiled, setCompiled] = useState<Done | null>(null)
+  const compileCall = useRef<AbortController | null>(null)
+  const madeId = made?.id
+  useEffect(() => {
+    if (!madeId) return
+    const c = new AbortController()
+    setStatus(null)
+    setStatusFailed(false)
+    api.compiler.status(c.signal).then(setStatus, (e: ApiError) => { if (e.kind !== "aborted") setStatusFailed(true) })
+    return () => c.abort()
+  }, [api, madeId])
+  useEffect(() => () => compileCall.current?.abort(), []) // leaving the page stops waiting; the words are already saved
+
+  const compile = async () => {
+    if (!made || compileCall.current) return
+    const call = new AbortController()
+    compileCall.current = call
+    setCompiling(true)
+    setCompileError(null)
+    try {
+      const result = await api.compiler.compile(made.id, made.version, { signal: call.signal })
+      setCompiled(result)
+      setMade(result.document)
+    } catch (e) {
+      if ((e as ApiError).kind !== "aborted") setCompileError(e as ApiError)
+    } finally {
+      compileCall.current = null
+      setCompiling(false)
+    }
+  }
 
   const chars = countChars(f.words)
   const problem = f.title.trim() === "" ? "Give it a title." : f.title.trim().length > 200 ? "A title is at most 200 characters." : chars > MAX_WORDS ? `Words are at most ${MAX_WORDS} characters.` : f.words !== "" && f.words.trim() === "" ? "Words that are only spaces cannot be saved." : ""
@@ -71,15 +108,52 @@ export function CreateDocument() {
   }
 
   if (made) {
+    const words = made.words.length > 0
+    const unavailable = status !== null && !status.available
+    const noReader = compiled ? !compiled.compilation.reader : status !== null && status.subjects.length > 0 && !status.subjects.includes(made.subject)
+    const counts = compiled ? wordSummary(compiled.compilation.words) : null
+    const questions = compiled?.compilation.questions.length ?? 0
     return (
-      <div className="mx-auto max-w-[720px]">
+      <div className="mx-auto max-w-[720px]" aria-busy={compiling}>
         <MiniLabel>Saved</MiniLabel>
         <h2 ref={done} tabIndex={-1} className="mt-2 text-[24px] font-semibold tracking-[-.03em] outline-none">{made.title}</h2>
-        <p role="status" className="mt-3 text-sm">Saved as your words. Compiling arrives next.</p>
-        <p className="mt-1 text-xs text-muted-foreground">{made.words.length > 0 ? "Your words are kept exactly as you wrote them. They have not been turned into objects yet, and nothing has been checked." : "The document has no words yet. You can add some on its page."}</p>
+        <p role="status" className="mt-3 text-sm">Saved as your words.</p>
+        <p className="mt-1 text-xs text-muted-foreground">{words ? "Your words are kept exactly as you wrote them. Until you compile them, nothing has been turned into objects and nothing has been checked." : "The document has no words yet. You can add some on its page."}</p>
+
+        {words && (
+          <section aria-labelledby="compile-now" className="mt-5 rounded-xl border border-border bg-card p-4">
+            <h3 id="compile-now" className="text-sm font-semibold">Compile your words</h3>
+            <p className="mt-1 text-xs text-muted-foreground">Compiling reads your words and makes the objects: equations, diagrams and so on, each checked as far as SCRIBE can. It never changes your words.</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">{LANGUAGE_SUPPORT}</p>
+            {status === null && !statusFailed && <p role="status" className="mt-2 text-xs text-muted-foreground">Finding out whether compiling is available…</p>}
+            {statusFailed && <p className="mt-2 text-xs text-muted-foreground">Whether compiling is available could not be checked. You can still try.</p>}
+            {unavailable && <p role="status" data-compiler-unavailable className="mt-2 text-xs"><span className="font-medium">Compiling is not available on this server.</span> {engineReason(status?.reason ?? undefined)} Your words are kept exactly as given. You can open the document and compile later.</p>}
+            {noReader && <p data-no-reader className="mt-2 text-xs"><span className="font-medium">There is no reader for this subject yet.</span> {compiled ? "Your words were kept word for word as paragraphs. Nothing was read, and nothing was checked." : "Compiling keeps your words word for word as paragraphs. Nothing is read, and nothing is checked."}</p>}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button type="button" data-compile onClick={() => void compile()} disabled={compiling || unavailable} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#4458d6] px-4 text-xs text-white hover:bg-[#384bbf] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60">{compiling && <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />}{compiled ? "Compile again" : "Compile"}</button>
+            </div>
+            {compiling && <p role="status" data-working className="mt-3 text-xs">Compiling your words. This takes a few seconds and can take up to about 10. Your words are safe. You can leave this page: it then stops waiting, though the server may still finish.</p>}
+            {compileError && !compiling && (
+              <div role="alert" data-compile-failure className="mt-3 rounded-lg border border-[#e3b4b4] bg-[#fbf1f1] p-3 text-xs text-[#8a2f2f] dark:bg-[#3a2323] dark:text-[#f0b9b9]">
+                <p className="font-medium">Compiling did not happen.</p>
+                <p className="mt-1">{errorWords(compileError)}</p>
+                {compileError.kind !== "compiler_unavailable" && <p className="mt-1">Your words are kept exactly as given.</p>}
+                <button type="button" onClick={() => void compile()} className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs text-foreground hover:bg-muted">Try again</button>
+              </div>
+            )}
+            {compiled && !compiling && (
+              <div role="status" data-compile-result className="mt-3 text-xs">
+                <p className="font-medium">Compiled{compiled.took_ms !== null ? ` in ${compiled.took_ms} ms` : ""}: {compiled.document.objects.length} {compiled.document.objects.length === 1 ? "object" : "objects"}.</p>
+                {counts && <p className="mt-1 text-muted-foreground">Words: {counts.read} read, {counts.unread} not read, {counts.refused} refused.</p>}
+                <p className="mt-1">{questions > 0 ? `${questions} ${questions === 1 ? "question needs" : "questions need"} your answer. Open the document to answer ${questions === 1 ? "it" : "them"}: until you do, the object shows your own words.` : "No open questions."}</p>
+              </div>
+            )}
+          </section>
+        )}
+
         <div className="mt-5 flex flex-wrap gap-2">
           <Link href={`/app/document/${encodeURIComponent(made.id)}`} className="inline-flex min-h-11 items-center rounded-lg bg-[#4458d6] px-4 text-xs text-white hover:bg-[#384bbf]">Open the document</Link>
-          <button type="button" onClick={() => setMade(null)} className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-xs hover:bg-muted">Write another</button>
+          <button type="button" onClick={() => { compileCall.current?.abort(); setMade(null); setCompiled(null); setCompileError(null) }} className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-xs hover:bg-muted">Write another</button>
         </div>
       </div>
     )
@@ -91,7 +165,7 @@ export function CreateDocument() {
       <div>
         <MiniLabel>New academic document</MiniLabel>
         <h2 className="mt-2 text-[24px] font-semibold tracking-[-.03em]">Write it in your own words</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Your words are saved exactly as you type them. Turning them into equations and other objects (compiling) arrives next.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Your words are saved exactly as you type them. After saving you can compile them: SCRIBE then reads them and makes the equations and other objects.</p>
       </div>
       {form.restored && <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs">Your earlier unsaved input is back.</p>}
       <div><label htmlFor={`${id}-title`} className="text-xs font-medium">Title</label><input id={`${id}-title`} value={f.title} maxLength={200} onChange={(e) => set({ title: e.target.value })} className={`${FIELD} mt-1 min-h-11`} /></div>
@@ -99,6 +173,7 @@ export function CreateDocument() {
         <div><label htmlFor={`${id}-subject`} className="text-xs font-medium">Subject</label><select id={`${id}-subject`} value={f.subject} onChange={(e) => set({ subject: e.target.value })} className={`${FIELD} scribe-select mt-1 min-h-11`}>{SUBJECTS.map((s) => <option key={s} value={s}>{subjectName(s)}</option>)}</select></div>
         <div><label htmlFor={`${id}-lang`} className="text-xs font-medium">Language of your words</label><select id={`${id}-lang`} value={f.language} onChange={(e) => set({ language: e.target.value })} className={`${FIELD} scribe-select mt-1 min-h-11`}>{DOC_LANGUAGES.map((l) => <option key={l} value={l}>{languageName(l)}</option>)}</select></div>
       </div>
+      <p className="-mt-2 text-[11px] text-muted-foreground">{LANGUAGE_SUPPORT}</p>
       <div>
         <label htmlFor={`${id}-words`} className="text-xs font-medium">Your words</label>
         <textarea id={`${id}-words`} value={f.words} rows={10} onChange={(e) => set({ words: e.target.value })} aria-describedby={`${id}-count`} className={`${FIELD} mt-1`} />

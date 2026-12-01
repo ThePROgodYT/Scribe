@@ -17,7 +17,7 @@ const subjectIcons: Record<SubjectKey, typeof FunctionSquare> = {
 
 export function Brand({ compact = false, light = false }: { compact?: boolean; light?: boolean }) {
   return (
-    <Link href="/app" className={`inline-flex items-center gap-2.5 rounded-md ${light ? "text-white" : "text-foreground"}`} aria-label="SCRIBE home">
+    <Link href="/app" className={`inline-flex min-h-11 min-w-11 items-center gap-2.5 rounded-md ${light ? "text-white" : "text-foreground"}`} aria-label="SCRIBE home">
       <span className="grid size-8 place-items-center rounded-[10px] bg-[#4458d6] text-white shadow-sm">
         <svg aria-hidden="true" viewBox="0 0 24 24" className="size-[19px]" fill="none">
           <path d="M16.8 5.2H9.5a3.2 3.2 0 0 0 0 6.4h5a3.2 3.2 0 0 1 0 6.4H6.9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />

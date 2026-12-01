@@ -25,7 +25,7 @@ describe("create", () => {
     const words = "  Velocity is\n\n   distance over TIME.  \n"
     await fill("Velocity", words)
     fireEvent.click(screen.getByRole("button", { name: "Create document" }))
-    expect(await screen.findByText("Saved as your words. Compiling arrives next.")).toBeTruthy()
+    expect(await screen.findByText("Saved as your words.")).toBeTruthy()
     const call = creates(m)[0] as unknown as { body: Record<string, unknown>; headers: Record<string, string> }
     expect(call.body.words).toBe(words)
     expect(call.body).toMatchObject({ title: "Velocity", subject: "physics", language: "en", words_language: "en" })
@@ -38,7 +38,7 @@ describe("create", () => {
     mountApp(<CreateDocument />)
     await fill("Anything", "Some words")
     fireEvent.click(screen.getByRole("button", { name: "Create document" }))
-    await screen.findByText(/compiling arrives next/i)
+    await screen.findByText(/saved as your words/i)
     expect(document.body.textContent).not.toMatch(/projectile|v₀|trajectory|parsing|understanding|checking|stage/i)
     expect(screen.queryByRole("progressbar")).toBeNull()
   })
@@ -53,7 +53,7 @@ describe("create", () => {
     expect(await screen.findByText(/not certain whether this was saved/i)).toBeTruthy()
     expect((screen.getByLabelText("Your words") as HTMLTextAreaElement).value).toBe("only once")
     fireEvent.click(screen.getByRole("button", { name: "Create document" }))
-    await screen.findByText(/compiling arrives next/i)
+    await screen.findByText(/saved as your words/i)
     const keys = creates(m).map((c) => (c as unknown as { headers: Record<string, string> }).headers["idempotency-key"])
     expect(keys.length).toBe(2)
     expect(keys[0]).toBe(keys[1])
@@ -64,7 +64,7 @@ describe("create", () => {
     const m = mountApp(<CreateDocument />)
     await fill("First", "one")
     fireEvent.click(screen.getByRole("button", { name: "Create document" }))
-    await screen.findByText(/compiling arrives next/i)
+    await screen.findByText(/saved as your words/i)
     fireEvent.click(screen.getByRole("button", { name: "Write another" }))
     await fill("First", "one") // the very same words: still a new thing
     fireEvent.click(screen.getByRole("button", { name: "Create document" }))
@@ -79,7 +79,7 @@ describe("create", () => {
     const go = screen.getByRole("button", { name: "Create document" })
     fireEvent.click(go)
     fireEvent.click(go)
-    await screen.findByText(/compiling arrives next/i)
+    await screen.findByText(/saved as your words/i)
     expect(creates(m).length).toBe(1)
   })
 
@@ -120,7 +120,7 @@ describe("create", () => {
     mountApp(<CreateDocument />)
     await fill("<img src=x onerror=alert(1)>", "w")
     fireEvent.click(screen.getByRole("button", { name: "Create document" }))
-    await screen.findByText(/compiling arrives next/i)
+    await screen.findByText(/saved as your words/i)
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("<img src=x onerror=alert(1)>")
     expect(document.querySelector("img")).toBeNull()
   })

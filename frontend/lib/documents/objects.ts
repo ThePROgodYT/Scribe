@@ -21,6 +21,9 @@ export const KIND_LABEL: Record<ObjectKind, string> = {
   paragraph: "Paragraph", heading: "Heading", list: "List", equation: "Equation", diagram: "Diagram", graph: "Graph", code: "Code", music: "Music", label: "Label",
 }
 
+/** An object's name for people and screen readers: its kind, its place and its title. */
+export const objectLabel = (o: Pick<ApiObject, "kind" | "position" | "title">) => `${isKindName(o.kind) ? KIND_LABEL[o.kind] : "Object"} ${o.position}${o.title ? `, ${o.title}` : ""}`
+const isKindName = (k: string): k is ObjectKind => (OBJECT_KINDS as readonly string[]).includes(k)
 export const isKind = (k: string): k is ObjectKind => (OBJECT_KINDS as readonly string[]).includes(k)
 const rec = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
 const str = (v: unknown): v is string => typeof v === "string"

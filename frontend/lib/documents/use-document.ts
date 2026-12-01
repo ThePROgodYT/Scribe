@@ -119,7 +119,7 @@ export function useDocument(api: ApiClient, id: string) {
           return { ok: false, error, conflict: true }
         }
         if (error.kind === "in_bin" || error.kind === "nothing_to_undo" || error.kind === "nothing_to_redo") await refresh()
-        announce(`${label} did not happen. ${errorWords(error)}`)
+        if (error.kind !== "confirmation_needed") announce(`${label} did not happen. ${errorWords(error)}`) // a question to ask, not a failure
         return { ok: false, error, conflict: false }
       }
     }

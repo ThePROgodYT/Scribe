@@ -23,11 +23,13 @@ export const DEFAULT_PREFERENCES: Pick<Preferences, PreferenceKey> = {
 }
 
 /**
+ * Preferences that are stored but that nothing in this app reads yet. (In effect since M14: the speech rate, used when an object is read aloud,
+ * and the Semantic Lock, the starting value of a new document.)
  * Preferences that are stored but that nothing in this app reads yet. The settings page says so next to each,
  * so saving one never implies it does something.
  */
 export const NOT_YET_IN_EFFECT: ReadonlySet<PreferenceKey> = new Set<PreferenceKey>([
-  "spoken_feedback", "speech_rate", "input_language", "output_language", "interface_language", "semantic_lock", "knowledge_graph_visible",
+  "spoken_feedback", "input_language", "output_language", "interface_language", "knowledge_graph_visible",
 ])
 
 export const LANGUAGE_NAMES: Record<Preferences["input_language"], string> = {

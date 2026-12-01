@@ -1,5 +1,9 @@
 import { ApiError, errorFromResponse } from "./errors"
 import {
+  readCompilation, readDone, readProvenance, readSpeech, readStatus, readTransformations,
+  type Compilation, type CompilerStatus, type DecisionKind, type Done, type ObjectProvenance, type Speech, type SpeechLevel, type Transformation,
+} from "./compiler"
+import {
   listQueryString, readDocument, readPage, readSummary, readVersionFull, readVersionPage,
   type DocumentChanges, type DocumentFull, type DocumentPage, type DocumentSummary, type ListQuery, type NewDocument, type NewObject, type ObjectChanges,
   type VersionFull, type VersionPage,
@@ -7,6 +11,9 @@ import {
 
 export const DEFAULT_API_URL = "http://localhost:8000"
 export const DEFAULT_TIMEOUT_MS = 15_000
+/** The engine may take up to 10 s, and waiting for a turn up to 5 s: the page waits a little longer than that. */
+export const COMPILE_TIMEOUT_MS = 30_000
+export const AI_TIMEOUT_MS = 60_000
 
 export type ApiClientOptions = {
   baseUrl?: string
@@ -172,8 +179,9 @@ export function createApiClient(options: ApiClientOptions) {
       if (typeof r?.deleted !== "string") throw new ApiError("protocol", null)
       return { deleted: r.deleted }
     },
-    addWords: async (id: string, base: number, text: string, language: string, key: string, { signal }: Call = {}): Promise<DocumentFull> =>
-      readDocument(await request("POST", `${doc(id)}/words`, { body: based(base, { text, language }), idempotencyKey: key, signal })),
+    /** `kind` is left out for dictation (the API's default) and sent as "command" for words that are a command. */
+    addWords: async (id: string, base: number, text: string, language: string, key: string, { signal }: Call = {}, kind: "dictation" | "command" = "dictation"): Promise<DocumentFull> =>
+      readDocument(await request("POST", `${doc(id)}/words`, { body: based(base, kind === "command" ? { text, language, kind } : { text, language }), idempotencyKey: key, signal })),
     addObject: async (id: string, base: number, input: NewObject, key: string, { signal }: Call = {}): Promise<DocumentFull & { object_id?: string }> =>
       readDocument(await request("POST", `${doc(id)}/objects`, { body: based(base, input), idempotencyKey: key, signal })),
     patchObject: async (id: string, objectId: string, base: number, changes: ObjectChanges, { signal }: Call = {}): Promise<DocumentFull> =>
@@ -196,9 +204,35 @@ export function createApiClient(options: ApiClientOptions) {
       readDocument(await request("POST", `${doc(id)}/versions/${n}/restore`, { body: based(base), signal })),
   }
 
+  /** The compiler (M14). Every call that makes or changes something answers with `Done`. Calls with a key are retried with the same key only while the answer is unknown. */
+  const compiler = {
+    status: async (signal?: AbortSignal): Promise<CompilerStatus> => readStatus(await request("GET", "/api/v1/compiler", { signal })),
+    compile: async (id: string, base: number, { signal }: Call = {}): Promise<Done> => readDone(await request("POST", `${doc(id)}/compile`, { body: based(base), signal, timeoutMs: COMPILE_TIMEOUT_MS })),
+    validate: async (id: string, base: number, { signal }: Call = {}): Promise<Done> => readDone(await request("POST", `${doc(id)}/validate`, { body: based(base), signal, timeoutMs: COMPILE_TIMEOUT_MS })),
+    compilation: async (id: string, signal?: AbortSignal): Promise<Compilation> => readCompilation(await request("GET", `${doc(id)}/compilation`, { signal })),
+    lock: async (id: string, base: number, on: boolean, { signal }: Call = {}): Promise<Done> => readDone(await request("POST", `${doc(id)}/lock`, { body: based(base, { on }), signal })),
+    edit: async (id: string, objectId: string, base: number, text: string, confirm: boolean, key: string, { signal }: Call = {}): Promise<Done> =>
+      readDone(await request("POST", `${doc(id)}/objects/${enc(objectId)}/edit`, { body: based(base, confirm ? { text, confirm: true } : { text }), idempotencyKey: key, signal, timeoutMs: COMPILE_TIMEOUT_MS })),
+    answer: async (id: string, objectId: string, base: number, answer: { reading: 1 | 2 } | { text: string }, key: string, { signal }: Call = {}): Promise<Done> =>
+      readDone(await request("POST", `${doc(id)}/objects/${enc(objectId)}/answer`, { body: based(base, answer), idempotencyKey: key, signal, timeoutMs: COMPILE_TIMEOUT_MS })),
+    speech: async (id: string, objectId: string, level: SpeechLevel, signal?: AbortSignal): Promise<Speech> =>
+      readSpeech(await request("GET", `${doc(id)}/objects/${enc(objectId)}/speech?level=${level}`, { signal })),
+    provenance: async (id: string, objectId: string, signal?: AbortSignal): Promise<ObjectProvenance> =>
+      readProvenance(await request("GET", `${doc(id)}/objects/${enc(objectId)}/provenance`, { signal })),
+    transformations: async (id: string, signal?: AbortSignal): Promise<Transformation[]> => readTransformations(await request("GET", `${doc(id)}/transformations`, { signal })),
+    polish: async (id: string, base: number, key: string, { signal }: Call = {}): Promise<Done> =>
+      readDone(await request("POST", `${doc(id)}/polish`, { body: based(base), idempotencyKey: key, signal, timeoutMs: COMPILE_TIMEOUT_MS })),
+    decide: async (id: string, tid: string, base: number, decision: DecisionKind, reading: number | undefined, key: string, { signal }: Call = {}): Promise<Done> =>
+      readDone(await request("POST", `${doc(id)}/transformations/${enc(tid)}/decision`, { body: based(base, reading === undefined ? { decision } : { decision, reading }), idempotencyKey: key, signal, timeoutMs: COMPILE_TIMEOUT_MS })),
+    /** Sends the unread words of one object to an AI. Only ever called after the person said yes for this object, this time. */
+    askAi: async (id: string, objectId: string, base: number, key: string, { signal }: Call = {}): Promise<Done> =>
+      readDone(await request("POST", `${doc(id)}/objects/${enc(objectId)}/ai`, { body: based(base, { send_to_ai: true }), idempotencyKey: key, signal, timeoutMs: AI_TIMEOUT_MS })),
+  }
+
   return {
     request,
     documents,
+    compiler,
     getMe: (signal?: AbortSignal) => request<Me>("GET", "/api/v1/me", { signal }),
     patchMe: (baseVersion: number, changes: { display_name: string }, signal?: AbortSignal) =>
       request<Me>("PATCH", "/api/v1/me", { body: { base_version: baseVersion, ...changes }, signal }),

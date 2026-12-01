@@ -4,6 +4,7 @@
  * which never trusts it.
  */
 import { ApiError } from "./errors"
+import type { Where } from "./compiler"
 
 export const SUBJECTS = ["mathematics", "physics", "chemistry", "biology", "computer-science", "engineering", "music", "humanities", "geography"] as const
 export type SubjectId = (typeof SUBJECTS)[number]
@@ -31,7 +32,8 @@ export type DocumentSummary = {
 }
 export type WordsEntry = { seq: number; text: string; language: string; received_at: string }
 export type Provenance = { transform: string | null; actor: string; sources: { id: number; span: [number, number] }[] }
-export type Validation = { state: string; verdict: string; checks: { checker?: string; verdict?: string; detail?: string }[] }
+export type Check = { checker?: string; verdict?: string; detail?: string; question?: string; where?: Where[] }
+export type Validation = { state: string; verdict: string; checks: Check[] }
 export type ApiObject = {
   id: string
   kind: string
@@ -112,6 +114,16 @@ export function toSummary(d: DocumentSummary): DocumentSummary {
   return { id, title, subject, language, status, favourite, mode, excerpt, object_count, version, created_at, updated_at, deleted_at }
 }
 
+/** `where` of a check or a question: an object (and maybe a part of it) or a piece of text. Anything else is dropped. */
+export function readWhere(v: unknown[]): Where[] {
+  return v.flatMap((w): Where[] => {
+    if (!rec(w)) return []
+    if (str(w.object_id)) return [{ object_id: w.object_id, ...(str(w.part) ? { part: w.part.slice(0, 200) } : {}) }]
+    if (str(w.text)) return [{ text: w.text.slice(0, 300) }]
+    return []
+  })
+}
+
 function readObject(v: unknown): ApiObject {
   if (!rec(v) || !str(v.id) || !str(v.kind)) throw bad()
   const p = rec(v.provenance) ? v.provenance : {}
@@ -125,7 +137,7 @@ function readObject(v: unknown): ApiObject {
     provenance: { transform: str(p.transform) ? p.transform : null, actor: str(p.actor) ? p.actor : "student", sources },
     validation: {
       state: str(val.state) ? val.state : "not-validated", verdict: str(val.verdict) ? val.verdict : "unchecked",
-      checks: Array.isArray(val.checks) ? val.checks.filter(rec).map((c) => ({ checker: str(c.checker) ? c.checker : undefined, verdict: str(c.verdict) ? c.verdict : undefined, detail: str(c.detail) ? c.detail : undefined })) : [],
+      checks: Array.isArray(val.checks) ? val.checks.filter(rec).map((c) => ({ checker: str(c.checker) ? c.checker : undefined, verdict: str(c.verdict) ? c.verdict : undefined, detail: str(c.detail) ? c.detail : undefined, ...(str(c.question) ? { question: c.question } : {}), ...(Array.isArray(c.where) ? { where: readWhere(c.where) } : {}) })) : [],
     },
   }
 }

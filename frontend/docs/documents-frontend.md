@@ -14,7 +14,7 @@ What the signed-in pages do with `/api/v1/documents` (contract: `backend/README.
   (rolled back to the last confirmed value). Permanent delete exists only in the bin, behind a dialog that names the document.
 - **Unsaved words** are kept in memory under the user's id (`lib/documents/use-stored-state.ts`, `lib/draft-store.ts`) and survive a session that ends;
   closing the tab or following an in-app link asks first (`components/scribe/leave-guard.tsx`).
-- **Not available yet, and said so**: compiling (M14), export, sharing, knowledge graph, insights, activity. Pages that still show examples keep the
+- **Not available yet, and said so**: export, sharing, knowledge graph, insights, activity. Pages that still show examples keep the
   "Sample data" notice (`isConnectedPath` in `components/scribe/app-shell.tsx`).
 
 ## HTTP 404 for an unknown document
@@ -23,3 +23,37 @@ What the signed-in pages do with `/api/v1/documents` (contract: `backend/README.
 answers 200 for any id. The page shows "Document not found" itself, the same words for an id that is unknown, misspelt, deleted or another user's
 (the API gives 404 `not_found` for all four). An id that is not a lower-case UUID never reaches the API. `not-found.tsx` stays for the framework's own
 fallback. A real 404 status would need the server to hold the token (cookies), which this build deliberately does not do.
+
+# The compiler in the frontend (M14)
+
+Contract: `backend/README.md`, "Compiler (M14)". **Every type of the contract, and the check of every answer, is in `lib/api/compiler.ts`** (nowhere else).
+The stand-in for tests and the browser pass is `tests/support/documents-stub.ts` (its compiler part is *scripted*: a test says what the engine said;
+it never decides what a sentence means, and every choice the contract leaves open is marked `ASSUMPTION A1..A5` there).
+
+- **Client**: `api.compiler.*` in `lib/api/client.ts`. New error kinds in `lib/api/errors.ts`: `compiler_unavailable` (with `compilerReason`), `command_refused`
+  (`refusal`, `detail`), `confirmation_needed` (`say`), `ai_unavailable`; a 409 with `confirmation_needed` is told from `stale_base` by its code. Words for
+  them: `lib/documents/messages.ts` (`engineReason`, `errorWords`).
+- **State**: `lib/documents/use-compiler.ts` holds GET /compiler, the compilation, the transformations, and every call. Each call goes through the document's
+  serialised `write` (M13: base version, conflict list, "apply again"), and the ones that make something carry an Idempotency-Key kept while the answer
+  is unknown (`keyed`). A command that needs confirmation is repeated with a NEW key and `confirm: true`. After a refusal or any error the text stays in its box
+  (it is a draft under the user's id, like words).
+- **Compile is one synchronous call.** The page says it is working (a live region), disables the button, shows no stage (the contract's `stages` is always
+  empty), and leaving the page aborts the wait (the server may still finish). 503 reasons are put in plain words; the words are kept; "Try again" repeats.
+- **Verdicts** (`components/scribe/verdict.tsx`): word + icon + border, never colour alone. "Verified" only for `verdict: "verified"`, and never for an AI's object (T4 or maker
+  `ai_proposal`): if the server ever sent that pair it is shown as not checked. Checks are named in words (`lib/compiler/words.ts`); `where` links move focus to the object.
+- **Speech**: `GET .../speech?level=` then `speechSynthesis` on a click only, the rate from the preferences, the same text always visible, a Stop button. Speech
+  recognition (Web Speech API) only if the browser has it, only after a click and a dialog saying that audio may leave the device; it puts text in the box and never sends it.
+- **AI reading**: only when GET /compiler says `ai.available`; a dialog each time says what is sent; the result is held and labelled as an AI's. Otherwise the reason is shown.
+- **Keyboard**: Alt+Up / Alt+Down (and buttons) move between questions and objects (`data-nav`); "Where am I" says where.
+- **Languages**: English everywhere; Tamil in mathematics and physics documents; nothing is translated (`LANGUAGE_SUPPORT` in `lib/compiler/words.ts`).
+- **Headless pass**: `node tests/support/stub-server.mjs <port> <origin>` and `node tests/support/browser-pass.mjs <app port> <debug port> <out dir>` against a build made with
+  `NEXT_PUBLIC_SCRIBE_API_URL` and `NEXT_PUBLIC_SCRIBE_DEV_AUTH=1`.
+
+## Measured on the real service (backend 28ad787)
+
+The scripted stub was corrected where the real service differed: `validate` bumps `version` (no history step); a copy is not compiled (`compiled` and `current` false) and keeps the lock;
+a replayed key answers 200 with empty `changed`/`rechecked` (A2, confirmed); compile makes a history step (`can_undo` true afterwards, A1 confirmed); `Document.words` stay as in M13 (A3 confirmed).
+Real shapes worth knowing: checker ids come as families (`cas.*`, `fbd.*`, `graph.*`, `music.*`, `code.*`, `writing.*`); a check's `where` always names the object itself (the page does not offer it as a place);
+`where.part` values are opaque ids (`e3`, `s3`, `stmt/s5`, `test/a6`, `avartana1`, `tala`) that no rendered element carries, so a part link shows the part and moves focus to its object;
+accepting a held change turns `polish-sN` into `applied-sN` and makes a T3 change on the same sentence `stale`; a word whose engine sentence is "I could not read that" still has state `read`, so the page adds "Needs your review" where objects made from it need review;
+"delete line 6" on a code object asks for confirmation; "read ..." commands are refused as `no_change`; with no AI key `POST .../ai` answers 503 `ai_unavailable` before it looks for the document.
