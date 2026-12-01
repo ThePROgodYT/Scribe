@@ -18,7 +18,7 @@ from pathlib import Path
 
 SAVED = Path(__file__).resolve().parent.parent / ".scribe" / "hosted-passwords"
 ROLES = ("scribe_owner", "scribe_app")
-COMPILER, ERASER = "scribe_compiler", "scribe_eraser"
+COMPILER, ERASER, EXAM = "scribe_compiler", "scribe_eraser", "scribe_exam"
 
 
 def verifier(password: str, salt: bytes | None = None, rounds: int = 4096) -> str:
@@ -34,7 +34,7 @@ def verifier(password: str, salt: bytes | None = None, rounds: int = 4096) -> st
 
 
 def alter_role(role: str, password: str) -> str:
-    if role not in (*ROLES, COMPILER, ERASER):
+    if role not in (*ROLES, COMPILER, ERASER, EXAM):
         raise ValueError("not one of the roles")
     return f"alter role {role} password '{verifier(password)}';"
 
@@ -74,4 +74,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(compiler(f"scribe_{sys.argv[1]}") if sys.argv[1:] in (["compiler"], ["eraser"]) else main())
+    sys.exit(compiler(f"scribe_{sys.argv[1]}") if sys.argv[1:] in (["compiler"], ["eraser"], ["exam"]) else main())

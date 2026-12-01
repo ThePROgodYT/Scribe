@@ -1,7 +1,8 @@
 """The endpoints of oral defence and the knowledge graph. What they do is in practice.py; backend/README.md is the contract.
 
-Practice only. Besides the refusal of exam credentials, nothing is asked, answered, kept or shown while a sitting is open on this service.
-Deleting, and turning the graph off, is always possible.
+Practice only. Besides the refusal of exam credentials, nothing is asked, answered, kept or shown while a sitting of /v1 is open on this
+service (it has no account to tell whose it is), and none of it works for an account that sits an exam of /api/v1 (Database.user_session).
+Deleting, and turning the graph off, is always possible but in one's own exam.
 """
 from __future__ import annotations
 

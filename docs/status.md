@@ -1,7 +1,7 @@
 # SCRIBE: what is real, what is not (status as of 2026-12-01)
 
 Written from the repository only: the code, the tests that exist, the README files, `docs/m12-plan.md`, `docs/blueprint.md`, `frontend/docs/*` and
-`git log`. **The tests were not run to write this page** (other people were timing them). So "tested" below means: a test file exists in the
+`git log`. The tests were not run to write the tables; the last full runs are in section 5. So "tested" below means: a test file exists in the
 repository for it, and a commit message or README says it passed on the machine it was built on. Run `make test` and the frontend tests yourself to see
 today's result. Where nothing in the repository shows a test, the word "tested" is not used.
 
@@ -42,10 +42,8 @@ Everything below is stated in the repository's own documents. Items marked (my s
 
 ## 3. Uncommitted work
 
-`git log` ends at `ed0da8d` (M15A backend). The working tree has many changed files and new, **uncommitted** files, among them the whole exam backend
-(M15B: `exams.py`, `exam_routes.py`, `examiners.py`, migration `0005_exams.py`, `compiler/exam.ts`, `backend/tests/test_api_v1_exams*.py`) and
-frontend pages from M15 (defence session, account-closed). `CLAUDE.md` says to commit after each milestone. Until committed, the "evidence" column for
-those rows is files on disk, not history.
+Everything up to M17's documents is committed. Left out on purpose: the pitch deck and the demo video (`docs/pitch`, `docs/demo-video`); that is yours
+to decide. What is on GitHub and on Vercel is older: see `git log origin/main`.
 
 ## 4. Feature table
 
@@ -56,7 +54,7 @@ Evidence names test files and commits; counts of tests come from the README at t
 
 | Feature | State | Limits | Evidence | Owner must |
 | --- | --- | --- | --- | --- |
-| Sign-in with Supabase email and password | **Works** against a stand-in; **never against real Supabase** | No sign-up page and no password reset page (my search of `frontend/app`, `components`, `lib/auth`: none). Accounts have to be made by you in the Supabase dashboard. A token stays valid until it expires: a ban or a sign-out at Supabase is not seen before then | `frontend/tests/sign-in.test.tsx`, `auth-config.test.ts`, `session-races.test.tsx`, `gating.test.tsx`; `backend/tests/test_api_v1_auth.py`, `test_tokens.py`; commit `31d066c` | Make accounts; decide about password reset; run the Supabase steps in `docs/deployment.md` |
+| Sign-in, sign-up, email confirmation and password reset with Supabase | **Works** against a stand-in; **never against real Supabase** | A new password can be set only from the emailed link, and saving it signs out every device. That rule is in the page: someone holding a signed-in session can call Supabase directly, so switch on **Secure password change** there. How Supabase marks a recovery session was not verified: if it differs, reset refuses everyone (`frontend/docs/auth-sign-up.md`). A token stays valid until it expires | `frontend/tests/sign-in.test.tsx`, `sign-up-*.test.ts(x)`, `auth-config.test.ts`, `session-races.test.tsx`, `gating.test.tsx`; `backend/tests/test_api_v1_auth.py`, `test_tokens.py` | The Supabase steps, email templates and redirect addresses; try sign-up and reset once with a real email |
 | Development sign-in (any email) | Works, **for development only** | Anyone who can reach the server is anyone. The server refuses it in production | `test_api_v1_auth.py`; settings code | Never switch it on in production |
 | Accounts, preferences | **Works** on PostgreSQL 16.15 | Not on Supabase, 17, 18, Linux | `test_api_v1_rls.py`, `test_api_v1_migrations.py`, `test_api_v1_http.py`, `test_api_v1_supabase.py` (simulation); commit `2724a2c` | Run the real Supabase check |
 | Row security: one user cannot see another's rows | **Works** on PostgreSQL 16.15 (attack list directly, through HTTP, with every privilege opened, and on databases broken on purpose where it must fail) | An attacker who can run SQL as the app's role, or who takes over the API process, is not stopped. Supabase's own administrators can read everything | `backend/tests/rls_attacks.py`, `test_api_v1_rls.py`, `test_api_v1_exams_rls.py` | A penetration test by an outsider |
@@ -82,8 +80,8 @@ Evidence names test files and commits; counts of tests come from the README at t
 | Reading aloud | **Works where the browser has it** (`speechSynthesis`) | Never heard through a screen reader; rate from preferences | `compiler-page.test.tsx` and the demo tests (fake speech) | |
 | Oral defence | **Experimental** | Ten fixed questions in four subjects; English only; patterns of English words, so it misses right answers in other words and can be pleased by wrong ones. **No score, no pass or fail.** No levels, transfer questions or contradictions | `test_api_v1_practice.py`; `oral-defence.test.tsx`; commit `ed0da8d` | |
 | Knowledge graph | **Works, opt-in only** | Off until a yes to a notice; "never mastery"; **not for minors until counsel decides**; no decay, no "needs practice" | `test_api_v1_practice.py`; `knowledge-graph.test.tsx`; commit `ed0da8d` | **Legal review** (DPDP section 9); consent text |
-| Exam, backend (accounts, one-time codes, signed records, lock on practice work) | **Works** on PostgreSQL 16.15 and Node 24.15 on Windows; **uncommitted** | One process; clock in memory; nothing graded; no drawn script; no scheduled starts; no uploaded papers | `test_api_v1_exams.py`, `test_api_v1_exams_rls.py`, `exam_attacks.py`, `compiler/exam-golden.json` | Commit it; run it on Supabase |
-| Exam, pages in the new site | **Not built** | `/app/exam` still shows example data with a "Sample data" notice and a local timer | `frontend/docs/documents-frontend.md` | Decide when |
+| Exam, backend (accounts, one-time codes, signed records, lock on practice work) | **Works** on PostgreSQL 16.15 and Node 24.15 on Windows | One process; clock in memory; nothing graded; no drawn script; no scheduled starts; no uploaded papers; one exam per candidate | `test_api_v1_exams.py`, `test_api_v1_exams_rls.py`, `exam_attacks.py`, `compiler/exam-golden.json` | Run it on Supabase |
+| Exam, pages in the new site (examiner and candidate) | **Works**; two Chrome browsers on the real backend and PostgreSQL 16 passed 38 of 38 checks (paper to signed record, lock on practice, reload and take-over, network loss, pause, time running out on the real clock, hand-in) | Never with a screen reader, real speech, another browser, a phone, or a real candidate. Words not yet accepted by the server live in the open page only. Undo and redo are commands, not buttons | `frontend/tests/exam-*.test.ts(x)`, `tests/support/browser-pass-exam.mjs` (that script uses a stand-in; the real-service run was made with a changed copy of it, which is not in the repository) | Grant examiners; a trial with a blind candidate and a real scribe |
 | Exams in the older `web/` app, signed against the older server (`/v1`) | **Works** (M9, M11) | The page cannot rejoin a signed sitting after it closes; the server checks citations, not full grounding; the examiner is whoever holds a shared secret | `web/src/core/exam/**` tests; `backend/tests/test_trust_api.py`, `test_exam_parity.py`, `test_server_record.py`; commits `38368e9`, `4e588c1`, `6b46d18` | |
 | Export: Word, PDF, LaTeX, HTML, Markdown of a stored document | **Works** on Windows | Made while the browser waits (50 s at worst) and **stored nowhere**; diagrams and graphs become text and tables (**no drawing in the file**); PDF/UA not claimed; Tamil and Hindi PDFs need system fonts (never tried); an equation that cannot become a real one refuses DOCX and PDF | `test_api_v1_practice.py` (real DOCX and PDF opened), `test_exports.py`, `frontend/tests/export.test.tsx` | Test Tamil PDFs; open files in real Word |
 | Your data (download everything), closing an account | **Works** on PostgreSQL 16.15 | Closing is immediate and final. **Nothing asks for the password again**. The person's sign-in record at Supabase is **not** deleted (you must). Exam rows are kept by design. Backups keep data until they expire | `test_api_v1_practice.py`; `your-data.test.tsx`; commit `ed0da8d` | Re-authentication task; a procedure for deleting the sign-in user |
@@ -121,10 +119,13 @@ Evidence names test files and commits; counts of tests come from the README at t
 | QR code on the answer script | **Not built** | The hash is printed in full instead | README (M9) | |
 | Drawings inside exported files | **Not built** | Text descriptions and tables instead | `backend/README.md` | |
 | Backups, monitoring, deployment | **Not done**: written plans only | | `docs/deployment.md` | The "do not go live until" list |
-| Automated accessibility scanning (axe) | **Not built** | The blueprint says each release runs axe-core; **no axe package or test is in the repository** (my search of `package.json` files and tests) | none | Add it, or change the blueprint |
+| Automated accessibility scanning (axe) | **Done once, not part of the tests** | axe-core 4.14.1, 2026-12-01, real backend, Chrome: 87 views (29 pages at 1280 px, 360 px and dark) with **no violations**; before the fixes 2017 contrast faults and 238 name faults. Pages in states the run did not reach (a live exam, dialogs, errors, the sign-in form, sign-up with Supabase set up) were not scanned. A tool finds only part of the barriers | `frontend/tests/contrast.test.ts` keeps the colours right | Add axe to each release |
 | Human accessibility audit | **Not done** | | `docs/accessibility-audit-plan.md` | Run it |
 
 ## 5. What the tests cover, in short
+
+Last full runs, 2026-12-01, Windows: backend **2259 passed, 0 failed** (18 min 37 s, PostgreSQL 16.15); frontend **681 passed, 0 failed**, types and
+production build clean. The older `web/` tests were not run again that day.
 
 - Frontend (`frontend/tests/*.test.ts(x)`, vitest with a fake browser): pages, API client, sign-in, conflicts, the guided demo, rate-limit messages.
   Plus scripts that drive a real headless Chrome against a stand-in server (`tests/support/browser-pass-*.mjs`): not part of the normal run.
@@ -135,10 +136,9 @@ Evidence names test files and commits; counts of tests come from the README at t
 
 ## 6. What you must do, in order of risk
 
-1. Commit the exam backend work and the page work (section 3).
-2. Run the Supabase steps and send back the `hosted_check` output (`docs/deployment.md`, section 5).
-3. Run the tests on Linux and build the container once.
-4. Decide: compiler as a separate service; simulated polish for real students; whether `/v1` stays open.
-5. Legal: consent texts, minors, privacy policy.
-6. Accessibility audit with real screen readers and blind testers (`docs/accessibility-audit-plan.md`).
-7. Tamil teacher review; a load test; a backup restore; an outside security test.
+1. Run the Supabase steps and send back the `hosted_check` output (`docs/deployment.md`, section 5).
+2. Run the tests on Linux and build the container once.
+3. Decide: compiler as a separate service; simulated polish for real students; whether `/v1` stays open.
+4. Legal: consent texts, minors, privacy policy.
+5. Accessibility audit with real screen readers and blind testers (`docs/accessibility-audit-plan.md`).
+6. Tamil teacher review; a load test; a backup restore; an outside security test.

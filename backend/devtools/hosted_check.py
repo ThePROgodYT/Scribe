@@ -2,7 +2,7 @@
 
     SCRIBE_HOSTED_CHECK=1 python -m devtools.hosted_check
 
-It signs in as the roles of backend/.env, scribe_app and scribe_owner (and scribe_compiler and scribe_eraser, when their URLs are there), and as nobody else: no superuser, no new database, no
+It signs in as the roles of backend/.env, scribe_app and scribe_owner (and scribe_compiler, scribe_eraser and scribe_exam, when their URLs are there), and as nobody else: no superuser, no new database, no
 service of the host. It refuses to run when any table of the schema scribe holds a row, or is not in the attack list. It makes three
 random users, with documents of theirs in the real tables, and one table, scribe.hosted_check_<random>, protected like any other;
 it removes them at the end. It prints no URL, password, token or
@@ -213,13 +213,13 @@ class Check:
         for who, rows in (("scribe_app", app.execute("select current_user::text, session_user::text").fetchall()),
                           ("scribe_owner", owner.ask("select current_user::text, session_user::text"))):
             self.report(rows == [(who, who)], f"the connection is {who}, whatever name the pooler was given")
-        bad = owner.ask("select rolname::text from pg_catalog.pg_roles where rolname in ('scribe_app', 'scribe_owner', 'scribe_compiler', 'scribe_eraser') and (rolsuper or rolbypassrls "
+        bad = owner.ask("select rolname::text from pg_catalog.pg_roles where rolname in ('scribe_app', 'scribe_owner', 'scribe_compiler', 'scribe_eraser', 'scribe_exam') and (rolsuper or rolbypassrls "
                         "or rolcreaterole or rolcreatedb or rolreplication or rolinherit or not rolcanlogin)")
         self.report(not bad, "neither role is a superuser, bypasses row security, replicates, inherits, or makes roles or databases")
         self.report(not owner.ask("select 1 from pg_catalog.pg_auth_members m join pg_catalog.pg_roles r on r.oid = m.member "
-                                  "where r.rolname in ('scribe_app', 'scribe_owner', 'scribe_compiler', 'scribe_eraser')"), "neither role is a member of any role")
+                                  "where r.rolname in ('scribe_app', 'scribe_owner', 'scribe_compiler', 'scribe_eraser', 'scribe_exam')"), "neither role is a member of any role")
         members = owner.ask("select distinct u.rolname::text from pg_catalog.pg_auth_members m join pg_catalog.pg_roles r on r.oid = m.roleid "
-                            "join pg_catalog.pg_roles u on u.oid = m.member where r.rolname in ('scribe_app', 'scribe_owner', 'scribe_compiler', 'scribe_eraser') "
+                            "join pg_catalog.pg_roles u on u.oid = m.member where r.rolname in ('scribe_app', 'scribe_owner', 'scribe_compiler', 'scribe_eraser', 'scribe_exam') "
                             "and not u.rolsuper order by 1")
         self.report({m[0] for m in members} <= {"postgres"}, "nobody but postgres is a member of them", ", ".join(m[0] for m in members))
         app.rollback()
@@ -232,7 +232,7 @@ class Check:
         finally:
             d.close()
 
-        for role, url, off in ((rls.COMPILER, self.s.compiler_url, "the compiler is"), (rls.ERASER, self.s.eraser_url, "erasing an account is")):
+        for role, url, off in ((rls.COMPILER, self.s.compiler_url, "the compiler is"), (rls.ERASER, self.s.eraser_url, "erasing an account is"), (rls.EXAM, self.s.exam_url, "exams are")):
             if not url:
                 self.note(f"no {role.upper()}_DATABASE_URL: {role} was NOT checked beyond the catalog, and {off} off")
                 continue
@@ -247,6 +247,25 @@ class Check:
             finally:
                 d.close()
 
+    def _exams(self, app: psycopg.Connection, tables: set[str]) -> None:
+        """Their attack list needs rows that only a superuser can make, so it is not run here: only what can be seen without any."""
+        seen = [t for t in sorted(tables) if app.execute("select 1 from information_schema.column_privileges where table_schema = 'scribe' and table_name = %s and grantee = 'scribe_app' "
+                                                        "and (privilege_type <> 'SELECT' or table_name <> 'exam_locks')", (t,)).fetchone()]
+        app.rollback()
+        self.report(not seen, "scribe_app has no right on exams but to see its own user's lock", ", ".join(seen))
+        self.note("what is tried on exams elsewhere was NOT tried here (only the catalog was read)")
+        if not self.s.exam_url:
+            return
+        d = Database(self.s.exam_url, pool_size=1, role=rls.EXAM)
+        try:
+            with d.exam_session(uuid4()) as s:  # a user that nobody is
+                shown = [t for t in sorted(tables) if s.connection().exec_driver_sql(f'select 1 from scribe."{t}" limit 1').first()]
+            self.report(not shown, "scribe_exam shows nothing of an exam to a user who has no part in it", ", ".join(shown))
+        except (ApiError, UnsafeRole):
+            self.report(False, "scribe_exam cannot read exams as it should")
+        finally:
+            d.close()
+
     def _schema(self, owner: Owner, app: psycopg.Connection) -> None:
         if not owner.ask("select 1 where to_regclass('scribe.alembic_version') is not null"):
             raise Stop("the migrations were not run: python -m app.api_v1.migrate upgrade")
@@ -257,7 +276,9 @@ class Check:
         gaps = rls.gaps(app)
         app.rollback()
         self.report(not gaps, "the catalog shows no gap in row security", "; ".join(gaps))
-        uncovered = sorted(set(owner.tables()) - {t.partition(".")[2] for t in attacks.TABLES})
+        exams = {t for t in owner.tables() if t == "examiners" or t.startswith("exam_") or t == "exams"}
+        uncovered = sorted(set(owner.tables()) - {t.partition(".")[2] for t in attacks.TABLES} - exams)
+        self._exams(app, exams)
         if uncovered:
             raise Stop("the attack list does not cover every table of the schema (" + ", ".join(uncovered) + "), and nothing was written")
         if foreign:

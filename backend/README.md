@@ -61,13 +61,13 @@ Code: `app/api_v1/`, migrations in `migrations/`. `/v1`, its SQLite file and its
 
     cd backend
     .venv/Scripts/python -m pip install -r requirements.txt
-    .venv/Scripts/python -m devtools.localpg      # PostgreSQL 16 on 127.0.0.1:54330 until Ctrl+C: four roles, database, migrations, and a backend/.env
+    .venv/Scripts/python -m devtools.localpg      # PostgreSQL 16 on 127.0.0.1:54330 until Ctrl+C: five roles, database, migrations, and a backend/.env
 
 It uses the PostgreSQL executables of the pinned `pixeltable-pgserver` wheel, with its data in `backend/.scribe/pg`; no service is installed. (`SCRIBE_LOCAL_PG=18` uses 18 instead; a data
 directory of another version is refused and left alone.) To try the API, remove the `#` from the last two lines of the new `.env` (development sign-in) and start the service. A `backend/.env` that is already there is neither read nor
 changed: the variables to add are printed. With another PostgreSQL on this machine (14 or newer; 16 is tested):
 
-    SCRIBE_DB_ADMIN_URL=postgresql://postgres:...@127.0.0.1/postgres python -m app.api_v1.bootstrap   # once, and again after an update: the four roles and the database
+    SCRIBE_DB_ADMIN_URL=postgresql://postgres:...@127.0.0.1/postgres python -m app.api_v1.bootstrap   # once, and again after an update: the five roles and the database
     python -m app.api_v1.migrate upgrade                                                              # or: downgrade REVISION, revisions
 
 | Variable | Meaning |
@@ -76,6 +76,7 @@ changed: the variables to add are printed. With another PostgreSQL on this machi
 | `SCRIBE_MIGRATION_DATABASE_URL` | Role `scribe_owner`. Only the migrations use it |
 | `SCRIBE_COMPILER_DATABASE_URL` | Role `scribe_compiler`, the same database. **Unset: no compiling, checking or editing by command (503); all else works** |
 | `SCRIBE_ERASER_DATABASE_URL` | Role `scribe_eraser`, the same database. **Unset: no account can be closed (503); all else works** |
+| `SCRIBE_EXAM_DATABASE_URL` | Role `scribe_exam`, the same database. **Unset: no exams (503, and `available: false`); all else works** |
 | `SCRIBE_NODE` | The `node` program, when it is not on the `PATH`. Not read from the file |
 | `SUPABASE_URL` | Gives the issuer (`.../auth/v1`) and the JWKS address |
 | `SCRIBE_JWT_SECRET` | The HS256 secret of an older project, 32 bytes or more. Whoever has it can sign in as anyone |
@@ -125,6 +126,9 @@ Supabase's published scripts (`tests/supabase_like.py`) and a small stand-in for
 
 **For closing accounts (M15A), also when all of the above was done before.** Migration `0004` needs a fourth role, and stops with "run ... 003_scribe_eraser.sql" until it is there. The same four steps: read and run `supabase/setup/003_scribe_eraser.sql` (undo: `003_scribe_eraser_undo.sql`, after
 `... migrate downgrade 0003`, and before the other two); `.venv/Scripts/python -m devtools.scram eraser`, one statement to run and one line in `hosted-password-eraser` for `SCRIBE_ERASER_DATABASE_URL`; `migrate upgrade`; `hosted_check` while there are no rows.
+
+**For exams (M15B), also when all of the above was done before.** Migration `0005` needs a fifth role, and stops with "run ... 004_scribe_exam.sql" until it is there. The same four steps with `supabase/setup/004_scribe_exam.sql` (undo: `004_scribe_exam_undo.sql`, after `... migrate downgrade 0004`, **which
+deletes every exam and its record**, and before the other three), `devtools.scram exam` and `SCRIBE_EXAM_DATABASE_URL`. `hosted_check` then checks the role and reads the catalog; the attacks on exams need rows that only a superuser can make, so they are not run there. **Migrate before starting this version of the service:** every call asks the database whether its user sits an exam, so on a database at `0004` all of `/api/v1` answers 503 `not_ready`. Set `SCRIBE_SIGNING_KEY` too (Trust layer, below): the development key file is not for real exams.
 
 **Which connection.** The session pooler (5432) or a direct connection (`db.<ref>.supabase.co:5432`, user name without a reference; IPv6 only, unless the project has the IPv4 add-on). **Port 6543 is refused**
 by the settings: a transaction pooler may give every transaction another server connection, so the `DISCARD ALL` that follows a request cleans some other connection, and what the request left on its own
@@ -349,7 +353,7 @@ as in M13. **Exams are M15B and are not in this.**
 | `PATCH /me/knowledge/nodes/{nid}` | `base_version` (the node's) and one or more of `label note subject` | Graph |
 | `DELETE /me/knowledge/nodes/{nid}?base_version=N` | | `{deleted}`: with its edges and evidence |
 | `POST /me/knowledge/nodes/{nid}/merge` | `base_version`, `other` (a node's id), `other_version` | Graph: `other` is gone, its edges and evidence are the first one's; its label and note are not kept |
-| `POST /me/knowledge/edges` *key* | `from_node`, `to_node`, `kind` `related prerequisite same_as`, optional `note` (0-300), `document_id`, `object_id` | Graph and `id` |
+| `POST /me/knowledge/edges` *key* | `from_node`, `to_node`, `kind` `related prerequisite same_as`, optional `note` (0-300), `document_id`, `object_id` | Graph and `id`. Of a `prerequisite`, **`from_node` comes first**: `from_node` is the prerequisite of `to_node` ("from comes before to"). `related` and `same_as` have no direction that means anything |
 | `DELETE /me/knowledge/edges/{id}`, `DELETE /me/knowledge/evidence/{id}` | | `{deleted}` |
 | `POST /me/knowledge/evidence` *key* | `document_id`; `node_id` or `label` (and `subject`); and `object_id`, or `session_id` and `answer_id`, or neither | Graph and `id` |
 | `GET /me/knowledge/export` | | the Graph with whole `words`, as a JSON file |
@@ -386,7 +390,7 @@ edge or a piece of evidence is there only because the student sent that one requ
 node: `null` without evidence; `demonstrated` needs such an object *and* evidence from another document or session; else `explained`, else `encountered`. **Never mastery**; `meaning` has the words to show. Different from blueprint 4.8: no "passed" question exists, so none counts; no decay, no ontology, no "uncertain" or "needs practice". Deleting a document or a session deletes
 what was kept from it. **Minors:** SCRIBE does not know anyone's age. See `docs/m12-plan.md` for what must be decided first.
 
-**While a sitting is open on this service** (as for the AI) sessions are not started, answered or shown, and the graph is not shown or changed: 403 `policy_forbidden`, for everyone, because a sitting has no account yet (M15B). Deleting, a no, and exporting one's graph or data always work.
+**While a sitting is open on this service** (as for the AI) sessions are not started, answered or shown, and the graph is not shown or changed: 403 `policy_forbidden`, for everyone, because a sitting **of `/v1`** has no account to narrow it to. Deleting, a no, and exporting one's graph or data work then. A sitting of `/api/v1/exams` closes nothing for others, and everything here for its own account (403 `exam_in_progress`, deleting and exporting included; below).
 
 **Rate limits** (`limits.py`), a bucket per kind that fills evenly, per user and per address:
 
@@ -398,6 +402,8 @@ what was kept from it. **Minors:** SCRIBE does not know anyone's age. See `docs/
 | `export`, `ai` | 10, 5 a minute | 40, 20 | |
 | `practice` | 60 a minute | 240 | graph, deleting a session |
 | `data`, `close` | 6, 5 in ten minutes | 24, 20 | own data and graph export; closing |
+| `join` | 10 in ten minutes | 40 | giving an exam's code |
+| `exam`, `exam_words` | 240, 60 a minute | 960, 600 | other writes of exams; words of an answer (a class may share an address) |
 
 Reading, and saying no to the graph, are not limited. **In the memory of one process**, which is what this service is: a restart forgets, and a second process would allow everything once more (PostgreSQL would then have to hold them, under a role of its own, because a count per address belongs to no user). The address is the connection's; no
 header is believed, so behind a proxy all users share the limits per address. Failed tokens are not counted.
@@ -407,7 +413,62 @@ header is believed, so behind a proxy all users share the limits per address. Fa
 **Closing an account** is immediate and final: no waiting period. `scribe_eraser`, a fourth login role (off without `SCRIBE_ERASER_DATABASE_URL`), may set `deleted_at` on its transaction's user, and may delete rows only of an account that is closed: its restrictive policy says so, so a mistake in a query cannot erase an open one, and `scribe_app` can do neither.
 It deletes documents, graph, consents, keys and preferences; the rest goes by foreign keys. What another call was writing at that moment is either seen and deleted, or refused (`still_open`, a trigger that runs after the foreign key to the user has its lock). No `SECURITY DEFINER`. **Kept:** the id and the times of the account (the display name is removed), because without that row a token that is still valid would open a new account; a closed
 one answers 403. **Not done by it:** the sign-in service's own user, with the email. On Supabase that is `auth.users`, deleted in the dashboard or by its admin API with the service key, which this backend never has: whoever runs it must do that (and may then delete the kept row as the database's administrator). Backups and the database's logs keep what they hold until they expire. Nothing asks for
-the password again: whoever has the token can close the account.
+the password again: whoever has the token can close the account. **Exams:** refused (403 `exam_in_progress`) during one's own sitting and while a sitting one runs is open, in the database too; exam rows are never erased (next section).
+
+### Exams (M15B)
+
+The engine is the trust layer's below (states, clock, policy, chains, gate, tokens, signed record), unchanged, with a PostgreSQL store (`exams.py`) and the compiler in exam mode (`compiler/exam.ts`, a bundle of its own). Design and reasons: `docs/m12-plan.md`, M15B. `/v1` is as it was.
+
+**Examiner:** an account that an administrator of the server made one, by its `GET /me` id: `python -m app.api_v1.examiners grant|revoke|show ACCOUNT_ID` (as `scribe_owner`; no request, role or field can do it). Revoked: makes, changes, invites for and starts nothing; can still pause, resume, extend, close, sign off and read what was started.
+**Candidate:** an account that gave the one-time code of one exam. One exam has one candidate; for a class, make one exam each. All bodies are strict (unknown fields 422); `by` (1-200) is the name the examiner wants in the record. *key*: needs `Idempotency-Key`. *token*: needs `X-Scribe-Policy` from `connect`.
+
+| Under `/api/v1/exams` | Body | Answer |
+| --- | --- | --- |
+| `GET ` | | `{available, reason, compiler, examiner (bool), sitting (id or null), exams: [{id, role, title, mode, state, candidate, joined, created_at, started_at}], notice, modules, modes, limits}`. Works in a sitting (then only that exam is listed): **ask it first, on every load** |
+| `GET /key` | | `{kid, alg, public_key}` |
+| `GET /{id}` | | The exam (below). Both roles |
+| `POST ` *key* | `title, mode (scribe assessment), base_minutes (≤ 600)`, optional `examining_body, compensatory_minutes (≤ 600; default 20 an hour), candidate (the name or roll number on the paper), questions: [{text, module (maths physics music code writing), number?, marks?}] (≤ 50)` | 201 the exam; 200 the same key again. 403 `not_examiner` |
+| `PATCH /{id}/paper` | `by` and any of `title, examining_body, base_minutes, compensatory_minutes` (null: by the rule). The mode never changes | The exam |
+| `POST /{id}/questions` *key*, `PATCH /{id}/questions/{q}`, `POST .../remove`, `POST .../approve` | `by`, and the question's fields. Editing revokes its approval; all approved: `questions_approved` | The exam (and `question_id`) |
+| `POST /{id}/invite` | `hours` (1-336, default 72) | 201 `{code, expires_at}`: shown **once**; a new one ends the old one. 409 `exam_refused` `joined` |
+| `POST /{id}/start` | `by` | The exam, `live`. 409 `exam_refused`: `candidate_not_ready` (not joined, or `ready` is over an hour old), `candidate_busy` (sits another) |
+| `POST /{id}/pause`, `/resume`, `/extend` *key*, `/close`, `/sign-off` | `by`; pause and close also `reason`; extend `reason, minutes` (1200 in all) | The exam. Close ends it without a submission, for good. Sign-off: `{ok, problems, receipt}`; it refuses when a chain does not verify |
+| `GET /{id}/log` | | Examiner: `{state, session: [...], heads, problems}`. `heads` null until handed in |
+| `GET /{id}/record`, `/script` | | Examiner, after submission (record: also after closing). The signed `scribe-server-record@1`; `{digest, problems, bundle}` with the `scribe-answer-bundle@1` (answer, transcript, transformation report), made and verified by `web/src/core/exam/bundle.ts`, and its signature by `exam/signed/server.ts` |
+| `POST /join` | `code` (case, spaces and dashes do not matter) | The exam. 404 for unknown, used and expired codes alike; again by the same account: 200. 403 `own_exam` |
+| `POST /{id}/ready` | `{notice_version, understood: true}` | The exam. 409 `stale_notice` with the notice |
+| `POST /{id}/connect` | `{take_over?}` | The exam with `token`, `expires` (12 h): keep it in memory only. 409 `connected_elsewhere`: another device, or a page that was closed; ask the person, then `take_over: true`, which ends the other (its calls: 403 `token_revoked`) |
+| `GET /{id}/questions/{q}` *token* (none after the end) | | `{question_id, state, words: [{seq, ts, kind, text, worked, layer, source, hash}], head_seq, withheld, answer}`. Candidate only |
+| `POST /{id}/questions/{q}/words` *token* | `{text (1-20000, kept exactly), client_seq (1, 2, 3... per question; the same again is the same words), as_command?, input_layer? (L1-L4), input_source?}` | The above with `seq, kind (dictation command answer), worked, changed, ok, say, result, code?, hash, prevHash, ts` and, on a repeat, `replayed` |
+| `POST /{id}/submit` *token* | `{step: request, confirm, cancel}` | `request`: `{awaitingSubmitConfirm, unanswered}`. `confirm`: `{state: submitted, heads}`. Any other input in between cancels it |
+| `POST /{id}/integrity` *token* | `{kind: focus_lost focus_regained offline online input_source_changed, detail?}` | `{recorded}` |
+
+**The exam:** `{id, role, mode, state, paper: {title, examiningBody, mode, baseMinutes, compensatoryMinutes, compensatoryRule}, questions (the candidate: only once it was started, so not of an exam that was closed before) [{id, number, text, marks?, module, document_id, approved (examiner)}], timing: {totalMs, usedMs, remainingMs, running, extra, rule, ...}, awaitingSubmitConfirm, candidate, joined, ready_at,
+started_at, closes_at, check_mark}`; the examiner also `log`, the candidate also `notice` and `connected`. `check_mark` is eight signs that both see: the invigilator compares them, to know that the right account joined. Show the server's `timing` and read it again; count down between reads only for display.
+
+**`answer`:** `{objects: [{key, kind, title, description, payload, spoken_names, source, transform (T0 T1), actor, unread, question, speech: {brief, detailed, structural}}], withheld, expects (null, or {kind: confirm question, say}), can_undo, can_redo}`. Kinds and payloads as in Documents. **There is no verdict and no check in it, and the database refuses one.**
+`expects`: say or send the answer ("yes", "no", "first") as ordinary words; the engine knows it as one. Edits, undo and redo are words with `as_command` (or "Scribe, ..."). `worked: false` (`code` `not_worked_on`): the compiler failed; the words are in the record, marked, and the answer did not change; say them again. Navigation, "submit" and "time" are the page's: they are not words.
+
+**States:** `draft questions_approved live paused time_up submitted signed_off closed`. Refusals: 423 `session_closed` with `state` and `words_kept` (kept in the log, outside the answer; false only after signing off or closing: keep them on the page and say so); 403 `policy_forbidden` with `reason` (`wrong_role`, `token_missing`, `token_invalid`, `token_expired`, `token_revoked`,
+`token_wrong_session`, `token_stale_policy` (connect again), `no_signing_key`, `not_examiner`, `own_exam`); 413 `payload_too_large` (an answer holds 1000 entries, 200,000 characters); 404 for every exam one has no part in; 503 `busy` (send the same `client_seq` again), `exams_unavailable`.
+
+**What a client must never decide:** who is an examiner; the mode; whether an exam is open, how much time is left, or that it is over (read `state` and `timing`); whether words were kept (`words_kept`, or a 2xx; until then keep them and send the same `client_seq` again); that something was submitted (only `state: submitted`), or submit by itself, at a timer, on leaving the page or on reconnecting; to take over a connection without asking;
+the kind or class of words or changes; what a check would say; whether practice is closed (`exam_in_progress` is the server's answer; `GET /exams` `sitting` says where to go). Never store the token, the words or the code in browser storage of a shared device, and never show an answer to the examiner's account. This contract is built and tested as written; nothing in it is expected to change.
+
+**While an account sits** (from the start until submitted or closed, through pauses and `time_up`, and 24 hours at most): every other endpoint of `/api/v1` answers **403 `exam_in_progress`**, on every device and with every token, but `GET`/`PATCH /me` and `/me/preferences`; a person's *other* exams are 404 (an examiner who sits cannot look into their own). In the database: a restrictive policy on every practice
+table for `scribe_app`, `scribe_compiler` and `scribe_eraser`, and a trigger with an advisory lock for a write that began before. It ends with the exam's state and by nothing else. The start waits for transactions that are under way. A compile, an AI call or an export that had read its document before the start goes on: what it wants to write then is refused, and a file it was making may still arrive. A call with an invalid body may say 422 first.
+
+**What the database holds by itself** (migration `0005`): the steps of a sitting and whose they are; only the candidate submits; the mode, and the paper once started; a start only with a joined, ready candidate and by an examiner; one sitting per account; next row only, previous hash, append-only, for words, changes, log, tokens and idempotency; the hash of every word entry, computed again;
+T0 and T1 by `student` or `system` only, at every depth of a change, and no verdict; answers are the candidate's until handed in; a code's row is visible only to who holds the code (80 random bits, SHA-256 at rest). `scribe_exam` sees no practice table and no name. **What it cannot hold:** that a change is what the words compile to, or that the log tells what happened. That is the process: whoever controls it
+during a sitting can record what it likes as `scribe_exam`, for the users it names. What was already recorded it cannot change, and the signed heads show a superuser who does.
+
+**Recorded, and not:** `notice`, in words for the candidate, who must accept it. Five integrity events sent by the page (it can be made not to send them), connections, clock drift, refused attempts, late words. No camera, sound, keystrokes, timing of typing, screen, address or device.
+
+**Kept.** Exam rows name two accounts by id and hold the candidate's words; they outlive both accounts, because the record is the examining body's and a chain with a hole proves nothing. The record itself names no account (`candidateAccount` is a hash of exam and account). `GET /me/data` gives a candidate their own sittings (words, changes, log, the paper once started) and an examiner their papers, invitations and logs, in
+`exams/`; ids of the other side and code hashes are left out. Nobody can open a closed examiner's exams through the API.
+
+**Limits.** One process: the clock is its own (a restart costs the candidate no time and is recorded as `clock_drift`; two processes would disagree). The paper is hidden before the start by the service, not by the database or encryption. Words are worked on by a Node process per call (about half a second); if the sitting is paused meanwhile they go to the late record. Every call replays the question's words: a very long answer
+ends in `worked: false`. An update of the server's engine during a sitting may do the same. No drawn (DOCX, PDF) script from here yet: the bundle is what `web/` draws from. Anonymous `/v1` (`/v1/parse`, `/v1/exports`, practice documents) knows no account, so it is not closed to one: do not serve it beside real exams. No scheduled start, no uploading of papers. A second browser profile or person is the invigilator's to see.
 
 ### What holds one user's rows away from another
 
@@ -420,9 +481,9 @@ the password again: whoever has the token can close the account.
 3. **Row level security**, enabled and forced, `USING` and `WITH CHECK`, on every table of the schema `scribe`; column grants (the app cannot change ids, owners, versions or times,
    or close an account; it may delete documents in the bin, objects, idempotency keys and versions out of the window; what the compiler writes it cannot write at all); a trigger that keeps ids fixed and counts versions. No `SECURITY DEFINER` function.
 4. **A catalog check** (`rls.gaps`), in the tests and in `/ready`, that reports a table without this, anything in the schema granted to anyone but the two roles, and any table outside it
-   that the app can reach. The same for `scribe_compiler` and `scribe_eraser`. New tables use `rls.owned_table` and, where the compiler needs them, `rls.compiler_table`.
+   that the app can reach. The same for `scribe_compiler`, `scribe_eraser` and `scribe_exam`. New tables use `rls.owned_table` and, where the compiler needs them, `rls.compiler_table`.
 
-Schema: `users` (id = the token's `sub`, display name, times, version, `deleted_at`), `user_preferences` (one row per user), and from M13 `documents`, `document_words`, `objects`, `versions`, `idempotency_keys`, from M14 `compilations`, `readings`, and from M15A `defence_sessions`, `defence_answers`, `consents`, `graph_nodes`, `graph_edges`, `graph_evidence`. It is not in `public`, which Supabase's own API exposes.
+Schema: `users` (id = the token's `sub`, display name, times, version, `deleted_at`), `user_preferences` (one row per user), and from M13 `documents`, `document_words`, `objects`, `versions`, `idempotency_keys`, from M14 `compilations`, `readings`, and from M15A `defence_sessions`, `defence_answers`, `consents`, `graph_nodes`, `graph_edges`, `graph_evidence`, and from M15B `examiners`, `exams`, `exam_*` (keys start with the examiner). It is not in `public`, which Supabase's own API exposes.
 
 ### Limits
 
@@ -444,7 +505,7 @@ Schema: `users` (id = the token's `sub`, display name, times, version, `deleted_
 those tests end in errors, not skips. A computer that sleeps during the run can make tests fail. `test_api_v1_supabase.py` runs the setup script, the migrations, `rls.gaps`, the attack list and `hosted_check` on the simulation of Supabase's roles, with attempts by `anon`,
 `authenticated` and `service_role`. `SCRIBE_TEST_PG16_BIN` and `SCRIBE_TEST_PG18_BIN` point them at other binaries. The attack list is `tests/rls_attacks.py`: it runs directly and through HTTP with a token,
 on the privileges as migrated and with every privilege opened so that only the policies stand, and once more on databases broken on purpose, where it must fail; its part for `scribe_compiler` runs as that role, on the simulation and through the pooler too. `test_api_v1_documents.py` is the document API on one shared
-database, a new user per test. `test_api_v1_compiler.py` is the worker (parity with `golden.json`, kills, hostile words, made-up answers) and its API; without Node it is skipped, with the reason. `test_api_v1_practice.py` is M15A: real DOCX, PDF and text files, hostile text, sessions, the graph, limits with a clock of their own, data and closing. The whole suite took 16 minutes here alone, 24 with other work on the machine.
+database, a new user per test. `test_api_v1_compiler.py` is the worker (parity with `golden.json`, kills, hostile words, made-up answers) and its API; without Node it is skipped, with the reason. `test_api_v1_practice.py` is M15A: real DOCX, PDF and text files, hostile text, sessions, the graph, limits with a clock of their own, data and closing. `test_api_v1_exams.py` is M15B over HTTP with a fake clock, the 12 exam steps of the demos (`exam-golden.json`) and records verified by the TypeScript; `test_api_v1_exams_rls.py` with `exam_attacks.py` is what the database holds, broken on purpose, and races on connections of their own. The whole suite took 16 minutes here alone, 24 with other work on the machine.
 
 ## Claude parse path (optional)
 

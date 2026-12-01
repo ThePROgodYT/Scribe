@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-APP, COMPILER, ERASER = "scribe_app", "scribe_compiler", "scribe_eraser"
+APP, COMPILER, ERASER, EXAM = "scribe_app", "scribe_compiler", "scribe_eraser", "scribe_exam"
 SCHEMA = "scribe"
 NOT_USER_TABLES = {"alembic_version"}
 _NAME = re.compile(r"[a-z_][a-z0-9_]{0,50}")
@@ -77,6 +77,34 @@ def eraser_table(table: str, owner: str) -> list[str]:
             f"create policy eraser_delete on {t} for delete to {ERASER} using ({mine})", f"grant delete on {t} to {ERASER}"]
 
 
+def shut_in_exam(table: str, *roles: str) -> list[str]:
+    """Besides owned_table: nothing of it is seen or written by the roles that serve requests from it while the user sits an exam. The trigger is for
+    a write that began before the sitting did. Migrations use this: never change what it makes."""
+    t = f"{SCHEMA}.{_name(table)}"
+    free = f"{SCHEMA}.current_user_id() is not null and (select {SCHEMA}.current_exam()) is null"
+    return [f"create policy not_in_exam on {t} as restrictive for all to {', '.join(_name(r) for r in (APP, *roles))} using ({free}) with check ({free})",
+            f"create trigger a_not_in_exam before insert or update or delete on {t} for each statement execute function {SCHEMA}.shut_in_exam()"]
+
+
+def exam_table(table: str, seen: str, *, insert: str = "", update: str = "", delete: str = "", own: str = "", adds: str = "", elsewhere: str = "true") -> list[str]:
+    """A table of the exams, for scribe_exam alone: `seen` says which rows are the current user's to see, `own` (or `seen`) which they may write and
+    `adds` (or `own`) which they may add, `elsewhere` what is left of it while they sit an exam. The second lock is for closed accounts. scribe_app gets a lock and no policy.
+    Migrations use this: never change what it makes."""
+    t, own = f"{SCHEMA}.{_name(table)}", own or seen
+    active = f"({seen}) and ({elsewhere}) and exists (select 1 from {SCHEMA}.users account where account.id = {SCHEMA}.current_user_id())"
+    out = [f"alter table {t} enable row level security", f"alter table {t} force row level security", f"revoke all on {t} from public",
+           f"create policy active_account on {t} as restrictive for all to {APP} using ({SCHEMA}.current_user_id() is null and false) with check ({SCHEMA}.current_user_id() is null and false)",
+           f"create policy exam_active on {t} as restrictive for all to {EXAM} using ({active}) with check ({active})",
+           f"create policy exam_select on {t} for select to {EXAM} using ({seen})", f"grant select on {t} to {EXAM}"]
+    if insert:
+        out += [f"create policy exam_insert on {t} for insert to {EXAM} with check ({adds or own})", f"grant insert ({_columns(insert)}) on {t} to {EXAM}"]
+    if update:
+        out += [f"create policy exam_update on {t} for update to {EXAM} using ({own}) with check ({own})", f"grant update ({_columns(update)}) on {t} to {EXAM}"]
+    if delete:
+        out += [f"create policy exam_delete on {t} for delete to {EXAM} using ({delete})", f"grant delete on {t} to {EXAM}"]
+    return out
+
+
 # What scribe_app must not write: the compiler's, and what the database works out itself. rls.gaps reports it when the app can.
 SERVER_COLUMNS = {"objects": ("validation_state", "verdict", "checks", "transform", "actor", "source", "air"), "versions": ("words_used",),
                   "compilations": ("state", "words", "engine", "result"), "readings": ("candidates", "shown", "texts", "status"),
@@ -120,7 +148,7 @@ with mine as (
 )
 select distinct what::text, case g.grantee when 0 then 'PUBLIC' else pg_get_userbyid(g.grantee) end::text
 from mine, aclexplode(acl) g
-where g.grantee <> owner and g.grantee not in (select oid from pg_catalog.pg_roles where rolname in ('scribe_app', 'scribe_compiler', 'scribe_eraser')) order by 1, 2"""
+where g.grantee <> owner and g.grantee not in (select oid from pg_catalog.pg_roles where rolname in ('scribe_app', 'scribe_compiler', 'scribe_eraser', 'scribe_exam')) order by 1, 2"""
 _WRITABLE = """
 select c.relname::text, a.attname::text from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
   join pg_catalog.pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
@@ -128,7 +156,7 @@ where n.nspname = 'scribe' and c.relkind in ('r', 'p')
   and (has_column_privilege('scribe_app', c.oid, a.attnum, 'INSERT') or has_column_privilege('scribe_app', c.oid, a.attnum, 'UPDATE'))"""
 _MEMBERS = """
 select u.rolname::text from pg_catalog.pg_auth_members m join pg_catalog.pg_roles r on r.oid = m.roleid join pg_catalog.pg_roles u on u.oid = m.member
-where r.rolname = %(role)s and u.rolname in ('scribe_app', 'scribe_owner', 'scribe_compiler', 'scribe_eraser') order by 1"""
+where r.rolname = %(role)s and u.rolname in ('scribe_app', 'scribe_owner', 'scribe_compiler', 'scribe_eraser', 'scribe_exam') order by 1"""
 _LETTERS = {"r": "SELECT", "a": "INSERT", "w": "UPDATE", "d": "DELETE"}  # pg_policy.polcmd; * is every command
 
 
@@ -146,6 +174,9 @@ def gaps(conn) -> list[str]:
     if conn.execute("select 1 from pg_catalog.pg_roles where rolname = %s", (ERASER,)).fetchone():  # made after migration 0003
         out += [g for g in _of_role(conn, ERASER, "eraser_closed") if g not in out]
         out += [f"{who} can act as {ERASER}" for (who,) in conn.execute(_MEMBERS, {"role": ERASER}).fetchall()]
+    if conn.execute("select 1 from pg_catalog.pg_roles where rolname = %s", (EXAM,)).fetchone():  # made after migration 0004
+        out += [g for g in _of_role(conn, EXAM, "exam_active") if g not in out]
+        out += [f"{who} can act as {EXAM}" for (who,) in conn.execute(_MEMBERS, {"role": EXAM}).fetchall()]
     out += [f"{what}: {who} was granted something" for what, who in conn.execute(_OTHERS).fetchall()]
     out += [f"{f}: SECURITY DEFINER" for (f,) in conn.execute(_DEFINERS).fetchall()]
     return out

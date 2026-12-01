@@ -681,7 +681,7 @@ def test_exact_privileges_of_the_eraser(db):
     assert got == [("alembic_version", "SELECT"), *((t, "DELETE") for t in erases)]
     cols = db.admin("select table_name, privilege_type, string_agg(column_name, ',' order by column_name) from information_schema.column_privileges "
                     "where grantee = 'scribe_eraser' and table_schema = 'scribe' and table_name <> 'alembic_version' group by 1, 2 order by 1, 2")
-    assert cols == [*((t, "SELECT", "user_id") for t in erases), ("users", "SELECT", "deleted_at,id,version"), ("users", "UPDATE", "deleted_at,display_name")]
+    assert cols == [*sorted([*((t, "SELECT", "user_id") for t in erases), ("exam_locks", "SELECT", "exam_id,examiner_id,until,user_id")]), ("users", "SELECT", "deleted_at,id,version"), ("users", "UPDATE", "deleted_at,display_name")]
     assert db.admin("select rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication, rolinherit, rolcanlogin from pg_roles where rolname = 'scribe_eraser'") == \
         [(False,) * 6 + (True,)]
     assert db.admin("select count(*) from pg_auth_members m join pg_roles r on r.oid in (m.roleid, m.member) where r.rolname = 'scribe_eraser'") == [(0,)]
@@ -750,7 +750,8 @@ def test_every_table_is_protected(db):
         assert rls.gaps(c) == []
         assert {r[0] for r in c.execute("select relname from pg_class c join pg_namespace n on n.oid = relnamespace where nspname = 'scribe' and relkind in ('r','p')")} \
             == {"users", "user_preferences", "alembic_version", "documents", "document_words", "objects", "versions", "idempotency_keys", "compilations", "readings",
-                "defence_sessions", "defence_answers", "consents", "graph_nodes", "graph_edges", "graph_evidence"}
+                "defence_sessions", "defence_answers", "consents", "graph_nodes", "graph_edges", "graph_evidence",
+                "examiners", "exams", "exam_invites", "exam_locks", "exam_log", "exam_words", "exam_ops", "exam_answers", "exam_tokens", "exam_revocations", "exam_requests"}
 
 
 T = "create table scribe.future (id uuid primary key, user_id uuid)"

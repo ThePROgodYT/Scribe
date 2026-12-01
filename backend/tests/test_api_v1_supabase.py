@@ -24,8 +24,10 @@ from app.main import app
 from devtools import hosted_check, localpg, scram
 from tests import pg, supabase_like, tokens_kit
 from tests.pooler import REF, Pooler, make_ca, server_context
+from tests.exam_attacks import EXAM_ATTACKS, SHUT_ATTACKS
 from tests.rls_attacks import A, ATTACKS, B, COMPILER_ATTACKS, ERASER_ATTACKS, Lab, TABLES
 from tests.test_api_v1_migrations import OBJECTS
+from tests.test_api_v1_exams_rls import attack_with, seed as exam_rows
 from tests.test_api_v1_rls import direct, over_http, seed
 from tests.tokens_kit import ISSUER, bearer, settings
 
@@ -205,6 +207,53 @@ def test_the_eraser_role_on_the_simulation(db, pooler, attack, path):
         d.close()
 
 
+@pytest.mark.parametrize("attack", EXAM_ATTACKS, ids=lambda f: f.__name__)
+def test_the_exam_role_on_the_simulation(db, pooler, attack):
+    exam_rows(db)
+    attack_with(db, "scribe_exam", attack, url=pooler().url("scribe_exam", db.srv.exam_password, db.name))
+
+
+@pytest.mark.parametrize("role,attack", [(r, a) for r, all_ in SHUT_ATTACKS.items() for a in all_], ids=lambda x: getattr(x, "__name__", x))
+def test_practice_is_shut_in_an_exam_on_the_simulation(db, pooler, role, attack):
+    exam_rows(db)
+    attack_with(db, role, attack, url=pooler().url(role, getattr(db.srv, f"{role.removeprefix('scribe_')}_password"), db.name))
+
+
+@pytest.mark.parametrize("make,undo", [
+    ("alter role scribe_exam bypassrls", "alter role scribe_exam nobypassrls"), ("grant service_role to scribe_exam", "revoke service_role from scribe_exam"),
+    ("grant scribe_exam to scribe_app", "revoke scribe_exam from scribe_app"),
+    ("grant create on database project to scribe_exam", "revoke create on database project from scribe_exam"),
+])
+def test_the_setup_of_the_exam_role_refuses_what_it_cannot_make_safe(alone_once, make, undo):
+    with alone_once.connect("project") as c:
+        c.execute(make)
+        try:
+            with pytest.raises(psycopg.errors.RaiseException, match="nothing was changed"):
+                alone_once.set_up_exam("project")
+        finally:
+            c.execute(undo)
+        c.execute("alter role scribe_exam createdb inherit nologin")
+    assert alone_once.set_up_exam("project") == [("scribe_exam", True, False, False, False, False, False, False)]
+
+
+def test_without_the_setup_of_the_exam_role_the_migration_stops_and_says_so(alone):
+    alone.as_postgres("project", supabase_like.ROLES.read_text(encoding="utf-8"))
+    alone.as_postgres("project", supabase_like.COMPILER.read_text(encoding="utf-8"))
+    with pytest.raises(psycopg.errors.RaiseException, match="003_scribe_eraser.sql first"):
+        alone.set_up_exam("project")
+    alone.as_postgres("project", supabase_like.ERASER.read_text(encoding="utf-8"))
+    alone.as_postgres("project", scram.alter_role("scribe_owner", alone.owner_password))
+    with pytest.raises(Exception, match="004_scribe_exam.sql"):
+        migrate.upgrade(alone.owner_url("project"))
+    migrate.upgrade(alone.owner_url("project"), "0004")
+    with alone.connect("project") as c:
+        assert rls.gaps(c) == []
+    alone.set_up_exam("project")
+    migrate.upgrade(alone.owner_url("project"))
+    with alone.connect("project") as c:
+        assert rls.gaps(c) == []
+
+
 @pytest.mark.parametrize("make,undo", [
     ("alter role scribe_eraser bypassrls", "alter role scribe_eraser nobypassrls"), ("grant service_role to scribe_eraser", "revoke service_role from scribe_eraser"),
     ("grant scribe_eraser to scribe_app", "revoke scribe_eraser from scribe_app"),
@@ -254,7 +303,7 @@ def test_without_the_setup_of_the_compiler_the_migration_stops_and_says_so(alone
 
 
 def test_the_scripts_hold_no_password_and_revoke_nothing():
-    for f in (supabase_like.ERASER, supabase_like.ERASER_UNDO, supabase_like.COMPILER, supabase_like.COMPILER_UNDO, supabase_like.ROLES, supabase_like.UNDO):
+    for f in (supabase_like.EXAM, supabase_like.EXAM_UNDO, supabase_like.ERASER, supabase_like.ERASER_UNDO, supabase_like.COMPILER, supabase_like.COMPILER_UNDO, supabase_like.ROLES, supabase_like.UNDO):
         code = "\n".join(x for x in f.read_text(encoding="utf-8").splitlines() if not x.lstrip().startswith("--")).lower()
         assert "password" not in code and "revoke" not in code and "from public" not in code
     assert f.parent.name == "setup" and not list((BACKEND.parent / "supabase" / "migrations").glob("*scribe_roles*"))
@@ -666,7 +715,7 @@ def hosted(db, pooler=None, tail="", host="127.0.0.1", compiler=False, **kw):
         urls = [db.app_url, db.owner_url]
     said: list[str] = []
     s = Settings(database_url=urls[0], migration_url=urls[1], compiler_url=db.compiler_url if compiler else None,
-                 eraser_url=db.eraser_url if compiler else None, jwt_issuer=ISSUER, jwks_url="https://project.example/jwks")
+                 eraser_url=db.eraser_url if compiler else None, exam_url=db.exam_url if compiler else None, jwt_issuer=ISSUER, jwks_url="https://project.example/jwks")
     good = hosted_check.Check(s, said.append, **kw).run()
     out = "\n".join(said)
     secrets = [db.srv.app_password, db.srv.owner_password, *urls, "postgresql", "localhost", "127.0.0.1", REF, str(db.srv.cluster.port), "example.org", kw.get("token") or "//"]
@@ -680,7 +729,7 @@ EVERYTHING = ("select count(*) from scribe.users", "select count(*) from scribe.
 
 
 def untouched(db):
-    assert [db.admin(x)[0][0] for x in EVERYTHING] == [0, 0, 15, 16]
+    assert [db.admin(x)[0][0] for x in EVERYTHING] == [0, 0, 26, 27]
     with psycopg.connect(db.app_url) as c:
         assert rls.gaps(c) == []
 
@@ -689,7 +738,8 @@ def test_hosted_checks_pass_on_the_simulation(db):
     good, out = hosted(db, compiler=True)
     assert good, out
     assert out.count("ok    attack ") == len(ATTACKS) + len(COMPILER_ATTACKS) + len(ERASER_ATTACKS) and "the service accepts scribe_compiler" in out
-    assert "the service accepts scribe_eraser" in out
+    assert "the service accepts scribe_eraser" in out and "the service accepts scribe_exam" in out
+    assert "scribe_exam shows nothing of an exam to a user who has no part in it" in out and "what is tried on exams elsewhere was NOT tried here" in out
     assert "FAIL" not in out and "NOT a test of Supabase" in out
     assert "no user id reaches another request" in out and "row security does not hold these roles of the host: " in out and "no real token was checked" in out
     assert "temporary tables" in out and "public.anyone" in out

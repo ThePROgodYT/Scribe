@@ -34,6 +34,9 @@ RULES = {
     "practice": Rule(60, 60, 240),  # what is kept in the knowledge graph
     "data": Rule(6, 600, 24),
     "close": Rule(5, 600, 20),
+    "join": Rule(10, 600, 40),  # a code has 80 random bits
+    "exam": Rule(240, 60, 960),
+    "exam_words": Rule(60, 60, 600),  # a class may sit behind one address
 }
 _DOC = "/api/v1/documents/{doc}"
 KINDS = {
@@ -46,6 +49,8 @@ KINDS = {
     ("GET", "/api/v1/me/data"): "data",
     ("GET", "/api/v1/me/knowledge/export"): "data",
     ("POST", "/api/v1/me/close"): "close",
+    ("POST", "/api/v1/exams/join"): "join",
+    ("POST", "/api/v1/exams/{exam}/questions/{question}/words"): "exam_words",
 }
 FREE = {("POST", "/api/v1/me/knowledge/consent")}  # a no is taken however often it is said
 
@@ -53,7 +58,7 @@ FREE = {("POST", "/api/v1/me/knowledge/consent")}  # a no is taken however often
 def kind_of(method: str, path: str) -> str | None:
     if method == "GET" or (method, path) in FREE:
         return KINDS.get((method, path))
-    return KINDS.get((method, path)) or ("practice" if path.startswith(("/api/v1/me/knowledge", "/api/v1/defence")) else "edit")
+    return KINDS.get((method, path)) or ("practice" if path.startswith(("/api/v1/me/knowledge", "/api/v1/defence")) else "exam" if path.startswith("/api/v1/exams") else "edit")
 
 
 def address(host: str | None) -> str:

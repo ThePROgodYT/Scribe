@@ -127,6 +127,7 @@ def test_bad_claims(bad):
 
 
 def test_expired():
+    NOW = int(time.time())  # not the time of collection: in the whole suite that is minutes ago
     assert refused(SYM, hs(exp=NOW - 60)) == refused(ASYM, es(exp=NOW - 60)) == "expired"
     assert refused(SYM, hs(exp=0)) == refused(SYM, hs(exp=-1)) == "expired"
     assert refused(SYM, raw({"alg": "HS256"}, claims(exp=NOW - 60), lambda m: sign_hs(m, "x" * 40))) == "invalid"  # says nothing about a forged one
@@ -462,9 +463,11 @@ def test_the_authorization_header(use):
 def test_exam_credentials_are_refused_everywhere(use):
     c = use(Settings(database_url=PG, dev_auth=True, production=False))
     paths = [(m, p) for p, ms in app.openapi()["paths"].items() for m in ms if p.startswith("/api/v1")]
-    assert len(paths) == 6 + 18 + 13 + 22  # accounts, documents, the compiler; exports, oral defence, knowledge graph, own data and closing
+    assert len(paths) == 6 + 18 + 13 + 22 + 26  # accounts, documents, the compiler; exports, oral defence, knowledge graph, own data and closing; exams
     for method, path in paths:
-        for header in ("X-Scribe-Policy", "X-Scribe-Examiner"):
+        # the candidate's calls of a sitting are the only ones that take its token; the secret of an examiner is refused there too
+        sitting = path.startswith("/api/v1/exams/{exam}/") and (path.rpartition("/")[2] in ("words", "submit", "integrity") or (method == "get" and path.endswith("{question}")))
+        for header in ("X-Scribe-Examiner",) if sitting else ("X-Scribe-Policy", "X-Scribe-Examiner"):
             for value in ("", "v1.x.y"):
                 r = c.request(method, path, json={"email": "ann@example.org"}, headers={header: value, "Authorization": f"Bearer {hs()}"})
                 assert (r.status_code, r.json()["code"], r.json()["reason"]) == (403, "policy_forbidden", "exam_credentials"), path
@@ -492,6 +495,15 @@ def test_nothing_secret_is_logged_or_answered(use, caplog):
 
 def preflight(c, path, origin, method="PATCH", headers="authorization,content-type"):
     return c.options(path, headers={"Origin": origin, "Access-Control-Request-Method": method, "Access-Control-Request-Headers": headers})
+
+
+def test_a_browser_may_read_what_an_export_says_of_itself_and_send_a_policy_token(use):
+    c = use(None)
+    shown = lambda path, origin: {h.strip().lower() for h in c.get(path, headers={"Origin": origin}).headers["access-control-expose-headers"].split(",")}  # noqa: E731
+    assert shown("/api/v1/me", "http://localhost:3000") == {"content-disposition", "retry-after", "x-content-sha256", "x-scribe-typed-equations"}
+    assert "x-scribe-typed-equations" not in shown("/v1/health", "http://localhost:5173")  # /v1 as it was
+    assert preflight(c, "/api/v1/exams/x/submit", "http://localhost:3000", "POST", "authorization,content-type,x-scribe-policy").status_code == 200
+    assert preflight(c, "/api/v1/exams/x/submit", "http://localhost:3000", "POST", "x-scribe-examiner").status_code == 400
 
 
 def test_cors_of_the_two_apis_is_separate(use):

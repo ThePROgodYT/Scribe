@@ -18,7 +18,7 @@ import psycopg
 import pytest
 
 from app import export, tools
-from app.api_v1 import account_routes, compile_routes, document_routes, export_routes, limits, practice, practice_routes, routes
+from app.api_v1 import account_routes, compile_routes, document_routes, exam_routes, export_routes, limits, practice, practice_routes, routes
 from app.api_v1.compiler import HOME, Compiler
 from app.api_v1.errors import ApiError
 from app.api_v1.limits import Limiter, Rule
@@ -109,7 +109,7 @@ def bea(api):
 
 
 def rows_of(db, user) -> int:
-    return sum(db.admin(f"select count(*) from {t.fullname} where {'id' if t.name == 'users' else 'user_id'} = '{user.id}'")[0][0] for t in Base.metadata.tables.values())
+    return sum(db.admin(f"select count(*) from {t.fullname} where {'id' if t.name == 'users' else 'user_id' if 'user_id' in t.c else 'examiner_id'} = '{user.id}'")[0][0] for t in Base.metadata.tables.values())
 
 
 # --- the renderers -------------------------------------------------------------------------------------------------------
@@ -698,7 +698,7 @@ def test_addresses_and_memory():
 
 
 def test_every_writing_route_has_a_kind_and_reading_is_free():
-    every = [r for x in (routes, document_routes, compile_routes, export_routes, practice_routes, account_routes) for r in x.router.routes]
+    every = [r for x in (routes, document_routes, compile_routes, export_routes, practice_routes, account_routes, exam_routes) for r in x.router.routes] + exam_routes.sitting.routes
     assert {(m, r.path) for r in every for m in r.methods} == {(m.upper(), p) for p, ms in app.openapi()["paths"].items() for m in ms if p.startswith("/api/v1")}
     for r in every:
         for m in r.methods:
@@ -777,7 +777,7 @@ def test_every_table_is_in_the_data_a_user_gets(ann, bea, db):
     got = unpack(ann.at("GET", "/me/data"))
     assert set(got) == {"account.json", "about.json", f"documents/{d['id']}.json"} and got["about.json"]["complete"] and got["about.json"]["next"] is None
     one = got[f"documents/{d['id']}.json"]
-    assert set(account_routes.OF_ACCOUNT) | set(account_routes.OF_DOCUMENT) | {"users", "documents", "defence_answers"} == {t.name for t in Base.metadata.tables.values()}
+    assert set(account_routes.OF_ACCOUNT) | set(account_routes.OF_DOCUMENT) | {"users", "documents", "defence_answers"} | set(account_routes.OF_EXAM) | {"exams", "examiners", "exam_locks"} == {t.name for t in Base.metadata.tables.values()}
     assert one["document_words"][0]["text"] == CORRECT and one["defence_answers"][0]["text"] == "my very own answer" and len(one["objects"]) == 4 and one["versions"] and one["compilations"]
     a = got["account.json"]
     assert a["user"]["id"] == ann.id and a["consents"][0]["granted"] and len(a["graph_nodes"]) == 2 and a["graph_edges"] and a["graph_evidence"][0]["words"] == "my very own answer" and a["user_preferences"]

@@ -35,15 +35,21 @@ async function worker(entry) {
 const { files: sources, hash: source_hash, made } = await worker("entry.ts")
 const render = await worker("render.ts") // the document renderers, apart from the compiler: they bring KaTeX
 
+const exam = await worker("exam.ts") // the engine in its exam mode, apart from the compiler: the source hash of practice does not move with it
+
 const dir = mkdtempSync(join(tmpdir(), "scribe-golden-"))
 const g = await bundle("golden.ts", {})
 writeFileSync(join(dir, "golden.mjs"), g.code)
 const golden = execFileSync(process.execPath, [join(dir, "golden.mjs")], { maxBuffer: 64 << 20 }).toString("utf8")
+const eg = await bundle("examGolden.ts", {})
+writeFileSync(join(dir, "exam.mjs"), eg.code)
+const examGolden = execFileSync(process.execPath, [join(dir, "exam.mjs")], { maxBuffer: 64 << 20 }).toString("utf8")
 rmSync(dir, { recursive: true, force: true })
 
 const manifest = { source_hash, bundle_sha256: sha(made), golden_source_hash: hashOf(g.files), golden_sha256: sha(golden), sources, golden_sources: g.files,
-  render_source_hash: render.hash, render_sha256: sha(render.made), render_sources: render.files }
-const out = { "compiler.generated.mjs": made, "render.generated.mjs": render.made, "golden.json": golden, "manifest.json": JSON.stringify(manifest, null, 1) + "\n" }
+  render_source_hash: render.hash, render_sha256: sha(render.made), render_sources: render.files,
+  exam_source_hash: exam.hash, exam_sha256: sha(exam.made), exam_sources: exam.files, exam_golden_source_hash: hashOf(eg.files), exam_golden_sha256: sha(examGolden) }
+const out = { "compiler.generated.mjs": made, "render.generated.mjs": render.made, "golden.json": golden, "exam.generated.mjs": exam.made, "exam-golden.json": examGolden, "manifest.json": JSON.stringify(manifest, null, 1) + "\n" }
 if (process.argv.includes("--check")) {
   const stale = Object.keys(out).filter((f) => {
     try {

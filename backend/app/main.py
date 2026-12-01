@@ -17,6 +17,7 @@ from .api_v1.cors import RoutedCORS
 from .api_v1.account_routes import router as account_router
 from .api_v1.compile_routes import router as compile_router
 from .api_v1.document_routes import router as documents_router
+from .api_v1.exam_routes import router as exam_router, sitting as sitting_router
 from .api_v1.export_routes import router as export_router
 from .api_v1.practice_routes import router as practice_router
 from .api_v1.routes import router as api_v1_router
@@ -168,6 +169,8 @@ app.include_router(compile_router)
 app.include_router(export_router)
 app.include_router(practice_router)
 app.include_router(account_router)
+app.include_router(exam_router)
+app.include_router(sitting_router)
 
 
 @app.post("/v1/exports")

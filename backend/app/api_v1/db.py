@@ -12,7 +12,7 @@ from sqlalchemy import create_engine, event, exc, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import Session
 
-from .errors import ApiError, not_configured
+from .errors import ApiError, in_exam_now, not_configured
 from .models import LIMITS
 
 log = logging.getLogger("scribe.api_v1")
@@ -25,6 +25,10 @@ select r.rolsuper or r.rolbypassrls or r.rolcreaterole or r.rolcreatedb or r.rol
     or exists (select 1 from pg_catalog.pg_namespace n where n.nspname = 'scribe' and n.nspowner = r.oid)
     or exists (select 1 from pg_catalog.pg_database d where d.datname = pg_catalog.current_database() and d.datdba = r.oid)
 from pg_catalog.pg_roles r where r.rolname = current_user"""
+
+
+EXAM_STATES = {"SCX02": ("candidate_busy", "The candidate cannot start now: their account already sits an exam."),
+               "SCX03": ("candidate_not_ready", "The candidate has not said that they are ready in the last hour, or has not joined yet.")}
 
 
 class UnsafeRole(Exception):
@@ -76,11 +80,24 @@ class Database:
             pass
 
     @contextmanager
-    def user_session(self, user_id: UUID) -> Iterator[Session]:
+    def user_session(self, user_id: UUID, in_exam: bool = False) -> Iterator[Session]:
+        """in_exam: whether this may be done while the user sits an exam. Otherwise it is refused then (and the policies show nothing)."""
         if type(user_id) is not UUID or not user_id.int:
             raise TypeError("a session belongs to a user")
         with self._transaction() as s:
-            s.execute(text("select set_config('scribe.user_id', :u, true)"), {"u": str(user_id)})
+            me = "select set_config('scribe.user_id', :u, true)"
+            if in_exam:
+                s.execute(text(me), {"u": str(user_id)})
+            # the user first, and then the gate, which takes the lock that the start of a sitting waits for
+            elif s.execute(text(f"with me as materialized ({me} as id) select scribe.practice_gate() from me where id <> ''"), {"u": str(user_id)}).scalar() is not False:
+                raise in_exam_now()
+            yield s
+
+    @contextmanager
+    def exam_session(self, user_id: UUID, invite: str | None = None) -> Iterator[Session]:
+        """As scribe_exam. invite: the hash of a code that the user gave; its exam can be seen in this transaction."""
+        with self.user_session(user_id, in_exam=True) as s:
+            s.execute(text("select set_config('scribe.invite', :i, true)"), {"i": invite or ""})
             yield s
 
     @contextmanager
@@ -98,7 +115,7 @@ class Database:
                           {"t": self._timeout})
                 yield s
         except UnsafeRole:
-            log.error("SCRIBE_DATABASE_URL, SCRIBE_COMPILER_DATABASE_URL or SCRIBE_ERASER_DATABASE_URL: this role could get around row security (superuser, BYPASSRLS, owner, or member of another role). Refused.")
+            log.error("SCRIBE_DATABASE_URL, SCRIBE_COMPILER_DATABASE_URL, SCRIBE_ERASER_DATABASE_URL or SCRIBE_EXAM_DATABASE_URL: this role could get around row security (superuser, BYPASSRLS, owner, or member of another role). Refused.")
             raise not_configured("database_role") from None
         except exc.TimeoutError:
             raise ApiError("busy", "Too many requests at once; retry shortly.") from None
@@ -116,11 +133,15 @@ def _translate(e: Exception) -> ApiError:
     log.warning("database error %s %s", type(orig).__name__, state)
     if state in ("57014", "55P03", "40001", "40P01", "53300"):
         return ApiError("busy", "The database took too long; retry shortly.")
-    if state in ("42P01", "3F000"):
+    if state in ("42P01", "3F000", "42883"):
         return ApiError("not_ready", "The database has not been set up.")
     if state in LIMITS:
         which, most = LIMITS[state]
         return ApiError("limit_reached", f"The limit of {which} was reached. Nothing was stored.", limit=which, max=most)
+    if state == "SCX01":
+        return in_exam_now()
+    if state in EXAM_STATES:
+        return ApiError("exam_refused", EXAM_STATES[state][1], reason=EXAM_STATES[state][0])
     if state == "42501":
         return ApiError("policy_forbidden", "The database refused this.", reason="storage_refused")
     if isinstance(e, (exc.OperationalError, exc.InterfaceError)) or isinstance(orig, (psycopg.OperationalError, psycopg.InterfaceError)) \

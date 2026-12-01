@@ -42,11 +42,13 @@ class Api:
 
     def __init__(self, settings: Settings | None, problem: str | None = None, pool_size: int = 5,
                  jwks_fetch: Callable[[str], bytes] = jwks.fetch, provider: ai.Provider | None = None, compiler: Compiler | None = None, renderer: Compiler | None = None,
-                 limiter: Limiter | None = None):
+                 limiter: Limiter | None = None, exam_kit: Any = None, exam_compiler: Compiler | None = None):
         """provider, compiler and renderer: only tests pass their own. No setting can choose another provider than the real one. limiter: none is
         for tests only; from_env, which the service uses, always has one."""
         self.problem = problem or (None if settings and settings.database_url else "database")
-        self.dev = self.verifier = self._db = self._compiler_db = self._eraser_db = None
+        self.dev = self.verifier = self._db = self._compiler_db = self._eraser_db = self._exam_db = None
+        self.exam_kit = exam_kit  # the clock and the key of exams (exam_routes.Kit)
+        self.exam_compiler = exam_compiler or Compiler(bundle="exam", max_input=8 * 1024 * 1024, max_output=12 * 1024 * 1024)
         self.limiter = limiter
         self.renderer = renderer or Compiler(bundle="render", max_input=8 * 1024 * 1024, max_output=20 * 1024 * 1024)
         self.compiler = compiler or Compiler()
@@ -58,6 +60,8 @@ class Api:
             self._compiler_db = Database(settings.compiler_url, pool_size=max(2, pool_size // 2), role=rls.COMPILER)
         if settings.eraser_url:
             self._eraser_db = Database(settings.eraser_url, pool_size=1, statement_timeout_ms=60_000, role=rls.ERASER)
+        if settings.exam_url:
+            self._exam_db = Database(settings.exam_url, pool_size=pool_size, role=rls.EXAM)
         if settings.dev_auth:
             self.dev = DevSignIn(settings.jwt_audience)
             self.verifier = self.dev.verifier
@@ -97,10 +101,21 @@ class Api:
             raise ApiError("erasing_unavailable", "An account cannot be closed and erased on this server. Nothing was changed.", reason="not_configured")
         return self._eraser_db
 
+    @property
+    def exam_db(self) -> Database:
+        self.db
+        if self._exam_db is None:
+            raise ApiError("exams_unavailable", "Exams are not configured on this server.", reason="not_configured")
+        return self._exam_db
+
+    def exam_problem(self) -> str | None:
+        return "not_configured" if self._exam_db is None else None
+
     def close(self) -> None:
+        self.exam_compiler.close()
         self.compiler.close()
         self.renderer.close()
-        for d in (self._db, self._compiler_db, self._eraser_db):
+        for d in (self._db, self._compiler_db, self._eraser_db, self._exam_db):
             if d is not None:
                 d.close()
 
@@ -206,27 +221,27 @@ def rate_of_sign_in(request: Request, api: The) -> None:
 
 @router.get("/me")
 def get_me(api: The, who: Who) -> Json:
-    with api.db.user_session(who.user_id) as s:
+    with api.db.user_session(who.user_id, in_exam=True) as s:  # also in an exam: settings may be needed there
         return Json(accounts.get_user(s, who))
 
 
 @router.patch("/me", dependencies=[Depends(rate)])
 def patch_me(api: The, who: Who, data: Body) -> Json:
     p = read(UserPatch, data)
-    with api.db.user_session(who.user_id) as s:
+    with api.db.user_session(who.user_id, in_exam=True) as s:  # also in an exam: settings may be needed there
         return Json(accounts.change_user(s, who, p.base_version, p.changes()))
 
 
 @router.get("/me/preferences")
 def get_preferences(api: The, who: Who) -> Json:
-    with api.db.user_session(who.user_id) as s:
+    with api.db.user_session(who.user_id, in_exam=True) as s:  # also in an exam: settings may be needed there
         return Json(accounts.get_preferences(s, who))
 
 
 @router.patch("/me/preferences", dependencies=[Depends(rate)])
 def patch_preferences(api: The, who: Who, data: Body) -> Json:
     p = read(PreferencesPatch, data)
-    with api.db.user_session(who.user_id) as s:
+    with api.db.user_session(who.user_id, in_exam=True) as s:  # also in an exam: settings may be needed there
         return Json(accounts.change_preferences(s, who, p.base_version, p.changes()))
 
 

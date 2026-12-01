@@ -26,6 +26,8 @@ COMPILER = SETUP / "002_scribe_compiler.sql"
 COMPILER_UNDO = SETUP / "002_scribe_compiler_undo.sql"
 ERASER = SETUP / "003_scribe_eraser.sql"
 ERASER_UNDO = SETUP / "003_scribe_eraser_undo.sql"
+EXAM = SETUP / "004_scribe_exam.sql"
+EXAM_UNDO = SETUP / "004_scribe_exam_undo.sql"
 
 CLUSTER = """
 create role postgres nosuperuser createdb createrole login replication bypassrls password {pw};
@@ -72,7 +74,7 @@ class Simulation(pg.Server):
     def __init__(self, major: str):
         self.cluster = localpg.temporary(major, "supabase_admin")
         atexit.register(localpg.discard, self.cluster)
-        self.owner_password, self.app_password, self.other_password, self.compiler_password, self.eraser_password = (secrets.token_hex(12) for _ in range(5))
+        self.owner_password, self.app_password, self.other_password, self.compiler_password, self.eraser_password, self.exam_password = (secrets.token_hex(12) for _ in range(6))
         self._n = count()
         with self.connect() as c:
             c.execute("alter system set log_line_prefix = '%m [%p] %d '")
@@ -113,14 +115,22 @@ class Simulation(pg.Server):
         return rows
 
     def set_up_eraser(self, db: str) -> list:
-        return self.as_postgres(db, ERASER.read_text(encoding="utf-8"))
+        """003, and 004 after it, which the migrations need too. The rows of 003."""
+        rows = self.as_postgres(db, ERASER.read_text(encoding="utf-8"))
+        self.set_up_exam(db)
+        return rows
+
+    def set_up_exam(self, db: str) -> list:
+        return self.as_postgres(db, EXAM.read_text(encoding="utf-8"))
 
     def undo_compiler(self, db: str) -> list:
+        self.as_postgres(db, EXAM_UNDO.read_text(encoding="utf-8"))
         self.as_postgres(db, ERASER_UNDO.read_text(encoding="utf-8"))
         return self.as_postgres(db, COMPILER_UNDO.read_text(encoding="utf-8"))
 
     def set_passwords(self, db: str) -> None:
-        for role, pw in (("scribe_owner", self.owner_password), ("scribe_app", self.app_password), ("scribe_compiler", self.compiler_password), ("scribe_eraser", self.eraser_password)):
+        for role, pw in (("scribe_owner", self.owner_password), ("scribe_app", self.app_password), ("scribe_compiler", self.compiler_password), ("scribe_eraser", self.eraser_password),
+                         ("scribe_exam", self.exam_password)):
             self.as_postgres(db, scram.alter_role(role, pw))
 
     def create_empty(self, db: str) -> None:

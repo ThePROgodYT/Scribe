@@ -83,7 +83,14 @@ def test_the_list_above_covers_every_exam_route():
              ("GET", "/api/v1/defence/{session}"), ("DELETE", "/api/v1/defence/{session}"), ("POST", "/api/v1/defence/{session}/answers"), ("GET", "/api/v1/me/data"), ("POST", "/api/v1/me/close"),
              *((m, f"/api/v1/me/knowledge{p}") for m, p in (
                  ("GET", ""), ("DELETE", ""), ("GET", "/consent"), ("POST", "/consent"), ("GET", "/export"), ("POST", "/nodes"), ("PATCH", "/nodes/{node}"), ("DELETE", "/nodes/{node}"),
-                 ("POST", "/nodes/{node}/merge"), ("POST", "/edges"), ("DELETE", "/edges/{edge}"), ("POST", "/evidence"), ("DELETE", "/evidence/{evidence}")))}
+                 ("POST", "/nodes/{node}/merge"), ("POST", "/edges"), ("DELETE", "/edges/{edge}"), ("POST", "/evidence"), ("DELETE", "/evidence/{evidence}"))),
+             # exams of accounts (test_api_v1_exams.py): nothing of /v1's credentials opens them, and a token of theirs opens nothing here
+             *((m, f"/api/v1/exams{p}") for m, p in (
+                 ("GET", ""), ("POST", ""), ("GET", "/key"), ("POST", "/join"), ("GET", "/{exam}"), ("PATCH", "/{exam}/paper"), ("POST", "/{exam}/questions"),
+                 ("PATCH", "/{exam}/questions/{question}"), ("GET", "/{exam}/questions/{question}"),
+                 *(("POST", f"/{{exam}}/questions/{{question}}/{x}") for x in ("remove", "approve", "words")),
+                 *(("POST", f"/{{exam}}/{x}") for x in ("invite", "start", "pause", "resume", "extend", "close", "sign-off", "ready", "connect", "submit", "integrity")),
+                 *(("GET", f"/{{exam}}/{x}") for x in ("log", "record", "script"))))}
     assert all_ - listed == open_
 
 

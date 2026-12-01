@@ -10,7 +10,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import (Boolean, CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, MetaData, Numeric, Text,
+from sqlalchemy import (BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, MetaData, Numeric, Text,
                         UniqueConstraint, Uuid, text)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -75,7 +75,7 @@ KINDS = ("paragraph", "heading", "list", "equation", "diagram", "graph", "code",
 # SQLSTATE of the triggers that hold a limit -> (which, how much). The numbers are in migrations 0002 and 0004; the tests run into them.
 LIMITS = {"SCL01": ("documents", 500), "SCL02": ("words", 100), "SCL03": ("objects", 200), "SCL04": ("bytes", 524288),
           "SCL05": ("consents", 200), "SCL06": ("defence_sessions", 300), "SCL07": ("defence_answers", 5000), "SCL08": ("graph_nodes", 500),
-          "SCL09": ("graph_edges", 2000), "SCL10": ("graph_evidence", 2000)}
+          "SCL09": ("graph_edges", 2000), "SCL10": ("graph_evidence", 2000), "SCL11": ("exams", 500)}
 MAX_VERSIONS, MAX_HISTORY_BYTES, MAX_WORDS_CHARACTERS = 100, 4194304, 200000
 
 
@@ -256,3 +256,130 @@ class GraphEvidence(OwnedKey, Versioned, Base):
     title: Mapped[str] = mapped_column(Text)
     words: Mapped[str] = mapped_column(Text)
     verdict: Mapped[str | None] = mapped_column(Text)
+
+
+# --- exams (migration 0005): keys start with the examiner, who keeps them. No row of these goes with an account.
+
+class Examiner(Versioned, Base):
+    __tablename__ = "examiners"
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("scribe.users.id"), primary_key=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Exam(Versioned, Base):
+    __tablename__ = "exams"
+    __table_args__ = (UniqueConstraint("examiner_id", "create_key", name="exams_create_key_key"), UniqueConstraint("examiner_id", "id", "candidate_id", name="exams_candidate_key"),
+                      Index("exams_candidate", "candidate_id"))
+    examiner_id: Mapped[UUID] = mapped_column(ForeignKey("scribe.users.id"), primary_key=True)
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
+    candidate_id: Mapped[UUID | None] = mapped_column(ForeignKey("scribe.users.id"))
+    mode: Mapped[str] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(Text, server_default="draft")
+    candidate_name: Mapped[str] = mapped_column(Text, server_default="")
+    data: Mapped[dict] = mapped_column(JSONB)
+    create_key: Mapped[str] = mapped_column(Text)
+    request_hash: Mapped[str] = mapped_column(Text)
+    ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+def _of_exam(table: str, *columns: str) -> ForeignKeyConstraint:
+    mine = ["examiner_id", "exam_id", *columns]
+    return ForeignKeyConstraint(mine, [f"scribe.exams.{c}" for c in ("examiner_id", "id", "candidate_id")[:len(mine)]], name=f"{table}_exam_fkey")
+
+
+class OfExam:
+    examiner_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    exam_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+
+
+class OfAnswer(OfExam):
+    candidate_id: Mapped[UUID] = mapped_column(Uuid)
+    question_id: Mapped[str] = mapped_column(Text, primary_key=True)
+
+
+class ExamInvite(OfExam, Base):
+    __tablename__ = "exam_invites"
+    __table_args__ = (_of_exam("exam_invites"), UniqueConstraint("code_hash", name="exam_invites_code_hash_key"))
+    code_hash: Mapped[str] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    used_by: Mapped[UUID | None] = mapped_column(Uuid)
+
+
+class ExamLock(Base):
+    __tablename__ = "exam_locks"
+    __table_args__ = (_of_exam("exam_locks", "user_id"), Index("exam_locks_examiner", "examiner_id"))
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("scribe.users.id"), primary_key=True)
+    examiner_id: Mapped[UUID] = mapped_column(Uuid)
+    exam_id: Mapped[UUID] = mapped_column(Uuid)
+    until: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ExamLog(OfExam, Base):
+    __tablename__ = "exam_log"
+    __table_args__ = (_of_exam("exam_log"),)
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    entry: Mapped[dict] = mapped_column(JSONB)
+    prev_hash: Mapped[str] = mapped_column(Text)
+    hash: Mapped[str] = mapped_column(Text)
+
+
+class ExamWords(OfAnswer, Base):
+    __tablename__ = "exam_words"
+    __table_args__ = (_of_exam("exam_words", "candidate_id"),)
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    ts: Mapped[int] = mapped_column(BigInteger)
+    layer: Mapped[str] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Text)
+    worked: Mapped[bool] = mapped_column(Boolean)
+    prev_hash: Mapped[str] = mapped_column(Text)
+    hash: Mapped[str] = mapped_column(Text)
+
+
+class ExamOp(OfAnswer, Base):
+    __tablename__ = "exam_ops"
+    __table_args__ = (_of_exam("exam_ops", "candidate_id"),)
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    op: Mapped[dict] = mapped_column(JSONB)
+    prev_hash: Mapped[str] = mapped_column(Text)
+    hash: Mapped[str] = mapped_column(Text)
+
+
+class ExamAnswer(OfAnswer, Base):
+    __tablename__ = "exam_answers"
+    __table_args__ = (_of_exam("exam_answers", "candidate_id"),)
+    words: Mapped[int] = mapped_column(Integer)
+    ops: Mapped[int] = mapped_column(Integer)
+    engine: Mapped[str] = mapped_column(Text)
+    withheld: Mapped[list] = mapped_column(JSONB)
+    shown: Mapped[dict] = mapped_column(JSONB)
+
+
+class ExamToken(OfExam, Base):
+    __tablename__ = "exam_tokens"
+    __table_args__ = (_of_exam("exam_tokens"),)
+    jti: Mapped[str] = mapped_column(Text, primary_key=True)
+    role: Mapped[str] = mapped_column(Text)
+    exp: Mapped[int] = mapped_column(BigInteger)
+    issued: Mapped[int] = mapped_column(BigInteger)
+
+
+class ExamRevocation(OfExam, Base):
+    __tablename__ = "exam_revocations"
+    __table_args__ = (ForeignKeyConstraint(["examiner_id", "exam_id", "jti"], [f"scribe.exam_tokens.{c}" for c in ("examiner_id", "exam_id", "jti")], name="exam_revocations_token_fkey"),)
+    jti: Mapped[str] = mapped_column(Text, primary_key=True)
+    reason: Mapped[str] = mapped_column(Text)
+    ts: Mapped[int] = mapped_column(BigInteger)
+
+
+class ExamRequest(OfExam, Base):
+    __tablename__ = "exam_requests"
+    __table_args__ = (_of_exam("exam_requests"),)
+    user_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    scope: Mapped[str] = mapped_column(Text, primary_key=True)
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    request_hash: Mapped[str] = mapped_column(Text)
+    response: Mapped[dict] = mapped_column(JSONB)

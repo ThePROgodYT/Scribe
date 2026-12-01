@@ -8,6 +8,10 @@ from ..errors import ProblemError
 _STATUS = {
     "unauthenticated": (401, "Sign in first"),
     "account_closed": (403, "This account is closed"),
+    "exam_in_progress": (403, "An exam is in progress"),
+    "exam_refused": (409, "Not now"),
+    "connected_elsewhere": (409, "This exam is open on another device or page"),
+    "exams_unavailable": (503, "Exams are not available here"),
     "policy_forbidden": (403, "Not allowed"),
     "not_found": (404, "Not found"),
     "stale_base": (409, "Your edit is based on an older version"),
@@ -51,6 +55,10 @@ class ApiError(ProblemError):
 def unauthenticated(reason: str) -> ApiError:
     detail = {"missing": "This call needs an access token.", "expired": "The access token has expired."}
     return ApiError("unauthenticated", detail.get(reason, "The access token is not valid."), {"WWW-Authenticate": "Bearer"}, reason=reason)
+
+
+def in_exam_now() -> ApiError:
+    return ApiError("exam_in_progress", "An exam is in progress for this account (its own sitting, or one that it runs), so this is closed until the sitting was submitted or closed.")
 
 
 def not_configured(reason: str) -> ApiError:

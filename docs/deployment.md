@@ -43,8 +43,8 @@ site does not call it (searched `frontend/lib`, `frontend/components`, `frontend
 3. A host for the API (section 4) and a Vercel account.
 4. A domain name is strongly advised (for example `app.yourname.example` for the site and `api.yourname.example` for the API). Without one the
    addresses the hosts give you work, but you cannot move to another host without changing what the site points to.
-5. The git repository must hold the code you want to run. At the time of writing, several milestones (the exam backend, M15B) were not yet committed;
-   a deployment made from git needs them committed and pushed. This guide does not touch git.
+5. The git repository must hold the code you want to run. GitHub and the deployed site were older than this repository when this was written
+   (`git log origin/main`): push first. This guide does not touch git.
 6. A password manager, for the secrets in section 7. Do not keep them in a notes app or in email.
 
 ---
@@ -56,7 +56,7 @@ Make these before you build anything. They change what you do.
 | Decision | Why it matters | What the repo says |
 | --- | --- | --- |
 | Who may use it first | Real students, or only you and friends? Under-18s bring the consent rules in section 22 | The knowledge graph is off for everyone until a yes, and must not be offered to minors until counsel decides (`docs/m12-plan.md`) |
-| Do real exams run here | Exams are the part that must be most trusted | The exam backend (M15B) has no frontend page yet: the exam page in the site still shows example data (`frontend/docs/documents-frontend.md`). Real exams cannot be run from the new site today |
+| Do real exams run here | Exams are the part that must be most trusted | The exam pages work on a local server (two browsers, Chrome, 2026-12-01). They have never been used by a real candidate, with a screen reader, or on Supabase. Run a trial first, and do not serve the open `/v1` beside real exams |
 | One API process or a separate compiler service | A taken-over API process holds every database password and can write any verdict (`backend/README.md`, "What proves that a result came from the worker?") | A separate compiler service was not built. It is your decision (section 22) |
 | Switch the simulated polish off for real students | The "polish" in the writing subject is fixed rules with one deliberately unsafe rule, not an AI | `backend/README.md` says "The polish is simulated"; no switch to turn it off exists in the settings I read. **Not verified whether one exists elsewhere** |
 | Whether to set the Claude key at all | See section 11: `/v1/parse` has no sign-in and would spend your key for anyone who can reach it | Never run against the real API |
@@ -273,7 +273,7 @@ Only you can do this, from your computer, with `SCRIBE_MIGRATION_DATABASE_URL` i
 `ACCOUNT_ID` is the user's id: the long id the API shows at `GET /api/v1/me`, which is the same as the user's id in Supabase's user list (the
 standard meaning of a token's `sub`; not verified against a real Supabase token). The person must have signed in once, or it says so and stops.
 Also `revoke` and `show`. Check: `show ACCOUNT_ID` prints "is an examiner". Undo: `revoke`. A revoked examiner can still pause, close, sign off and
-read what they started. Remember: the site has no exam pages for this yet.
+read what they started. The exam pages of the site are at `/app/exam`.
 
 ---
 

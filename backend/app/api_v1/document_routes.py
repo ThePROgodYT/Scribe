@@ -1,7 +1,7 @@
 """The document endpoints of /api/v1: strict bodies and queries. What they do is in documents.py.
 
 Documents are practice work. An exam credential is refused here as everywhere in /api/v1, and no exam answer can be stored
-(documents.mode). This API does not know whether its user sits an exam: see docs/m12-plan.md.
+(documents.mode). While the user sits an exam everything here is refused (Database.user_session, and migration 0005 in the database).
 """
 from __future__ import annotations
 
