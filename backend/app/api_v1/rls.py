@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-APP, COMPILER = "scribe_app", "scribe_compiler"
+APP, COMPILER, ERASER = "scribe_app", "scribe_compiler", "scribe_eraser"
 SCHEMA = "scribe"
 NOT_USER_TABLES = {"alembic_version"}
 _NAME = re.compile(r"[a-z_][a-z0-9_]{0,50}")
@@ -66,9 +66,22 @@ def compiler_table(table: str, owner: str, *, insert: str = "", update: str = ""
     return out
 
 
-# What only the compiler may write. rls.gaps reports it when the app can.
+def eraser_table(table: str, owner: str) -> list[str]:
+    """What scribe_eraser may do with a table that owned_table made: delete the rows of the user whose account is closed, and see whose they
+    are. Migrations use this: never change what it makes."""
+    t, o = f"{SCHEMA}.{_name(table)}", _name(owner)
+    mine = f"{o} = {SCHEMA}.current_user_id()"
+    closed = f"{mine} and exists (select 1 from {SCHEMA}.users account where account.id = {SCHEMA}.current_user_id() and account.deleted_at is not null)"
+    return [f"create policy eraser_closed on {t} as restrictive for all to {ERASER} using ({closed}) with check ({closed})",
+            f"create policy eraser_select on {t} for select to {ERASER} using ({mine})", f"grant select ({o}) on {t} to {ERASER}",
+            f"create policy eraser_delete on {t} for delete to {ERASER} using ({mine})", f"grant delete on {t} to {ERASER}"]
+
+
+# What scribe_app must not write: the compiler's, and what the database works out itself. rls.gaps reports it when the app can.
 SERVER_COLUMNS = {"objects": ("validation_state", "verdict", "checks", "transform", "actor", "source", "air"), "versions": ("words_used",),
-                  "compilations": ("state", "words", "engine", "result"), "readings": ("candidates", "shown", "texts", "status")}
+                  "compilations": ("state", "words", "engine", "result"), "readings": ("candidates", "shown", "texts", "status"),
+                  "defence_sessions": ("questions", "left_out", "engine"), "defence_answers": ("question", "text", "feedback", "engine"),
+                  "graph_evidence": ("kind", "title", "words", "verdict")}
 
 _TABLES = """
 select c.oid::bigint, n.nspname::text, c.relname::text, c.relkind::text, c.relrowsecurity, c.relforcerowsecurity,
@@ -107,7 +120,7 @@ with mine as (
 )
 select distinct what::text, case g.grantee when 0 then 'PUBLIC' else pg_get_userbyid(g.grantee) end::text
 from mine, aclexplode(acl) g
-where g.grantee <> owner and g.grantee not in (select oid from pg_catalog.pg_roles where rolname in ('scribe_app', 'scribe_compiler')) order by 1, 2"""
+where g.grantee <> owner and g.grantee not in (select oid from pg_catalog.pg_roles where rolname in ('scribe_app', 'scribe_compiler', 'scribe_eraser')) order by 1, 2"""
 _WRITABLE = """
 select c.relname::text, a.attname::text from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
   join pg_catalog.pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
@@ -115,7 +128,7 @@ where n.nspname = 'scribe' and c.relkind in ('r', 'p')
   and (has_column_privilege('scribe_app', c.oid, a.attnum, 'INSERT') or has_column_privilege('scribe_app', c.oid, a.attnum, 'UPDATE'))"""
 _MEMBERS = """
 select u.rolname::text from pg_catalog.pg_auth_members m join pg_catalog.pg_roles r on r.oid = m.roleid join pg_catalog.pg_roles u on u.oid = m.member
-where r.rolname = 'scribe_compiler' and u.rolname in ('scribe_app', 'scribe_owner') order by 1"""
+where r.rolname = %(role)s and u.rolname in ('scribe_app', 'scribe_owner', 'scribe_compiler', 'scribe_eraser') order by 1"""
 _LETTERS = {"r": "SELECT", "a": "INSERT", "w": "UPDATE", "d": "DELETE"}  # pg_policy.polcmd; * is every command
 
 
@@ -128,8 +141,11 @@ def gaps(conn) -> list[str]:
     out = _of_role(conn, APP, "active_account")
     if conn.execute("select 1 from pg_catalog.pg_roles where rolname = %s", (COMPILER,)).fetchone():  # made after migration 0002
         out += [g for g in _of_role(conn, COMPILER, "compiler_active") if g not in out]
-        out += [f"{SCHEMA}.{t}: {APP} can write {c}, which is the compiler's" for t, c in conn.execute(_WRITABLE).fetchall() if c in SERVER_COLUMNS.get(t, ())]
-        out += [f"{who} can act as {COMPILER}" for (who,) in conn.execute(_MEMBERS).fetchall()]
+        out += [f"{SCHEMA}.{t}: {APP} can write {c}, which is the compiler's or the database's" for t, c in conn.execute(_WRITABLE).fetchall() if c in SERVER_COLUMNS.get(t, ())]
+        out += [f"{who} can act as {COMPILER}" for (who,) in conn.execute(_MEMBERS, {"role": COMPILER}).fetchall()]
+    if conn.execute("select 1 from pg_catalog.pg_roles where rolname = %s", (ERASER,)).fetchone():  # made after migration 0003
+        out += [g for g in _of_role(conn, ERASER, "eraser_closed") if g not in out]
+        out += [f"{who} can act as {ERASER}" for (who,) in conn.execute(_MEMBERS, {"role": ERASER}).fetchall()]
     out += [f"{what}: {who} was granted something" for what, who in conn.execute(_OTHERS).fetchall()]
     out += [f"{f}: SECURITY DEFINER" for (f,) in conn.execute(_DEFINERS).fetchall()]
     return out

@@ -18,7 +18,7 @@ from pathlib import Path
 
 SAVED = Path(__file__).resolve().parent.parent / ".scribe" / "hosted-passwords"
 ROLES = ("scribe_owner", "scribe_app")
-COMPILER = "scribe_compiler"
+COMPILER, ERASER = "scribe_compiler", "scribe_eraser"
 
 
 def verifier(password: str, salt: bytes | None = None, rounds: int = 4096) -> str:
@@ -34,13 +34,14 @@ def verifier(password: str, salt: bytes | None = None, rounds: int = 4096) -> st
 
 
 def alter_role(role: str, password: str) -> str:
-    if role not in (*ROLES, COMPILER):
+    if role not in (*ROLES, COMPILER, ERASER):
         raise ValueError("not one of the roles")
     return f"alter role {role} password '{verifier(password)}';"
 
 
-def compiler() -> int:
-    saved = SAVED.with_name("hosted-password-compiler")
+def compiler(role: str = COMPILER) -> int:
+    word = role.removeprefix("scribe_")
+    saved = SAVED.with_name(f"hosted-password-{word}")
     if saved.exists():
         print(f"{saved} exists and was left alone. Delete it yourself to make a new password.")
         return 1
@@ -49,8 +50,8 @@ def compiler() -> int:
     fd = os.open(saved, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as f:
         f.write("# Copy this line into backend/.env and fill in PROJECT_REF, POOLER_HOST and the path, as in the other two. Then delete this file.\n"
-                f"SCRIBE_COMPILER_DATABASE_URL=postgresql://{COMPILER}.PROJECT_REF:{password}@POOLER_HOST:5432/postgres?sslmode=verify-full&sslrootcert=C:/FULL/PATH/OF/THE/CA.crt\n")
-    print(f"The password is in {saved} (git-ignored), and nowhere else. Run this statement in the SQL editor:\n\n{alter_role(COMPILER, password)}")
+                f"SCRIBE_{word.upper()}_DATABASE_URL=postgresql://{role}.PROJECT_REF:{password}@POOLER_HOST:5432/postgres?sslmode=verify-full&sslrootcert=C:/FULL/PATH/OF/THE/CA.crt\n")
+    print(f"The password is in {saved} (git-ignored), and nowhere else. Run this statement in the SQL editor:\n\n{alter_role(role, password)}")
     return 0
 
 
@@ -73,4 +74,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(compiler() if sys.argv[1:] == ["compiler"] else main())
+    sys.exit(compiler(f"scribe_{sys.argv[1]}") if sys.argv[1:] in (["compiler"], ["eraser"]) else main())

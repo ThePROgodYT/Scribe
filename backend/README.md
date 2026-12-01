@@ -7,7 +7,7 @@ FastAPI service with four parts:
   The exam pages use it for **signed sittings** (M11 part A; main README). An unsigned sitting still runs offline and calls nothing.
 
 - **Claude parse path (M11 part D):** optional, off without a key, practice mode only. **Never run against the real API.**
-- **Accounts, documents and the compiler (M12-M14):** `/api/v1` on PostgreSQL, off without a database. **Never run on Supabase or any hosted database:** only on a local simulation of Supabase's roles.
+- **Accounts, documents, the compiler, exports, oral defence and the knowledge graph (M12-M15A):** `/api/v1` on PostgreSQL, off without a database. **Never run on Supabase or any hosted database:** only on a local simulation of Supabase's roles.
 
 Pandoc (bundled by `pypandoc_binary`) builds the DOCX and the Typst source; the `typst` PyPI package
 compiles the PDF. Nothing else is needed on the machine, but Node (24 is tested; 22.13 is the oldest with `--permission`) for the compiler of `/api/v1`.
@@ -29,8 +29,8 @@ Without make:
     .venv/Scripts/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
     .venv/Scripts/python -m pytest -q
 
-Always bind to `127.0.0.1`, and run **one** process: a second worker would keep a second exam clock. There is no TLS and no
-rate limit. Interactive API docs: http://127.0.0.1:8000/docs
+Always bind to `127.0.0.1`, and run **one** process: a second worker would keep a second exam clock. There is no TLS, and
+a rate limit only in `/api/v1`. Interactive API docs: http://127.0.0.1:8000/docs
 
 ### Environment
 
@@ -61,13 +61,13 @@ Code: `app/api_v1/`, migrations in `migrations/`. `/v1`, its SQLite file and its
 
     cd backend
     .venv/Scripts/python -m pip install -r requirements.txt
-    .venv/Scripts/python -m devtools.localpg      # PostgreSQL 16 on 127.0.0.1:54330 until Ctrl+C: three roles, database, migrations, and a backend/.env
+    .venv/Scripts/python -m devtools.localpg      # PostgreSQL 16 on 127.0.0.1:54330 until Ctrl+C: four roles, database, migrations, and a backend/.env
 
 It uses the PostgreSQL executables of the pinned `pixeltable-pgserver` wheel, with its data in `backend/.scribe/pg`; no service is installed. (`SCRIBE_LOCAL_PG=18` uses 18 instead; a data
 directory of another version is refused and left alone.) To try the API, remove the `#` from the last two lines of the new `.env` (development sign-in) and start the service. A `backend/.env` that is already there is neither read nor
 changed: the variables to add are printed. With another PostgreSQL on this machine (14 or newer; 16 is tested):
 
-    SCRIBE_DB_ADMIN_URL=postgresql://postgres:...@127.0.0.1/postgres python -m app.api_v1.bootstrap   # once, and again after an update: the three roles and the database
+    SCRIBE_DB_ADMIN_URL=postgresql://postgres:...@127.0.0.1/postgres python -m app.api_v1.bootstrap   # once, and again after an update: the four roles and the database
     python -m app.api_v1.migrate upgrade                                                              # or: downgrade REVISION, revisions
 
 | Variable | Meaning |
@@ -75,6 +75,7 @@ changed: the variables to add are printed. With another PostgreSQL on this machi
 | `SCRIBE_DATABASE_URL` | Role `scribe_app`. **Unset: every `/api/v1` call answers 503 `not_configured`.** Another machine needs `sslmode=verify-full` or `verify-ca` (and `sslrootcert=` with the full path of the CA file, such as the one Supabase offers for download): `require` does not check the server. Port 6543 is refused (below) |
 | `SCRIBE_MIGRATION_DATABASE_URL` | Role `scribe_owner`. Only the migrations use it |
 | `SCRIBE_COMPILER_DATABASE_URL` | Role `scribe_compiler`, the same database. **Unset: no compiling, checking or editing by command (503); all else works** |
+| `SCRIBE_ERASER_DATABASE_URL` | Role `scribe_eraser`, the same database. **Unset: no account can be closed (503); all else works** |
 | `SCRIBE_NODE` | The `node` program, when it is not on the `PATH`. Not read from the file |
 | `SUPABASE_URL` | Gives the issuer (`.../auth/v1`) and the JWKS address |
 | `SCRIBE_JWT_SECRET` | The HS256 secret of an older project, 32 bytes or more. Whoever has it can sign in as anyone |
@@ -121,6 +122,9 @@ Supabase's published scripts (`tests/supabase_like.py`) and a small stand-in for
 - **b.** `.venv/Scripts/python -m devtools.scram compiler`: one `alter role` statement to run there, and one line in `backend/.scribe/hosted-password-compiler` for `backend/.env` (`SCRIBE_COMPILER_DATABASE_URL`, filled in like the other two). Then delete that file.
 - **c.** `.venv/Scripts/python -m app.api_v1.migrate upgrade`, as in step 5; then step 6 (only while there are no rows), which checks the third role too when its line is there.
 - **d.** `GET /api/v1/compiler` with a token: `available` true.
+
+**For closing accounts (M15A), also when all of the above was done before.** Migration `0004` needs a fourth role, and stops with "run ... 003_scribe_eraser.sql" until it is there. The same four steps: read and run `supabase/setup/003_scribe_eraser.sql` (undo: `003_scribe_eraser_undo.sql`, after
+`... migrate downgrade 0003`, and before the other two); `.venv/Scripts/python -m devtools.scram eraser`, one statement to run and one line in `hosted-password-eraser` for `SCRIBE_ERASER_DATABASE_URL`; `migrate upgrade`; `hosted_check` while there are no rows.
 
 **Which connection.** The session pooler (5432) or a direct connection (`db.<ref>.supabase.co:5432`, user name without a reference; IPv6 only, unless the project has the IPv4 add-on). **Port 6543 is refused**
 by the settings: a transaction pooler may give every transaction another server connection, so the `DISCARD ALL` that follows a request cleans some other connection, and what the request left on its own
@@ -324,6 +328,87 @@ payload, title, document, account or history, or remove an object made by hand. 
 injection in the app's queries and from mistakes in them; it does not keep it from the process. What helps afterwards: a result can be worked out again (`validate` replays the words and puts a made-up verdict right), and `compilations.engine` says which engine it was. A separate
 compiler service that alone has the password would be stronger: the owner's decision.
 
+### Exports, oral defence, knowledge graph, leaving (M15A)
+
+Code: `export_routes.py`, `practice.py`, `practice_routes.py`, `account_routes.py`, `limits.py`, `compiler/{defence,render,doors}.ts`, migration `0004`. Paths after `/api/v1`. Tokens, exam credentials (403), the same 404, strict bodies and *key*
+as in M13. **Exams are M15B and are not in this.**
+
+| Method and path | Request | Answer |
+| --- | --- | --- |
+| `POST /documents/{id}/export` | `base_version`, `format` `docx pdf latex html markdown`, optional `appendix` (false) | the file (below) |
+| `GET /defence` | | `{available, reason, experimental: true, label, subjects, languages: ["en"], limits: {answer_characters}}` |
+| `POST /documents/{id}/defence` *key* | `base_version` | Session |
+| `GET /documents/{id}/defence` | | `{items: [Head and {question_count, answered_count}]}`, newest first |
+| `GET /defence/{sid}` | | Session |
+| `POST /defence/{sid}/answers` *key* | `question` (a `key`), `text` (1-5000, kept exactly), `language` | Session |
+| `DELETE /defence/{sid}` | | `{deleted}`: with its answers and what was kept from them |
+| `GET /me/knowledge/consent` | | Consent |
+| `POST /me/knowledge/consent` | yes: `granted: true`, `notice_version` (of the notice that was shown). No: `granted: false`, `delete` (true or false: ask) | Consent and `deleted` (`{nodes, edges, evidence}` or null) |
+| `GET /me/knowledge` | | Graph |
+| `POST /me/knowledge/nodes` *key* | `label` (1-120), optional `subject`, `note` (0-2000) | Graph and `id` |
+| `PATCH /me/knowledge/nodes/{nid}` | `base_version` (the node's) and one or more of `label note subject` | Graph |
+| `DELETE /me/knowledge/nodes/{nid}?base_version=N` | | `{deleted}`: with its edges and evidence |
+| `POST /me/knowledge/nodes/{nid}/merge` | `base_version`, `other` (a node's id), `other_version` | Graph: `other` is gone, its edges and evidence are the first one's; its label and note are not kept |
+| `POST /me/knowledge/edges` *key* | `from_node`, `to_node`, `kind` `related prerequisite same_as`, optional `note` (0-300), `document_id`, `object_id` | Graph and `id` |
+| `DELETE /me/knowledge/edges/{id}`, `DELETE /me/knowledge/evidence/{id}` | | `{deleted}` |
+| `POST /me/knowledge/evidence` *key* | `document_id`; `node_id` or `label` (and `subject`); and `object_id`, or `session_id` and `answer_id`, or neither | Graph and `id` |
+| `GET /me/knowledge/export` | | the Graph with whole `words`, as a JSON file |
+| `DELETE /me/knowledge` | | `{deleted: {nodes, edges, evidence}}` |
+| `GET /me/data?after=` | `after`: `next` of the part before | ZIP: `account.json`, `documents/{id}.json`, `about.json {made_at, complete, next, what}` |
+| `POST /me/close` | `base_version` (of `GET /me`), `confirm: "erase my account"`, `data_exported: true` | `{closed, kept: [text], sign_in: text}` |
+
+    Head     = {id, document_id, document_version, document_title, subject, experimental: true, created_at}
+    Session  = Head + {label, left_out: [{question, why}], questions: [{number, key, concept, level: "recall" or "explain", text, why, object_id}],
+                answers: [{id, question, text, language, created_at, feedback: {read, points: [{id, name, present: true, false or null, quotes: [text], hint: text or null}]}}]}
+    Consent  = {granted, notice_version, at, notice: {version, text}}
+    Graph    = {consent, meaning: {state: text}, nodes: [Node], edges: [{id, from, to, kind, note, document_id, object_id, added_at}]}
+    Node     = {id, label, subject, note, version, added_at, updated_at, state, counts: {encountered, explained, demonstrated}, evidence: [Evidence]}
+    Evidence = {id, node_id, kind, title, words, words_cut, verdict, document_id, document_title, object_id, session_id, answer_id, kept_at}
+
+**Errors** new here: 409 `consent_needed` (`notice_version`), 409 `stale_notice` (`notice`), 422 `defence_refused` with `reason` `no_rules no_questions compile_first` (`detail` to show, `left_out`), 422 `unparseable` (`object_ids`), `unsupported_glyphs`
+(`characters`), `unsafe_content`, 503 `export_unavailable` (`reason` `no_pandoc no_typst tool renderer_...`), 504 `export_timeout`, 500 `export_failed`, 503 `erasing_unavailable`, 429 `rate_limited` (`kind`, `retry_after`, header `Retry-After`), 422 `limit_reached`
+(`export_blocks export_bytes export_size compiler_input consents defence_sessions defence_answers graph_nodes graph_edges graph_evidence graph_labels graph_same_edge`). A browser can read `Content-Disposition`, `Retry-After` and `X-Content-SHA256`.
+
+**Exports.** Made while the request waits (50 s at worst: Pandoc 20, Typst 30; the text formats 10), four at once with `/v1/exports`, and **stored nowhere**: the tools' temporary directory is deleted before the answer is sent, so there is no link, no status, nothing to expire. A
+job would need the words in a table or on a disk, a second place to protect and to forget; it would be right if exports took minutes. A tool that is too slow is killed; a browser that goes away does not stop it.
+DOCX (Word equations) and PDF are the service of `/v1/exports`; LaTeX, HTML and Markdown are the renderers of `web/src/core/doc`, unchanged, in a Node process like the compiler's (`render.generated.mjs`). Objects in order, each followed by the
+word of its verdict and who said it; diagrams and graphs as text and tables (**no drawing is in the file**); then what was and was not checked; `appendix` adds the words exactly and the transformations. What is held, rejected or overtaken is counted
+and never shown. Wording that rules or an AI changed is marked where it is, with the student's own. An equation that cannot become a real one: DOCX and PDF refuse and name the object, the others show it as typed (`X-Scribe-Typed-Equations`). Characters
+that a file cannot hold become U+FFFD, and the file says how many. PDF limits as under "Exports" below. 1900 blocks, 20 MB.
+
+**Oral defence** (Experimental, practice only): **no score, no pass or fail, no verdict**, and no such field. Ten fixed questions in four subjects (`defence.ts`; the one of `oral.ts` is used as it is), each asked only when the engine's own nodes of *this* document raise it, and left out when what it is
+about is in conflict, open, unread, changed by hand or an AI's. Subjects without rules are refused, and so is a document that raises none. Feedback says which points of the rule were found, each with a quotation that the service checks to be in the answer, and which were not. It is patterns of English words: it misses right answers in other
+words and can be pleased by wrong ones; an answer in another language is `read: false`, with `present: null`. Not built: levels to choose, transfer questions, contradictions with earlier answers, misconceptions (blueprint 4.6).
+Points are not shown before there is an answer. Answers are stored as `scribe_compiler` with their feedback in one step; when the worker fails nothing is stored. An answer changes nothing in the document.
+
+**Knowledge graph.** Off until a yes to the notice, which is stored with its version and time; a no takes effect at once, in the database (a restrictive policy and a lock; what is there can still be seen, exported and deleted). `knowledge_graph_visible` of the preferences is a way of showing things, **not consent**. Nothing is collected: a node, an
+edge or a piece of evidence is there only because the student sent that one request. The kind of evidence, its words and verdict are set by the database from the source: `demonstrated` is an object that is **Verified** at that moment (nothing by an AI, no T3 or T4), `explained` an answer in which a point was found, `encountered` anything else. The state of a
+node: `null` without evidence; `demonstrated` needs such an object *and* evidence from another document or session; else `explained`, else `encountered`. **Never mastery**; `meaning` has the words to show. Different from blueprint 4.8: no "passed" question exists, so none counts; no decay, no ontology, no "uncertain" or "needs practice". Deleting a document or a session deletes
+what was kept from it. **Minors:** SCRIBE does not know anyone's age. See `docs/m12-plan.md` for what must be decided first.
+
+**While a sitting is open on this service** (as for the AI) sessions are not started, answered or shown, and the graph is not shown or changed: 403 `policy_forbidden`, for everyone, because a sitting has no account yet (M15B). Deleting, a no, and exporting one's graph or data always work.
+
+**Rate limits** (`limits.py`), a bucket per kind that fills evenly, per user and per address:
+
+| Kind | Per user | Per address | What |
+| --- | --- | --- | --- |
+| `sign_in` | | 20 a minute | development sign-in |
+| `edit`, `words` | 240, 60 a minute | 960, 240 | other writes; words |
+| `compile` | 40 a minute | 160 | compile, validate, edit by command, answer, polish, decide, start and answer a defence |
+| `export`, `ai` | 10, 5 a minute | 40, 20 | |
+| `practice` | 60 a minute | 240 | graph, deleting a session |
+| `data`, `close` | 6, 5 in ten minutes | 24, 20 | own data and graph export; closing |
+
+Reading, and saying no to the graph, are not limited. **In the memory of one process**, which is what this service is: a restart forgets, and a second process would allow everything once more (PostgreSQL would then have to hold them, under a role of its own, because a count per address belongs to no user). The address is the connection's; no
+header is believed, so behind a proxy all users share the limits per address. Failed tokens are not counted.
+
+**All of one's data.** Every table (a test compares with the schema), in parts of about 64 MB; documents that change meanwhile are each consistent, the whole is not one moment. Not in it: the sign-in service's record, backups.
+
+**Closing an account** is immediate and final: no waiting period. `scribe_eraser`, a fourth login role (off without `SCRIBE_ERASER_DATABASE_URL`), may set `deleted_at` on its transaction's user, and may delete rows only of an account that is closed: its restrictive policy says so, so a mistake in a query cannot erase an open one, and `scribe_app` can do neither.
+It deletes documents, graph, consents, keys and preferences; the rest goes by foreign keys. What another call was writing at that moment is either seen and deleted, or refused (`still_open`, a trigger that runs after the foreign key to the user has its lock). No `SECURITY DEFINER`. **Kept:** the id and the times of the account (the display name is removed), because without that row a token that is still valid would open a new account; a closed
+one answers 403. **Not done by it:** the sign-in service's own user, with the email. On Supabase that is `auth.users`, deleted in the dashboard or by its admin API with the service key, which this backend never has: whoever runs it must do that (and may then delete the kept row as the database's administrator). Backups and the database's logs keep what they hold until they expire. Nothing asks for
+the password again: whoever has the token can close the account.
+
 ### What holds one user's rows away from another
 
 1. **Tokens** (`tokens.py`, `jwks.py`): HS256 only with the secret, ES256 and RS256 (2048 bits or more) only with a key of the JWKS, chosen by key id and checked for type,
@@ -335,9 +420,9 @@ compiler service that alone has the password would be stronger: the owner's deci
 3. **Row level security**, enabled and forced, `USING` and `WITH CHECK`, on every table of the schema `scribe`; column grants (the app cannot change ids, owners, versions or times,
    or close an account; it may delete documents in the bin, objects, idempotency keys and versions out of the window; what the compiler writes it cannot write at all); a trigger that keeps ids fixed and counts versions. No `SECURITY DEFINER` function.
 4. **A catalog check** (`rls.gaps`), in the tests and in `/ready`, that reports a table without this, anything in the schema granted to anyone but the two roles, and any table outside it
-   that the app can reach. The same for `scribe_compiler`. New tables use `rls.owned_table` and, where the compiler needs them, `rls.compiler_table`.
+   that the app can reach. The same for `scribe_compiler` and `scribe_eraser`. New tables use `rls.owned_table` and, where the compiler needs them, `rls.compiler_table`.
 
-Schema: `users` (id = the token's `sub`, display name, times, version, `deleted_at`), `user_preferences` (one row per user), and from M13 `documents`, `document_words`, `objects`, `versions`, `idempotency_keys`, and from M14 `compilations`, `readings`. It is not in `public`, which Supabase's own API exposes.
+Schema: `users` (id = the token's `sub`, display name, times, version, `deleted_at`), `user_preferences` (one row per user), and from M13 `documents`, `document_words`, `objects`, `versions`, `idempotency_keys`, from M14 `compilations`, `readings`, and from M15A `defence_sessions`, `defence_answers`, `consents`, `graph_nodes`, `graph_edges`, `graph_evidence`. It is not in `public`, which Supabase's own API exposes.
 
 ### Limits
 
@@ -345,12 +430,12 @@ Schema: `users` (id = the token's `sub`, display name, times, version, `deleted_
   its pooler and its roles were never met: the roles and the pooler of the tests are a simulation, and the tokens are made by hand from the documented shape. (The project's public JWKS was looked at once, by hand: one ES256
   key; a test uses a made-up key of that shape.) `bootstrap` refuses to touch another machine; the roles there are made by `supabase/setup`.
 - Whoever can run arbitrary SQL as `scribe_app` can set `scribe.user_id` to anyone. RLS protects against a wrong or missing `WHERE`, not against SQL injection or a stolen password.
-- A token is good until it expires: sign-out and bans at the sign-in service are not seen before that. There is no rate limit.
-- `FORCE` holds `scribe_owner` too, so a data migration run by it changes **no rows, without an error**; it must lift and restore `FORCE` in its own transaction. Nobody but a superuser
-  (or a role with `BYPASSRLS`) can close an account, and there is no endpoint for it, nor for export or erasure of one's data.
+- A token is good until it expires: sign-out and bans at the sign-in service are not seen before that.
+- `FORCE` holds `scribe_owner` too, so a data migration run by it changes **no rows, without an error**; it must lift and restore `FORCE` in its own transaction. Only
+  `scribe_eraser` (and a superuser, or a role with `BYPASSRLS`) can close an account, and nobody can open one again.
 - Development sign-in: anyone who can reach the service is anyone they like, and tokens die with the process. Do not put it behind a proxy.
 - `rls.gaps` sees that a policy names the user, not that its condition is right.
-- The preferences hold what the settings page has. Analytics consent has no field yet.
+- The preferences hold what the settings page has. There is no analytics and no field for a consent to it.
 
 ### Tests
 
@@ -359,7 +444,7 @@ Schema: `users` (id = the token's `sub`, display name, times, version, `deleted_
 those tests end in errors, not skips. A computer that sleeps during the run can make tests fail. `test_api_v1_supabase.py` runs the setup script, the migrations, `rls.gaps`, the attack list and `hosted_check` on the simulation of Supabase's roles, with attempts by `anon`,
 `authenticated` and `service_role`. `SCRIBE_TEST_PG16_BIN` and `SCRIBE_TEST_PG18_BIN` point them at other binaries. The attack list is `tests/rls_attacks.py`: it runs directly and through HTTP with a token,
 on the privileges as migrated and with every privilege opened so that only the policies stand, and once more on databases broken on purpose, where it must fail; its part for `scribe_compiler` runs as that role, on the simulation and through the pooler too. `test_api_v1_documents.py` is the document API on one shared
-database, a new user per test. `test_api_v1_compiler.py` is the worker (parity with `golden.json`, kills, hostile words, made-up answers) and its API; without Node it is skipped, with the reason. The whole suite took 11 to 14 minutes here.
+database, a new user per test. `test_api_v1_compiler.py` is the worker (parity with `golden.json`, kills, hostile words, made-up answers) and its API; without Node it is skipped, with the reason. `test_api_v1_practice.py` is M15A: real DOCX, PDF and text files, hostile text, sessions, the graph, limits with a clock of their own, data and closing. The whole suite took 16 minutes here alone, 24 with other work on the machine.
 
 ## Claude parse path (optional)
 

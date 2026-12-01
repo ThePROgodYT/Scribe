@@ -18,7 +18,7 @@ from app.api_v1.db import Database, UnsafeRole
 from app.api_v1.routes import Api, current_user
 from app.errors import ProblemError
 from tests import pg
-from tests.rls_attacks import (A, ATTACKS, B, CHILDREN, COMPILER_ATTACKS, DELETED, GHOST, OPEN, SEED, TABLES, Lab, Refused, Unusable)
+from tests.rls_attacks import (A, ATTACKS, B, CHILDREN, COMPILER_ATTACKS, DELETED, ERASER_ATTACKS, GHOST, OPEN, SEED, TABLES, Lab, Refused, Unusable)
 from tests.tokens_kit import bearer, settings
 
 PROBE = ["create table scribe.probe (id uuid primary key default gen_random_uuid(), user_id uuid not null, body text, "
@@ -27,14 +27,14 @@ PROBE = ["create table scribe.probe (id uuid primary key default gen_random_uuid
          *rls.owned_table("probe", "user_id", select=True, insert="user_id, body", update="body, deleted_at", delete=True)]
 
 
-AGAIN = ["truncate " + ", ".join(TABLES) + " cascade", *SEED]
+AGAIN = ["truncate " + ", ".join(TABLES) + " cascade; " + "; ".join(SEED)]
 
 
 def seed(db: pg.Db, opened: bool) -> None:
     with psycopg.connect(db.owner_url, autocommit=True) as c:  # made by the owner role, as a migration would
         for s in PROBE:
             c.execute(s)
-    db.admin(*SEED, *(OPEN if opened else []), "analyze")
+    db.admin("; ".join(SEED), *(["; ".join(OPEN)] if opened else []), "analyze")  # one transaction: a commit for each would take longer than most tests
     if opened:
         db.admin(f'grant all on database "{db.name}" to scribe_app')
 
@@ -186,12 +186,20 @@ BROKEN = {
                                                                                  "soft_deleted", "leaky_function"])
        for t in (*CHILDREN, "scribe.idempotency_keys")},
     **{f"rls disabled on {t}": ([f"alter table {t} disable row level security"], ["read_others", "update_others", "delete_others", "leaky_function"])
-       for t in ("scribe.compilations", "scribe.readings")},
+       for t in ("scribe.compilations", "scribe.readings", "scribe.defence_sessions", "scribe.defence_answers", "scribe.consents", "scribe.graph_nodes",
+                 "scribe.graph_edges", "scribe.graph_evidence")},
     "history open": (["drop policy active_account on scribe.versions", "alter policy owner_select on scribe.versions using (true)"], ["read_others", "history_of_the_deleted"]),
     "children without a key": ([f"alter table {t} drop constraint {t.split('.')[1]}_user_id_fkey" for t in CHILDREN],
                                ["child_of_other", "move_child", "history_of_the_deleted"]),
     "an id for everyone": (["alter table scribe.documents add unique (id)"], ["the_same_id"]),
     "deleted from anywhere": (["drop policy only_from_bin on scribe.documents"], ["history_of_the_deleted"]),
+    "graph without keys": ([f"alter table scribe.{t} drop constraint {t}_{c}_fkey" for t, c in (
+        ("graph_edges", "user_id"), ("graph_edges", "to_node"), ("graph_edges", "document_id"), ("graph_evidence", "user_id"),
+        ("graph_evidence", "document_id"), ("graph_evidence", "answer_id"), ("graph_evidence", "session_id"))], ["graph_of_other"]),
+    "no consent needed": ([f"drop policy consented_insert on scribe.{t}" for t in ("graph_nodes", "graph_edges", "graph_evidence")], ["without_consent"]),
+    "anyone's consent": (["alter policy owner_select on scribe.consents using (true)", "drop policy active_account on scribe.consents",
+                          "create or replace function scribe.graph_on() returns boolean language sql stable return exists (select 1 from scribe.consents c where c.granted)"],
+                         ["without_consent"]),
     "bin of everyone": (["drop policy active_account on scribe.documents", "alter policy owner_select on scribe.documents using (true)",
                          "alter policy owner_delete on scribe.documents using (true)", "drop policy only_from_bin on scribe.documents"],
                         ["delete_others", "delete_by_cascade"]),
@@ -210,6 +218,11 @@ BROKEN_AS_MIGRATED = {
     "edits keep their verdict": (["alter table scribe.objects disable trigger guard"], ["forge_a_verdict"]),
     "history can be written": (["grant update on scribe.versions to scribe_app", "alter table scribe.versions disable trigger record"], ["forge_a_verdict"]),
     "history can be deleted": (["alter table scribe.versions disable trigger record"], ["forge_a_verdict"]),
+    "evidence says what it likes": (["grant insert (kind) on scribe.graph_evidence to scribe_app", "alter table scribe.graph_evidence disable trigger evidence"],
+                                    ["forge_the_practice"]),
+    "feedback can be written": (["grant update on scribe.defence_answers to scribe_app"], ["forge_the_practice"]),
+    "evidence is not asked for": ([*(f"alter table scribe.graph_evidence alter {c} set default 'demonstrated'" for c in ("kind", "title", "words")),
+                                   "alter table scribe.graph_evidence disable trigger evidence"], ["forge_the_practice"]),
     "words can be edited": (["grant update on scribe.document_words to scribe_app", "alter table scribe.document_words disable trigger record"], ["forge_a_verdict"]),
 }
 
@@ -547,13 +560,19 @@ def test_exact_privileges(db):
         "select table_name, privilege_type from information_schema.role_table_grants where grantee in ('scribe_app', 'PUBLIC') and table_schema = 'scribe'")}
     assert got == {("users", "SELECT"), ("user_preferences", "SELECT"), ("alembic_version", "SELECT"), ("documents", "SELECT"), ("documents", "DELETE"),
                    ("document_words", "SELECT"), ("objects", "SELECT"), ("objects", "DELETE"), ("versions", "SELECT"), ("versions", "DELETE"),
-                   ("idempotency_keys", "SELECT"), ("idempotency_keys", "DELETE"), ("compilations", "SELECT"), ("readings", "SELECT")}
+                   ("idempotency_keys", "SELECT"), ("idempotency_keys", "DELETE"), ("compilations", "SELECT"), ("readings", "SELECT"),
+                   ("defence_sessions", "SELECT"), ("defence_sessions", "DELETE"), ("defence_answers", "SELECT"), ("consents", "SELECT"),
+                   *((t, p) for t in ("graph_nodes", "graph_edges", "graph_evidence") for p in ("SELECT", "DELETE"))}
     cols = db.admin("select table_name, privilege_type, string_agg(column_name, ',' order by column_name) from information_schema.column_privileges "
                     "where grantee = 'scribe_app' and table_schema = 'scribe' and privilege_type <> 'SELECT' group by 1, 2 order by 1, 2")
     prefs = "appearance,density,high_contrast,input_language,interface_language,knowledge_graph_visible,larger_text,output_language,reduced_motion,semantic_lock,speech_rate,spoken_feedback"
-    assert cols == [("document_words", "INSERT", "about,document_id,given,kind,language,locked,text,user_id"),
+    assert cols == [("consents", "INSERT", "granted,notice,user_id,what"),
+                    ("document_words", "INSERT", "about,document_id,given,kind,language,locked,text,user_id"),
                     ("documents", "INSERT", "id,language,semantic_lock,subject,title,user_id,words_read"),
                     ("documents", "UPDATE", "deleted_at,favourite,language,semantic_lock,status,subject,title"),
+                    ("graph_edges", "INSERT", "document_id,from_node,id,kind,note,object_id,to_node,user_id"), ("graph_edges", "UPDATE", "from_node,to_node"),
+                    ("graph_evidence", "INSERT", "answer_id,document_id,id,node_id,object_id,session_id,user_id"), ("graph_evidence", "UPDATE", "node_id"),
+                    ("graph_nodes", "INSERT", "id,label,note,subject,user_id"), ("graph_nodes", "UPDATE", "label,note,subject"),
                     ("idempotency_keys", "INSERT", "document_id,key,object_id,request_hash,user_id"),
                     ("objects", "INSERT", "description,document_id,from_object,from_version,id,kind,payload,position,spoken_names,title,user_id"),
                     ("objects", "UPDATE", "description,payload,position,spoken_names,title"),
@@ -565,12 +584,15 @@ def test_exact_privileges(db):
 def test_exact_privileges_of_the_compiler(db):
     got = db.admin("select table_name, string_agg(privilege_type, ',' order by privilege_type) from information_schema.role_table_grants where grantee = 'scribe_compiler' "
                    "and table_schema = 'scribe' group by 1 order by 1")
-    assert got == [("alembic_version", "SELECT"), ("compilations", "SELECT"), ("document_words", "SELECT"), ("documents", "SELECT"), ("idempotency_keys", "DELETE,SELECT"),
+    assert got == [("alembic_version", "SELECT"), ("compilations", "SELECT"), ("defence_answers", "SELECT"), ("defence_sessions", "SELECT"),
+                   ("document_words", "SELECT"), ("documents", "SELECT"), ("idempotency_keys", "DELETE,SELECT"),
                    ("objects", "DELETE,SELECT"), ("readings", "SELECT"), ("versions", "DELETE,SELECT")]
     cols = db.admin("select table_name, privilege_type, string_agg(column_name, ',' order by column_name) from information_schema.column_privileges "
                     "where grantee = 'scribe_compiler' and table_schema = 'scribe' and (privilege_type <> 'SELECT' or table_name = 'users') group by 1, 2 order by 1, 2")
     made = "actor,air,checks"
     assert cols == [("compilations", "INSERT", "document_id,engine,result,state,user_id,words"), ("compilations", "UPDATE", "engine,result,state,words"),
+                    ("defence_answers", "INSERT", "engine,feedback,id,language,question,session_id,text,user_id"),
+                    ("defence_sessions", "INSERT", "document_id,document_version,engine,id,left_out,questions,subject,user_id"),
                     ("document_words", "INSERT", "about,document_id,given,kind,language,text,user_id"), ("documents", "UPDATE", "words_read"),
                     ("idempotency_keys", "INSERT", "document_id,key,object_id,request_hash,user_id"),
                     ("objects", "INSERT", f"{made},description,document_id,id,kind,payload,position,source,spoken_names,title,transform,user_id,validation_state,verdict"),
@@ -618,6 +640,53 @@ def test_the_attacks_on_the_compiler_role_bite(db, name):
         d.close()
 
 
+@pytest.mark.parametrize("attack", ERASER_ATTACKS, ids=lambda f: f.__name__)
+def test_the_eraser_role(db, attack):
+    seed(db, False)
+    d = Database(db.eraser_url, pool_size=1, role="scribe_eraser")
+    try:
+        attack(Lab(db.admin, direct(d), False))
+    finally:
+        d.close()
+
+
+ERASER_BROKEN = {
+    "open accounts": (["drop policy eraser_closed on scribe.documents"], "eraser_and_the_open"),
+    "anyone's rows": (["drop policy eraser_closed on scribe.consents", "alter policy eraser_select on scribe.consents using (true)",
+                       "alter policy eraser_delete on scribe.consents using (true)"], "eraser_and_the_open"),
+    "closes anyone": (["alter policy eraser_select on scribe.users using (true)", "alter policy eraser_close on scribe.users using (true) with check (true)"], "eraser_and_the_open"),
+    "opens again": (["alter policy eraser_close on scribe.users using (id = scribe.current_user_id()) with check (id = scribe.current_user_id())"],
+                    "eraser_closes_and_erases_its_own"),
+    "reads": (["grant select on scribe.documents to scribe_eraser"], "eraser_and_the_open"),
+}
+
+
+@pytest.mark.parametrize("name", ERASER_BROKEN)
+def test_the_attacks_on_the_eraser_bite(db, name):
+    statements, attack = ERASER_BROKEN[name]
+    seed(db, False)
+    db.admin(*statements)
+    d = Database(db.eraser_url, pool_size=1)
+    try:
+        with pytest.raises(AssertionError):
+            next(a for a in ERASER_ATTACKS if a.__name__ == attack)(Lab(db.admin, direct(d), False))
+    finally:
+        d.close()
+
+
+def test_exact_privileges_of_the_eraser(db):
+    got = db.admin("select table_name, string_agg(privilege_type, ',' order by privilege_type) from information_schema.role_table_grants where grantee = 'scribe_eraser' "
+                   "and table_schema = 'scribe' group by 1 order by 1")
+    erases = ("consents", "documents", "graph_nodes", "idempotency_keys", "user_preferences")
+    assert got == [("alembic_version", "SELECT"), *((t, "DELETE") for t in erases)]
+    cols = db.admin("select table_name, privilege_type, string_agg(column_name, ',' order by column_name) from information_schema.column_privileges "
+                    "where grantee = 'scribe_eraser' and table_schema = 'scribe' and table_name <> 'alembic_version' group by 1, 2 order by 1, 2")
+    assert cols == [*((t, "SELECT", "user_id") for t in erases), ("users", "SELECT", "deleted_at,id,version"), ("users", "UPDATE", "deleted_at,display_name")]
+    assert db.admin("select rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication, rolinherit, rolcanlogin from pg_roles where rolname = 'scribe_eraser'") == \
+        [(False,) * 6 + (True,)]
+    assert db.admin("select count(*) from pg_auth_members m join pg_roles r on r.oid in (m.roleid, m.member) where r.rolname = 'scribe_eraser'") == [(0,)]
+
+
 def test_the_compiler_connection_must_be_that_role_and_no_other(db):
     for url in (db.app_url, db.owner_url, db.admin_url):
         d = Database(url, pool_size=1, role="scribe_compiler")
@@ -631,6 +700,12 @@ def test_the_compiler_connection_must_be_that_role_and_no_other(db):
     ("grant insert (words_used) on scribe.versions to scribe_app", "scribe_app can write words_used", None),
     ("grant update (result) on scribe.compilations to scribe_app", "scribe_app can write result", None),
     ("grant scribe_compiler to scribe_app", "scribe_app can act as scribe_compiler", "revoke scribe_compiler from scribe_app"),
+    ("grant scribe_eraser to scribe_app", "scribe_app can act as scribe_eraser", "revoke scribe_eraser from scribe_app"),
+    ("drop policy eraser_closed on scribe.documents", "no eraser_closed policy", None),
+    ("grant select on scribe.objects to scribe_eraser", "scribe.objects: no policy", None),
+    ("alter policy eraser_delete on scribe.documents using (true)", "does not name the user", None),
+    ("grant update (kind) on scribe.graph_evidence to scribe_app", "scribe_app can write kind", None),
+    ("grant insert (feedback) on scribe.defence_answers to scribe_app", "scribe_app can write feedback", None),
     ("drop policy compiler_active on scribe.objects", "no compiler_active policy", None),
     ("alter policy compiler_select on scribe.objects using (true)", "does not name the user", None),
     ("grant truncate on scribe.objects to scribe_compiler", "scribe_compiler has TRUNCATE", None),
@@ -674,7 +749,8 @@ def test_every_table_is_protected(db):
     with psycopg.connect(db.admin_url) as c:
         assert rls.gaps(c) == []
         assert {r[0] for r in c.execute("select relname from pg_class c join pg_namespace n on n.oid = relnamespace where nspname = 'scribe' and relkind in ('r','p')")} \
-            == {"users", "user_preferences", "alembic_version", "documents", "document_words", "objects", "versions", "idempotency_keys", "compilations", "readings"}
+            == {"users", "user_preferences", "alembic_version", "documents", "document_words", "objects", "versions", "idempotency_keys", "compilations", "readings",
+                "defence_sessions", "defence_answers", "consents", "graph_nodes", "graph_edges", "graph_evidence"}
 
 
 T = "create table scribe.future (id uuid primary key, user_id uuid)"

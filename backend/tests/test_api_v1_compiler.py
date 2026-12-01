@@ -61,7 +61,7 @@ def test_the_bundle_is_made_of_the_sources_that_are_here():
         assert hashlib.sha256(lines(HOME / f).encode()).hexdigest() == MANIFEST[want]
     core = {f for f in MANIFEST["sources"] if f.startswith("web/src/")}
     assert {"web/src/core/engine.ts", "web/src/core/math/cas.ts", "web/src/demos/physics.ts", "web/src/demos/writing.ts"} <= core and len(core) > 35
-    assert {f for f in MANIFEST["sources"] if not f.startswith("web/src/")} == {f"backend/compiler/{x}.ts" for x in ("entry", "nodes", "objects", "replay")}  # nothing is forked
+    assert {f for f in MANIFEST["sources"] if not f.startswith("web/src/")} == {f"backend/compiler/{x}.ts" for x in ("defence", "doors", "entry", "nodes", "objects", "replay")}  # nothing is forked
 
 
 @pytest.mark.skipif(not (ROOT / "web" / "node_modules" / "rolldown").is_dir(), reason="web/node_modules is not installed")

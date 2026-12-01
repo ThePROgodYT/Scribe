@@ -139,11 +139,12 @@ def wrong_major(data: Path, major: str) -> str | None:
 
 def env_help(env: Path, saved: Path, port: int) -> str:
     """What to add to a backend/.env that is already there. Names and places, no password; the file is not read."""
-    return f"""{env} exists and was left alone, unread. To use this database it needs these three lines (and no others of the same name):
+    return f"""{env} exists and was left alone, unread. To use this database it needs these four lines (and no others of the same name):
   SCRIBE_DATABASE_URL=postgresql://scribe_app:PASSWORD@127.0.0.1:{port}/scribe
   SCRIBE_MIGRATION_DATABASE_URL=postgresql://scribe_owner:PASSWORD@127.0.0.1:{port}/scribe
   SCRIBE_COMPILER_DATABASE_URL=postgresql://scribe_compiler:PASSWORD@127.0.0.1:{port}/scribe
-The passwords are in {saved}: the second line is scribe_owner's, the third scribe_app's. scribe_compiler's is in {saved.with_name("compiler-password")}.
+  SCRIBE_ERASER_DATABASE_URL=postgresql://scribe_eraser:PASSWORD@127.0.0.1:{port}/scribe
+The passwords are in {saved}: the second line is scribe_owner's, the third scribe_app's. scribe_compiler's is in {saved.with_name("compiler-password")}, scribe_eraser's in {saved.with_name("eraser-password")}.
 For the development sign-in (anyone can sign in as anyone) also
   SCRIBE_ENV=development
   SCRIBE_DEV_AUTH=1
@@ -169,10 +170,12 @@ def main() -> int:
     if not saved.exists():
         saved.write_text("\n".join(secrets.token_hex(16) for _ in range(3)), encoding="ascii")
     admin, owner, app = saved.read_text(encoding="ascii").split()
-    third = home / "compiler-password"  # made later than the others, so in a file of its own
-    if not third.exists():
-        third.write_text(secrets.token_hex(16), encoding="ascii")
-    compiler = third.read_text(encoding="ascii").strip()
+    later = []
+    for name in ("compiler-password", "eraser-password"):  # made later than the others, so in files of their own
+        if not (home / name).exists():
+            (home / name).write_text(secrets.token_hex(16), encoding="ascii")
+        later.append((home / name).read_text(encoding="ascii").strip())
+    compiler, eraser = later
     c = Cluster(bin_dir, home / "data", admin, int(os.environ.get("SCRIBE_LOCAL_PG_PORT", "54330")))
     if not (c.data / "PG_VERSION").exists():
         c.init()
@@ -180,13 +183,14 @@ def main() -> int:
     try:
         app_url, owner_url = c.url("scribe", "scribe_app", app), c.url("scribe", "scribe_owner", owner)
         compiler_url = c.url("scribe", "scribe_compiler", compiler)
-        bootstrap.bootstrap(c.url(), owner_url, app_url, compiler_url)
+        eraser_url = c.url("scribe", "scribe_eraser", eraser)
+        bootstrap.bootstrap(c.url(), owner_url, app_url, compiler_url, eraser_url)
         migrate.upgrade(owner_url)
         env = BACKEND / ".env"
         if env.exists():
             print(env_help(env, saved, c.port))
         else:
-            env.write_text(f"SCRIBE_DATABASE_URL={app_url}\nSCRIBE_MIGRATION_DATABASE_URL={owner_url}\nSCRIBE_COMPILER_DATABASE_URL={compiler_url}\n"
+            env.write_text(f"SCRIBE_DATABASE_URL={app_url}\nSCRIBE_MIGRATION_DATABASE_URL={owner_url}\nSCRIBE_COMPILER_DATABASE_URL={compiler_url}\nSCRIBE_ERASER_DATABASE_URL={eraser_url}\n"
                            "# Development sign-in (anyone can sign in as anyone). Remove the # on both lines to turn it on.\n"
                            "# SCRIBE_ENV=development\n# SCRIBE_DEV_AUTH=1\n", encoding="utf-8")
             print(f"Wrote {env} (git-ignored).")

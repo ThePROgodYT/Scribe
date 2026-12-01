@@ -98,7 +98,7 @@ class Database:
                           {"t": self._timeout})
                 yield s
         except UnsafeRole:
-            log.error("SCRIBE_DATABASE_URL or SCRIBE_COMPILER_DATABASE_URL: this role could get around row security (superuser, BYPASSRLS, owner, or member of another role). Refused.")
+            log.error("SCRIBE_DATABASE_URL, SCRIBE_COMPILER_DATABASE_URL or SCRIBE_ERASER_DATABASE_URL: this role could get around row security (superuser, BYPASSRLS, owner, or member of another role). Refused.")
             raise not_configured("database_role") from None
         except exc.TimeoutError:
             raise ApiError("busy", "Too many requests at once; retry shortly.") from None

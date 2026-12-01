@@ -5,12 +5,7 @@ containing student input.
 """
 from __future__ import annotations
 
-import hashlib
 import json
-import re
-import threading
-import unicodedata
-from urllib.parse import quote
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -19,12 +14,15 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import tools
 from .api_v1.cors import RoutedCORS
+from .api_v1.account_routes import router as account_router
 from .api_v1.compile_routes import router as compile_router
 from .api_v1.document_routes import router as documents_router
+from .api_v1.export_routes import router as export_router
+from .api_v1.practice_routes import router as practice_router
 from .api_v1.routes import router as api_v1_router
 from .config import LIMITS, cors_origins
 from .errors import ProblemError
-from .export import export
+from .export import download_headers, export, slots as _slots
 from .models import ExportRequest
 from .parse.api import router as parse_router
 from .trust.api import router as trust_router
@@ -155,15 +153,6 @@ async def _unexpected(request: Request, e: Exception):
     return problem(500, "export_failed", "Export failed", "Unexpected error while exporting.")
 
 
-_slots = threading.BoundedSemaphore(LIMITS.max_concurrent)
-
-
-def _filename(title: str, ext: str) -> tuple[str, str]:
-    ascii_ = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode()
-    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", ascii_).strip("-._")[:60] or "document"
-    return f"{slug}.{ext}", f"{quote(title[:80].strip() or 'document')}.{ext}"
-
-
 @app.get("/v1/health")
 def health():
     pandoc_version, api = tools.pandoc_info()
@@ -176,6 +165,9 @@ app.include_router(parse_router)
 app.include_router(api_v1_router)
 app.include_router(documents_router)
 app.include_router(compile_router)
+app.include_router(export_router)
+app.include_router(practice_router)
+app.include_router(account_router)
 
 
 @app.post("/v1/exports")
@@ -186,13 +178,4 @@ def create_export(req: ExportRequest):
         res = export(req.doc, req.format)
     finally:
         _slots.release()
-    plain, utf8 = _filename(req.doc.title, res.ext)
-    return Response(
-        res.data, media_type=res.content_type,
-        headers={
-            "Content-Disposition": f'attachment; filename="{plain}"; filename*=UTF-8\'\'{utf8}',
-            "X-Content-SHA256": hashlib.sha256(res.data).hexdigest(),
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-        },
-    )
+    return Response(res.data, media_type=res.content_type, headers=download_headers(req.doc.title, res))

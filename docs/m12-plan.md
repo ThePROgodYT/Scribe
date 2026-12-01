@@ -69,7 +69,7 @@ inspect first; this file is that audit. Nothing below is built unless it says so
 | M12 | Postgres schema, Alembic, RLS, auth, users, preferences | core-architect | RLS attack tests pass on real Postgres |
 | M13 | Documents, versions, objects API; API client; sign-in; dashboard, library, settings connected | core-architect, then demo-builder | Create, edit, reload and find it again in a browser |
 | M14 | Compiler worker, object editing, Semantic Lock, ambiguity, validation, provenance; create workspace connected | core-architect | Every seeded example compiles and checks; unread words kept (backend: built) |
-| M15 | Oral defence, knowledge graph, exam, exports, voice; pages connected | core-architect (exam), demo-builder | Mode separation tests; a real DOCX and PDF downloaded |
+| M15 | Oral defence, knowledge graph, exam, exports, voice; pages connected (A, backend without exams: built) | core-architect (exam), demo-builder | Mode separation tests; a real DOCX and PDF downloaded |
 | M16 | Guided demo (after M15) | demo-builder | Keyboard, screen-reader structure, reduced motion, backend stopped |
 | M17 | Accessibility audit, full run, deployment docs, status table | demo-builder, test-runner | Prompt Part 20 checked item by item |
 
@@ -79,7 +79,7 @@ by the tests: the attack list directly and through HTTP, with and without privil
 `devtools.hosted_check` ran against a *simulation* of Supabase's roles and defaults on local 16.15, with a stand-in pooler. **PostgreSQL 18 is unverified:** in the last run where it started, every one of its tests
 passed but one, which lost its connection while the computer slept; since 18:55 that day Windows Smart App Control blocks the 18.6 `initdb.exe` (an unsigned file). Its tests now run only with `SCRIBE_TEST_PG18=1`, and then
 end in errors here; a run without it says that 18 was not tested. **Not tested: Supabase (real roles, pooler, tokens; its public JWKS was looked at once), PostgreSQL 17, Linux, and
-any browser** (no frontend wiring in M12). Left for later: accounts closing, erasure and export; analytics consent; `/api/v1` knows nothing of a running exam yet, which M13 and M15 must
+any browser** (no frontend wiring in M12). Left for later: accounts closing, erasure and export (M15A); analytics consent; `/api/v1` knows nothing of a running exam yet, which M13 and M15 must
 settle before documents can be opened there.
 
 **M13, backend, is built** (2026-11-30; `documents.py`, `document_routes.py`, `payloads.py`, migration `0002`; contract in `backend/README.md`): documents, original words, objects, history, bin, idempotent creates. Tested on PostgreSQL 16.15
@@ -102,6 +102,14 @@ settled: a login role `scribe_compiler` (no membership), versions made in the sa
 words into a new object, which the database cannot.
 
 **M14 must resolve:** `backend/.env` is read by `/api/v1` only; `/v1/parse` reads `ANTHROPIC_API_KEY` from the environment only, so a key put in `backend/.env` is not seen yet.
+
+**M15A, backend, is built** (2026-12-01; contract in `backend/README.md`, "Exports, oral defence, knowledge graph, leaving"; migration `0004`, `supabase/setup/003`): exports of stored documents, oral defence, the knowledge graph, rate limits, one's own data, closing an account. Exams are
+**M15B** and not in it. Tested on PostgreSQL 16.15, Node 24.15, Pandoc and Typst on Windows only; **PostgreSQL 17 and 18, Supabase, Linux, and any browser: not tested.** The `/ai` route now answers the same 404 as the others before anything else. Left for later: drawings in exports, levels and
+transfer questions, decay of evidence, limits shared by several processes, deleting the sign-in service's user. M15B must still do what is written above, and should replace the refusal of oral defence and graph for *everyone* while any sitting is open by one for the account that sits.
+
+**Minors, to be decided by the owner with counsel before anyone under 18 uses the knowledge graph** (blueprint section 16): SCRIBE stores no age, so it cannot tell. The graph is off for everyone until a yes, holds only what was asked to be kept, profiles nothing and is shown to nobody; whether that is "behavioural
+monitoring" of a child (DPDP section 9) is not ours to say. Needed first: (1) how an age or an institution's word for it is learned, and what is kept of that; (2) verifiable consent of a parent, or of a lawful guardian (rule 11), where it is stored and how it is withdrawn, since the consent in `consents` is the account holder's own; (3) whether the same holds for oral-defence
+answers, which are stored too, and for documents; (4) whether the graph must be refused, not just off, for an account that is or may be a minor's; (5) how long any of it, the consent record and the kept id of a closed account may be held. Until then: do not offer it to minors. A database role or a policy can enforce (4) the way it enforces consent now.
 
 M16 (the guided demo) comes after the app works (M12-M15): the owner's choice.
 

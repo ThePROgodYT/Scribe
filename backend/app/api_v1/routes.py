@@ -18,6 +18,7 @@ from .compiler import Compiler, unavailable
 from .db import Database, UnsafeRole
 from .devauth import DevSignIn
 from .errors import ApiError, not_configured, unauthenticated
+from .limits import Limiter
 from .models import SPEECH_RATES
 from .payloads import _whole, one_line
 from .settings import Settings, SettingsError
@@ -40,10 +41,14 @@ class Api:
     """What the endpoints need, made once per process. Without a database, or with bad settings, it only refuses."""
 
     def __init__(self, settings: Settings | None, problem: str | None = None, pool_size: int = 5,
-                 jwks_fetch: Callable[[str], bytes] = jwks.fetch, provider: ai.Provider | None = None, compiler: Compiler | None = None):
-        """provider and compiler: only tests pass their own. No setting can choose another provider than the real one."""
+                 jwks_fetch: Callable[[str], bytes] = jwks.fetch, provider: ai.Provider | None = None, compiler: Compiler | None = None, renderer: Compiler | None = None,
+                 limiter: Limiter | None = None):
+        """provider, compiler and renderer: only tests pass their own. No setting can choose another provider than the real one. limiter: none is
+        for tests only; from_env, which the service uses, always has one."""
         self.problem = problem or (None if settings and settings.database_url else "database")
-        self.dev = self.verifier = self._db = self._compiler_db = None
+        self.dev = self.verifier = self._db = self._compiler_db = self._eraser_db = None
+        self.limiter = limiter
+        self.renderer = renderer or Compiler(bundle="render", max_input=8 * 1024 * 1024, max_output=20 * 1024 * 1024)
         self.compiler = compiler or Compiler()
         self.provider = provider or (ai.Claude(settings.ai_key) if settings and settings.ai_key else None)
         if not settings or self.problem:
@@ -51,6 +56,8 @@ class Api:
         self._db = Database(settings.database_url, pool_size=pool_size)
         if settings.compiler_url:
             self._compiler_db = Database(settings.compiler_url, pool_size=max(2, pool_size // 2), role=rls.COMPILER)
+        if settings.eraser_url:
+            self._eraser_db = Database(settings.eraser_url, pool_size=1, statement_timeout_ms=60_000, role=rls.ERASER)
         if settings.dev_auth:
             self.dev = DevSignIn(settings.jwt_audience)
             self.verifier = self.dev.verifier
@@ -62,10 +69,10 @@ class Api:
     @classmethod
     def from_env(cls) -> Api:
         try:
-            return cls(Settings.load())
+            return cls(Settings.load(), limiter=Limiter())
         except SettingsError as e:  # names a variable, never a value
             log.error("/api/v1 is off: %s", e)
-            return cls(None, "settings")
+            return cls(None, "settings", limiter=Limiter())
 
     @property
     def db(self) -> Database:
@@ -83,9 +90,17 @@ class Api:
     def compiler_problem(self) -> str | None:
         return "not_configured" if self._compiler_db is None else self.compiler.problem()
 
+    @property
+    def eraser_db(self) -> Database:
+        self.db
+        if self._eraser_db is None:
+            raise ApiError("erasing_unavailable", "An account cannot be closed and erased on this server. Nothing was changed.", reason="not_configured")
+        return self._eraser_db
+
     def close(self) -> None:
         self.compiler.close()
-        for d in (self._db, self._compiler_db):
+        self.renderer.close()
+        for d in (self._db, self._compiler_db, self._eraser_db):
             if d is not None:
                 d.close()
 
@@ -178,13 +193,24 @@ The = Annotated[Api, Depends(get_api)]
 Body = Annotated[Any, Depends(body)]
 
 
+def rate(request: Request, api: The, who: Who) -> None:
+    """Too many calls of one kind by one user, or from one address: 429. Reading is not counted, but for what is made anew each time."""
+    if api.limiter:
+        api.limiter.check(request.method, request.scope["route"].path, str(who.user_id), request.client and request.client.host)
+
+
+def rate_of_sign_in(request: Request, api: The) -> None:
+    if api.limiter:
+        api.limiter.check("POST", request.scope["route"].path, None, request.client and request.client.host)
+
+
 @router.get("/me")
 def get_me(api: The, who: Who) -> Json:
     with api.db.user_session(who.user_id) as s:
         return Json(accounts.get_user(s, who))
 
 
-@router.patch("/me")
+@router.patch("/me", dependencies=[Depends(rate)])
 def patch_me(api: The, who: Who, data: Body) -> Json:
     p = read(UserPatch, data)
     with api.db.user_session(who.user_id) as s:
@@ -197,14 +223,14 @@ def get_preferences(api: The, who: Who) -> Json:
         return Json(accounts.get_preferences(s, who))
 
 
-@router.patch("/me/preferences")
+@router.patch("/me/preferences", dependencies=[Depends(rate)])
 def patch_preferences(api: The, who: Who, data: Body) -> Json:
     p = read(PreferencesPatch, data)
     with api.db.user_session(who.user_id) as s:
         return Json(accounts.change_preferences(s, who, p.base_version, p.changes()))
 
 
-@router.post("/auth/dev/sign-in")
+@router.post("/auth/dev/sign-in", dependencies=[Depends(rate_of_sign_in)])
 def dev_sign_in(api: The, data: Body) -> Json:
     if api.problem == "settings":
         raise not_configured("settings")

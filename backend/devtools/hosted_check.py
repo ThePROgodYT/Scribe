@@ -2,7 +2,7 @@
 
     SCRIBE_HOSTED_CHECK=1 python -m devtools.hosted_check
 
-It signs in as the roles of backend/.env, scribe_app and scribe_owner (and scribe_compiler, when its URL is there), and as nobody else: no superuser, no new database, no
+It signs in as the roles of backend/.env, scribe_app and scribe_owner (and scribe_compiler and scribe_eraser, when their URLs are there), and as nobody else: no superuser, no new database, no
 service of the host. It refuses to run when any table of the schema scribe holds a row, or is not in the attack list. It makes three
 random users, with documents of theirs in the real tables, and one table, scribe.hosted_check_<random>, protected like any other;
 it removes them at the end. It prints no URL, password, token or
@@ -84,8 +84,8 @@ class Owner:
                                        "and relname <> 'alembic_version' order by 1")]
 
     def _force(self, word: str, tables: list[str]) -> None:
-        for t in tables:
-            self._c.execute(pgsql.SQL("alter table scribe.{} " + word + " force row level security").format(pgsql.Identifier(t)))
+        if tables:  # in one go: there may be an ocean in between
+            self._c.execute(pgsql.SQL("; ").join(pgsql.SQL("alter table scribe.{} " + word + " force row level security").format(pgsql.Identifier(t)) for t in tables))
 
     def truth(self, sql: str) -> list[tuple]:
         tables = [t for t in self.tables() if re.search(rf"\b{t}\b", sql)]  # the others are not read
@@ -213,13 +213,13 @@ class Check:
         for who, rows in (("scribe_app", app.execute("select current_user::text, session_user::text").fetchall()),
                           ("scribe_owner", owner.ask("select current_user::text, session_user::text"))):
             self.report(rows == [(who, who)], f"the connection is {who}, whatever name the pooler was given")
-        bad = owner.ask("select rolname::text from pg_catalog.pg_roles where rolname in ('scribe_app', 'scribe_owner', 'scribe_compiler') and (rolsuper or rolbypassrls "
+        bad = owner.ask("select rolname::text from pg_catalog.pg_roles where rolname in ('scribe_app', 'scribe_owner', 'scribe_compiler', 'scribe_eraser') and (rolsuper or rolbypassrls "
                         "or rolcreaterole or rolcreatedb or rolreplication or rolinherit or not rolcanlogin)")
         self.report(not bad, "neither role is a superuser, bypasses row security, replicates, inherits, or makes roles or databases")
         self.report(not owner.ask("select 1 from pg_catalog.pg_auth_members m join pg_catalog.pg_roles r on r.oid = m.member "
-                                  "where r.rolname in ('scribe_app', 'scribe_owner', 'scribe_compiler')"), "neither role is a member of any role")
+                                  "where r.rolname in ('scribe_app', 'scribe_owner', 'scribe_compiler', 'scribe_eraser')"), "neither role is a member of any role")
         members = owner.ask("select distinct u.rolname::text from pg_catalog.pg_auth_members m join pg_catalog.pg_roles r on r.oid = m.roleid "
-                            "join pg_catalog.pg_roles u on u.oid = m.member where r.rolname in ('scribe_app', 'scribe_owner', 'scribe_compiler') "
+                            "join pg_catalog.pg_roles u on u.oid = m.member where r.rolname in ('scribe_app', 'scribe_owner', 'scribe_compiler', 'scribe_eraser') "
                             "and not u.rolsuper order by 1")
         self.report({m[0] for m in members} <= {"postgres"}, "nobody but postgres is a member of them", ", ".join(m[0] for m in members))
         app.rollback()
@@ -232,19 +232,20 @@ class Check:
         finally:
             d.close()
 
-        if not self.s.compiler_url:
-            self.note("no SCRIBE_COMPILER_DATABASE_URL: scribe_compiler was NOT checked beyond the catalog, and the compiler is off")
-            return
-        d = Database(self.s.compiler_url, pool_size=1, role=rls.COMPILER)
-        try:
-            d.check_role()
-            self.report(True, "the service accepts scribe_compiler, and it is no other role")
-        except UnsafeRole:
-            self.report(False, "the service refuses scribe_compiler as unsafe, or it is another role")
-        except (psycopg.Error, exc.SQLAlchemyError) as e:
-            self.report(False, "scribe_compiler cannot connect", _why(e))
-        finally:
-            d.close()
+        for role, url, off in ((rls.COMPILER, self.s.compiler_url, "the compiler is"), (rls.ERASER, self.s.eraser_url, "erasing an account is")):
+            if not url:
+                self.note(f"no {role.upper()}_DATABASE_URL: {role} was NOT checked beyond the catalog, and {off} off")
+                continue
+            d = Database(url, pool_size=1, role=role)
+            try:
+                d.check_role()
+                self.report(True, f"the service accepts {role}, and it is no other role")
+            except UnsafeRole:
+                self.report(False, f"the service refuses {role} as unsafe, or it is another role")
+            except (psycopg.Error, exc.SQLAlchemyError) as e:
+                self.report(False, f"{role} cannot connect", _why(e))
+            finally:
+                d.close()
 
     def _schema(self, owner: Owner, app: psycopg.Connection) -> None:
         if not owner.ask("select 1 where to_regclass('scribe.alembic_version') is not null"):
@@ -317,6 +318,9 @@ class Check:
             for attack in attacks.COMPILER_ATTACKS if self.s.compiler_url else ():
                 self._seed(owner)
                 self._attack(owner, attack, self.s.compiler_url)
+            for attack in attacks.ERASER_ATTACKS if self.s.eraser_url else ():
+                self._seed(owner)
+                self._attack(owner, attack, self.s.eraser_url)
             self._seed(owner)
             self._leaks()
         finally:
@@ -325,7 +329,7 @@ class Check:
     def _seed(self, owner: Owner) -> None:
         n = self.names
         owner.write(f'delete from scribe."{n.table}"', f"delete from scribe.user_preferences where user_id in ({n.made()})",
-                    f"delete from scribe.users where id in ({n.made()})", *(n.sql(x) for x in attacks.SEED))
+                    f"delete from scribe.users where id in ({n.made()})", n.sql("; ".join(attacks.SEED)))
 
     def _attack(self, owner: Owner, attack: Callable[[attacks.Lab], None], url: str | None = None) -> None:
         n, d = self.names, Database(url or self.s.database_url, pool_size=1, pool_timeout=30, statement_timeout_ms=30_000)

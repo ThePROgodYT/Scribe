@@ -1,9 +1,11 @@
 {
- "source_hash": "10cb73a093e0349cebcb3bdb5e2c8283d8b4bd951e5e1d565ab6dc8c9cbcbe1e",
- "bundle_sha256": "322c75c36399cc072807e608d7c6149236d45c063eec7fd91fcffcfc0767d31c",
+ "source_hash": "528c6d6caed6deefed679583f2d89998f79667abbd2d57653d487b7283203cfd",
+ "bundle_sha256": "8ee468e7b69714468b33ee38625603082fe08a476625994693e926b0727f6614",
  "golden_source_hash": "ab511d82f879cf47622cccee1adf019a98098856e68ed0d2d2e8be760cce5fa9",
  "golden_sha256": "ed1be57470ff6551cc270c27584c0a5b62afe09073c2cd00a9d858a42cb54586",
  "sources": [
+  "backend/compiler/defence.ts",
+  "backend/compiler/doors.ts",
   "backend/compiler/entry.ts",
   "backend/compiler/nodes.ts",
   "backend/compiler/objects.ts",
@@ -101,5 +103,17 @@
   "web/src/demos/writingPolish.ts",
   "web/src/demos/writingTypes.ts",
   "web/src/ui/demos.ts"
+ ],
+ "render_source_hash": "6002cddd97e1844e1dc0a81669a1019d18d8fac6b2b76e6480ba7972080edbb6",
+ "render_sha256": "c8f4b31183336c9e18d6cb3aa13d094b186af002f4d73eb789c6a5c10f67b553",
+ "render_sources": [
+  "backend/compiler/doors.ts",
+  "backend/compiler/render.ts",
+  "web/node_modules/katex/dist/katex.mjs",
+  "web/src/core/doc/html.ts",
+  "web/src/core/doc/index.ts",
+  "web/src/core/doc/latex.ts",
+  "web/src/core/doc/markdown.ts",
+  "web/src/core/doc/safe.ts"
  ]
 }

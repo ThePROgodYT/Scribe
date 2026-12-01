@@ -22,9 +22,9 @@ from .document_routes import Based, Key, _query, mine
 from .documents import Documents, not_found, path_id
 from .errors import ApiError
 from .payloads import exact_text, invalid
-from .routes import Body, The, Who, no_exam_credentials, read
+from .routes import Body, The, Who, no_exam_credentials, rate, read
 
-router = APIRouter(prefix="/api/v1", dependencies=[Depends(no_exam_credentials)])
+router = APIRouter(prefix="/api/v1", dependencies=[Depends(no_exam_credentials), Depends(rate)])
 
 Command = exact_text(1000, 1)
 
@@ -231,6 +231,10 @@ def _decide_reading(c: Compiled, it: compiled.Seen, api: Any, who: Any, tid: str
 def ask_ai(doc: str, obj: str, api: The, who: Who, data: Body, key: Key, svc: Annotated[Service, Depends(service)]) -> Json:
     """Sends the unread words of one object to the provider. The readings that come back are held."""
     p, c, request, at = read(AskAi, data), _c(api, who), ["ai", doc, obj, data], path_id(doc)
+    with mine(api, who) as d:
+        it = compiled.look(d.s, who.user_id, at)  # what is not mine is not there, whatever else this call would be refused for
+    if not any(x["id"] == obj for x in it.objects) and not c.seen_before(key, request):  # a repeat is answered although the object is gone since
+        raise not_found()
     if not p.send_to_ai:
         raise invalid(("body", "send_to_ai"), "true, when the student has said that these words may be sent")
     svc.require_no_exam(None, Auth([], [], []))  # whatever the request says, not while a sitting is open here

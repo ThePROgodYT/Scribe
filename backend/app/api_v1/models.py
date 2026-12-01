@@ -72,14 +72,20 @@ class UserPreferences(Versioned, Base):
 SUBJECTS = ("mathematics", "physics", "chemistry", "biology", "computer-science", "engineering", "music", "humanities", "geography")
 STATUSES = ("draft", "ready", "needs-review")
 KINDS = ("paragraph", "heading", "list", "equation", "diagram", "graph", "code", "music", "label")
-# SQLSTATE of the triggers that hold a limit -> (which, how much). The numbers are in migration 0002; the tests run into them.
-LIMITS = {"SCL01": ("documents", 500), "SCL02": ("words", 100), "SCL03": ("objects", 200), "SCL04": ("bytes", 524288)}
+# SQLSTATE of the triggers that hold a limit -> (which, how much). The numbers are in migrations 0002 and 0004; the tests run into them.
+LIMITS = {"SCL01": ("documents", 500), "SCL02": ("words", 100), "SCL03": ("objects", 200), "SCL04": ("bytes", 524288),
+          "SCL05": ("consents", 200), "SCL06": ("defence_sessions", 300), "SCL07": ("defence_answers", 5000), "SCL08": ("graph_nodes", 500),
+          "SCL09": ("graph_edges", 2000), "SCL10": ("graph_evidence", 2000)}
 MAX_VERSIONS, MAX_HISTORY_BYTES, MAX_WORDS_CHARACTERS = 100, 4194304, 200000
 
 
 class OwnedKey:
     user_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
+
+
+def _to(table: str, column: str) -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(["user_id", column], [f"scribe.{table}.user_id", f"scribe.{table}.id"], ondelete="CASCADE")
 
 
 def _child(unique: UniqueConstraint) -> tuple:
@@ -184,3 +190,69 @@ class IdempotencyKey(OwnedKey, Versioned, Base):
     request_hash: Mapped[str] = mapped_column(Text)
     document_id: Mapped[UUID] = mapped_column(Uuid)
     object_id: Mapped[UUID | None] = mapped_column(Uuid)
+
+
+class DefenceSession(OwnedKey, Versioned, Base):
+    __tablename__ = "defence_sessions"
+    __table_args__ = (_to("documents", "document_id"), Index("defence_sessions_document", "user_id", "document_id"))
+    document_id: Mapped[UUID] = mapped_column(Uuid)
+    document_version: Mapped[int] = mapped_column(Integer)
+    subject: Mapped[str] = mapped_column(Text)
+    engine: Mapped[str] = mapped_column(Text)
+    questions: Mapped[list] = mapped_column(JSONB)
+    left_out: Mapped[list] = mapped_column(JSONB)
+
+
+class DefenceAnswer(OwnedKey, Versioned, Base):
+    __tablename__ = "defence_answers"
+    __table_args__ = (_to("defence_sessions", "session_id"), Index("defence_answers_session", "user_id", "session_id"))
+    session_id: Mapped[UUID] = mapped_column(Uuid)
+    question: Mapped[str] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(Text)
+    feedback: Mapped[dict] = mapped_column(JSONB)
+    engine: Mapped[str] = mapped_column(Text)
+
+
+class Consent(OwnedKey, Versioned, Base):
+    __tablename__ = "consents"
+    __table_args__ = (ForeignKeyConstraint(["user_id"], ["scribe.users.id"], ondelete="CASCADE"), UniqueConstraint("user_id", "what", "number", name="consents_number_key"))
+    what: Mapped[str] = mapped_column(Text)
+    number: Mapped[int] = mapped_column(Integer)
+    granted: Mapped[bool] = mapped_column(Boolean)
+    notice: Mapped[str] = mapped_column(Text)
+
+
+class GraphNode(OwnedKey, Versioned, Base):
+    __tablename__ = "graph_nodes"
+    __table_args__ = (ForeignKeyConstraint(["user_id"], ["scribe.users.id"], ondelete="CASCADE"),)
+    label: Mapped[str] = mapped_column(Text)
+    subject: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str] = mapped_column(Text, server_default="")
+
+
+class GraphEdge(OwnedKey, Versioned, Base):
+    __tablename__ = "graph_edges"
+    __table_args__ = (_to("graph_nodes", "from_node"), _to("graph_nodes", "to_node"), _to("documents", "document_id"),
+                      *(Index(f"graph_edges_{n}", "user_id", c) for n, c in (("from", "from_node"), ("to", "to_node"), ("document", "document_id"))))
+    from_node: Mapped[UUID] = mapped_column(Uuid)
+    to_node: Mapped[UUID] = mapped_column(Uuid)
+    kind: Mapped[str] = mapped_column(Text)
+    note: Mapped[str] = mapped_column(Text, server_default="")
+    document_id: Mapped[UUID | None] = mapped_column(Uuid)
+    object_id: Mapped[UUID | None] = mapped_column(Uuid)
+
+
+class GraphEvidence(OwnedKey, Versioned, Base):
+    __tablename__ = "graph_evidence"
+    __table_args__ = (_to("graph_nodes", "node_id"), _to("documents", "document_id"), _to("defence_sessions", "session_id"), _to("defence_answers", "answer_id"),
+                      *(Index(f"graph_evidence_{n}", "user_id", f"{n}_id") for n in ("node", "document", "session", "answer")))
+    node_id: Mapped[UUID] = mapped_column(Uuid)
+    document_id: Mapped[UUID] = mapped_column(Uuid)
+    object_id: Mapped[UUID | None] = mapped_column(Uuid)
+    session_id: Mapped[UUID | None] = mapped_column(Uuid)
+    answer_id: Mapped[UUID | None] = mapped_column(Uuid)
+    kind: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    words: Mapped[str] = mapped_column(Text)
+    verdict: Mapped[str | None] = mapped_column(Text)

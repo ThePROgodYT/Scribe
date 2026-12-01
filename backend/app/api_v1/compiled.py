@@ -171,11 +171,17 @@ def current(it: Seen, base: int) -> Seen:
 
 # --- the worker ---------------------------------------------------------------------------------------------------
 
-def ask(compiler: Compiler, it: Seen, use: set[int], tail: list[Tail] = []) -> _Result:
+def given(it: Seen, use: set[int], tail: list[Tail] = []) -> dict[str, Any]:
+    """The words of a document, as the worker is given them."""
     words = [{"seq": w["seq"], "text": w["text"], "kind": w["kind"], "use": w["seq"] in use, "about": w["about"], "locked": w["locked"]} for w in it.words]
     words += [{"seq": len(it.words) + i, "text": t.text, "kind": t.kind, "use": True, "about": t.about, "locked": it.lock} for i, t in enumerate(tail, 1)]
     readings = [{"id": r["id"], "key": r["object_key"], "candidates": r["candidates"], "model": r["model"]} for r in it.readings]
-    return _checked(compiler.run({"op": "compile", "input": {"subject": it.subject, "words": words, "readings": readings, "tail": len(tail)}}), words)
+    return {"subject": it.subject, "words": words, "readings": readings, "tail": len(tail)}
+
+
+def ask(compiler: Compiler, it: Seen, use: set[int], tail: list[Tail] = []) -> _Result:
+    data = given(it, use, tail)
+    return _checked(compiler.run({"op": "compile", "input": data}), data["words"])
 
 
 def has_reader(it: Seen) -> bool:

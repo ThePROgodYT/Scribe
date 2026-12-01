@@ -7,6 +7,7 @@ from uuid import UUID
 
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session
 
 from .errors import ApiError
@@ -31,7 +32,10 @@ def _user(s: Session, user_id: UUID) -> User:
 
 def _preferences(s: Session, user_id: UUID) -> UserPreferences:
     _user(s, user_id)
-    return s.scalars(select(UserPreferences).where(UserPreferences.user_id == user_id)).one()
+    p = s.scalars(select(UserPreferences).where(UserPreferences.user_id == user_id)).one_or_none()
+    if p is None:  # closed between the two
+        raise ApiError("account_closed", "This account was closed.")
+    return p
 
 
 def _time(t: datetime) -> str:
@@ -51,7 +55,10 @@ def _preferences_out(p: UserPreferences) -> dict[str, Any]:
 def _change(s: Session, row: User | UserPreferences, mine: Any, base: int, changes: dict[str, Any]) -> None:
     model = type(row)
     done = s.execute(update(model).where(mine, model.version == base).values(**changes).execution_options(synchronize_session=False))
-    s.refresh(row)
+    try:
+        s.refresh(row)
+    except InvalidRequestError:  # it is gone: the account was closed meanwhile
+        raise ApiError("account_closed", "This account was closed.") from None
     if done.rowcount != 1:
         raise ApiError("stale_base", "This was changed elsewhere. Read it again and repeat the change.", head_version=row.version)
 

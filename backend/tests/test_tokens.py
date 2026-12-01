@@ -77,7 +77,13 @@ def test_the_list_above_covers_every_exam_route():
              # the compiler, the same (test_api_v1_auth.py, test_api_v1_compiler.py)
              ("GET", "/api/v1/compiler"), *(("GET", f"/api/v1/documents/{{doc}}/{p}") for p in ("compilation", "transformations", "objects/{obj}/speech", "objects/{obj}/provenance")),
              *(("POST", f"/api/v1/documents/{{doc}}/{p}") for p in ("compile", "validate", "lock", "polish", "objects/{obj}/edit", "objects/{obj}/answer", "objects/{obj}/ai",
-                                                                   "transformations/{tid}/decision"))}
+                                                                   "transformations/{tid}/decision")),
+             # exports, oral defence, the knowledge graph, own data and closing, the same (test_api_v1_auth.py, test_api_v1_practice.py)
+             ("POST", "/api/v1/documents/{doc}/export"), ("POST", "/api/v1/documents/{doc}/defence"), ("GET", "/api/v1/documents/{doc}/defence"), ("GET", "/api/v1/defence"),
+             ("GET", "/api/v1/defence/{session}"), ("DELETE", "/api/v1/defence/{session}"), ("POST", "/api/v1/defence/{session}/answers"), ("GET", "/api/v1/me/data"), ("POST", "/api/v1/me/close"),
+             *((m, f"/api/v1/me/knowledge{p}") for m, p in (
+                 ("GET", ""), ("DELETE", ""), ("GET", "/consent"), ("POST", "/consent"), ("GET", "/export"), ("POST", "/nodes"), ("PATCH", "/nodes/{node}"), ("DELETE", "/nodes/{node}"),
+                 ("POST", "/nodes/{node}/merge"), ("POST", "/edges"), ("DELETE", "/edges/{edge}"), ("POST", "/evidence"), ("DELETE", "/evidence/{evidence}")))}
     assert all_ - listed == open_
 
 

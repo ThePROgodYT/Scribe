@@ -2,13 +2,17 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import re
 import secrets
 import tempfile
+import threading
+import unicodedata
 import zipfile
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
+from urllib.parse import quote
 
 from . import tools
 from .ast_build import Built, MathRef, build
@@ -21,11 +25,31 @@ DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.docu
 PDF_TYPE = "application/pdf"
 
 
+slots = threading.BoundedSemaphore(LIMITS.max_concurrent)  # exports at once, whoever asks: /v1 and /api/v1
+
+
 @dataclass
 class Result:
     data: bytes
     content_type: str
     ext: str
+
+
+def filename(title: str, ext: str) -> tuple[str, str]:
+    """Plain ASCII, and percent-encoded UTF-8: nothing of the title can end the header, or be a path."""
+    ascii_ = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode()
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", ascii_).strip("-._")[:60] or "document"
+    return f"{slug}.{ext}", f"{quote(title[:80].strip() or 'document')}.{ext}"
+
+
+def download_headers(title: str, res: Result) -> dict[str, str]:
+    plain, utf8 = filename(title, res.ext)
+    return {
+        "Content-Disposition": f'attachment; filename="{plain}"; filename*=UTF-8\'\'{utf8}',
+        "X-Content-SHA256": hashlib.sha256(res.data).hexdigest(),
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+    }
 
 
 def _norm(s: str) -> str:

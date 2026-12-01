@@ -1,4 +1,5 @@
-"""The compiler worker: the TypeScript engine (backend/compiler) in a Node process of its own for every request.
+"""The compiler worker: the TypeScript engine (backend/compiler) in a Node process of its own for every request. The document renderers
+run the same way, from a bundle of their own.
 
 A process answers one request and ends, so no student's words meet another's. It gets its request on standard input (never in its
 arguments), and is killed when it takes too long, answers too much, or uses too much memory. What it answered is read as data and
@@ -41,18 +42,19 @@ def unavailable(reason: str) -> ApiError:
 
 class Compiler:
     def __init__(self, node: str | None = None, home: Path = HOME, seconds: float = SECONDS, wait: float = WAIT, workers: int = WORKERS,
-                 max_output: int = MAX_OUTPUT):
+                 max_output: int = MAX_OUTPUT, max_input: int = MAX_INPUT, bundle: str = "compiler"):
         self._node = node or os.environ.get("SCRIBE_NODE") or shutil.which("node")
-        self._bundle, self.seconds, self.wait, self._max = home / "compiler.generated.mjs", seconds, wait, max_output
+        self._bundle, self.seconds, self.wait, self._max, self._max_in = home / f"{bundle}.generated.mjs", seconds, wait, max_output, max_input
         self._slots = threading.BoundedSemaphore(workers)
         self._live: set[subprocess.Popen] = set()
         self._closed = False
         self.engine, self._problem = "", None
         try:
+            names = ("source_hash", "bundle_sha256") if bundle == "compiler" else (f"{bundle}_source_hash", f"{bundle}_sha256")
             manifest = json.loads((home / "manifest.json").read_text(encoding="utf-8"))
-            if hashlib.sha256(self._bundle.read_bytes().replace(b"\r\n", b"\n")).hexdigest() != manifest["bundle_sha256"]:
+            if hashlib.sha256(self._bundle.read_bytes().replace(b"\r\n", b"\n")).hexdigest() != manifest[names[1]]:
                 raise ValueError
-            self.engine = str(manifest["source_hash"])
+            self.engine = str(manifest[names[0]])
         except (OSError, ValueError, KeyError, TypeError):
             self._problem = "bundle"
         if not self._node or not Path(self._node).is_file():
@@ -71,8 +73,8 @@ class Compiler:
         if reason := self.problem():
             raise unavailable(reason)
         data = json.dumps(request, ensure_ascii=True).encode("ascii")
-        if len(data) > MAX_INPUT:
-            raise ApiError("limit_reached", "There are more words here than can be worked on at once. They are kept.", limit="compiler_input", max=MAX_INPUT)
+        if len(data) > self._max_in:
+            raise ApiError("limit_reached", "There are more words here than can be worked on at once. They are kept.", limit="compiler_input", max=self._max_in)
         if not self._slots.acquire(timeout=self.wait):
             raise ApiError("busy", "Other documents are being worked on; retry shortly.")
         try:

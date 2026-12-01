@@ -29,7 +29,7 @@ class Server:
     def __init__(self, major: str):
         self.cluster = localpg.temporary(major)
         atexit.register(localpg.discard, self.cluster)
-        self.owner_password, self.app_password, self.compiler_password = (secrets.token_hex(12) for _ in range(3))
+        self.owner_password, self.app_password, self.compiler_password, self.eraser_password = (secrets.token_hex(12) for _ in range(4))
         self._n = count()
         with psycopg.connect(self.admin_url(), autocommit=True) as c:  # so that a log that is kept says when
             c.execute("alter system set log_line_prefix = '%m [%p] %d '")
@@ -59,8 +59,11 @@ class Server:
     def compiler_url(self, db: str) -> str:
         return self.cluster.url(db, "scribe_compiler", self.compiler_password)
 
+    def eraser_url(self, db: str) -> str:
+        return self.cluster.url(db, "scribe_eraser", self.eraser_password)
+
     def create_empty(self, db: str) -> None:
-        bootstrap.bootstrap(self.admin_url(), self.owner_url(db), self.app_url(db), self.compiler_url(db))
+        bootstrap.bootstrap(self.admin_url(), self.owner_url(db), self.app_url(db), self.compiler_url(db), self.eraser_url(db))
 
     def clone(self, template: str = "template_scribe") -> str:
         name = f"t{next(self._n)}"
@@ -104,6 +107,7 @@ class Db:
     def __init__(self, srv: Server, name: str):
         self.srv, self.name = srv, name
         self.app_url, self.owner_url, self.admin_url, self.compiler_url = srv.app_url(name), srv.owner_url(name), srv.admin_url(name), srv.compiler_url(name)
+        self.eraser_url = srv.eraser_url(name)
         self._admin: psycopg.Connection | None = None  # kept: on Windows a connection costs more than most tests
 
     def admin(self, *statements: str) -> list[tuple]:

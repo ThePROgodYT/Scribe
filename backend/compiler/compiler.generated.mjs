@@ -1,6 +1,6 @@
 // GENERATED FILE. Do not edit by hand. Built from web/src and backend/compiler by backend/compiler/build.mjs (rolldown).
-// source-hash: 10cb73a093e0349cebcb3bdb5e2c8283d8b4bd951e5e1d565ab6dc8c9cbcbe1e
-// ../web/src/core/air/sha256.ts
+// source-hash: 528c6d6caed6deefed679583f2d89998f79667abbd2d57653d487b7283203cfd
+// web/src/core/air/sha256.ts
 const K = new Uint32Array([
 	0x428a2f98,
 	0x71374491,
@@ -123,7 +123,7 @@ function sha256Bytes(msg) {
 	return [...H].map((x) => x.toString(16).padStart(8, "0")).join("");
 }
 
-// ../web/src/core/air/types.ts
+// web/src/core/air/types.ts
 var PolicyError = class extends Error {
 	code;
 	constructor(code, message) {
@@ -132,7 +132,7 @@ var PolicyError = class extends Error {
 	}
 };
 
-// ../web/src/core/air/ledger.ts
+// web/src/core/air/ledger.ts
 const GENESIS$1 = "0".repeat(64);
 const ENTRY_KEYS = /* @__PURE__ */ new Set([
 	"seq",
@@ -207,7 +207,7 @@ var Ledger = class {
 	}
 };
 
-// ../web/src/core/air/policy.ts
+// web/src/core/air/policy.ts
 const MATRIX = {
 	practice: [
 		"dictation",
@@ -269,7 +269,7 @@ function validateOp(op, mode, groundedInLedger) {
 	}
 }
 
-// ../web/src/core/air/canonical.ts
+// web/src/core/air/canonical.ts
 function canonical(x) {
 	if (x === null || typeof x !== "object") return JSON.stringify(x) ?? "null";
 	if (Array.isArray(x)) return `[${x.map(canonical).join(",")}]`;
@@ -285,7 +285,7 @@ function deepFreeze(x) {
 	return x;
 }
 
-// ../web/src/core/air/grounding.ts
+// web/src/core/air/grounding.ts
 const KEYS = /* @__PURE__ */ new Set([
 	"id",
 	"type",
@@ -343,7 +343,7 @@ function groundingFault(node, rules, ctx) {
 	if (want.utterances && !same$5(refs, want.utterances)) return "its sources are not the words it was compiled from";
 }
 
-// ../web/src/core/air/store.ts
+// web/src/core/air/store.ts
 const GENESIS = "0".repeat(64);
 function opHash(op) {
 	const { hash: _drop, ...rest } = op;
@@ -841,7 +841,7 @@ function makeNode(partial, store) {
 	};
 }
 
-// ../web/src/core/math/ast.ts
+// web/src/core/math/ast.ts
 const num$1 = (v) => ({
 	k: "num",
 	v
@@ -869,7 +869,7 @@ const fn = (name, arg) => ({
 	name,
 	arg
 });
-const integral = (body, v = "x") => ({
+const integral$1 = (body, v = "x") => ({
 	k: "int",
 	body,
 	v
@@ -1002,7 +1002,7 @@ function freeSymbols(n, acc = /* @__PURE__ */ new Set()) {
 	return acc;
 }
 
-// ../web/src/core/math/lexer.ts
+// web/src/core/math/lexer.ts
 const GREEK$1 = [
 	"alpha",
 	"beta",
@@ -1076,7 +1076,7 @@ const NUMBER_WORDS$2 = {
 	"நான்கு": 4,
 	"ஐந்து": 5
 };
-const RULES = [
+const RULES$1 = [
 	[/அடைப்பு\s*திற|\bopen (?:the )?(?:bracket|brackets|paren|parenthesis)\b|\bbracket open\b|\bkhula kosht?h?ak\b/g, " ( "],
 	[/அடைப்பு\s*மூடு|\bclose (?:the )?(?:bracket|brackets|paren|parenthesis)\b|\bbracket close\b|\bband kosht?h?ak\b/g, " ) "],
 	[/\b(?:the )?whole squared\b|\ball squared\b/g, " WSQ "],
@@ -1111,7 +1111,7 @@ function normalise(input) {
 	s = s.toLowerCase();
 	s = s.replace(/[“”"']/g, " ");
 	s = s.replace(/[.,;:!?](?=\s|$)/g, " ");
-	for (const [re, rep] of RULES) s = s.replace(re, rep);
+	for (const [re, rep] of RULES$1) s = s.replace(re, rep);
 	return s.replace(/\s+/g, " ").trim();
 }
 function tokenize$2(input) {
@@ -1173,7 +1173,7 @@ function tokenize$2(input) {
 	return out;
 }
 
-// ../web/src/core/math/parser.ts
+// web/src/core/math/parser.ts
 const sqrtNode = (arg) => fn("sqrt", arg);
 const assignIdsSafe = (n) => assignIds(n);
 var ParseError = class extends Error {
@@ -1326,7 +1326,7 @@ var Parser$1 = class {
 				const body = this.parseExpr(BP.eq);
 				const d = this.next();
 				if (d.t !== "dv") throw new ParseError("An integral needs its \"d x\" at the end");
-				return integral(body, d.v);
+				return integral$1(body, d.v);
 			}
 			case "ddx": return deriv(this.parseExpr(BP.mul), t.v);
 			case "unknown": throw new ParseError(`I don't know the word "${t.text}"`, [t.text]);
@@ -1380,7 +1380,7 @@ function parseCandidates(text, maxPoints = 4) {
 	return out;
 }
 
-// ../web/src/core/math/print.ts
+// web/src/core/math/print.ts
 const GREEK_LATEX = /* @__PURE__ */ new Set([
 	"alpha",
 	"beta",
@@ -1617,7 +1617,7 @@ function speak(n, level = "brief") {
 	return (level === "brief" ? brief(n) : level === "detailed" ? detailed(n) : structural(n)).replace(/\s+,/g, ",").replace(/,,/g, ",").replace(/\s+/g, " ").trim();
 }
 
-// ../web/src/core/math/cas.ts
+// web/src/core/math/cas.ts
 var Frac = class Frac {
 	n;
 	d;
@@ -1797,7 +1797,7 @@ function canon$1(n, budget = new Budget$1()) {
 			if (n.name === "sqrt") return canon$1(pow(n.arg, div(num$1(1), num$1(2))), budget);
 			return atomPoly(`fn:${n.name}(${polyKey(a)})`, fn(n.name, toAstPoly(a)));
 		}
-		case "int": return atomPoly(`int:${polyKey(canon$1(n.body, budget))}:${n.v}`, integral(toAstPoly(canon$1(n.body, budget)), n.v));
+		case "int": return atomPoly(`int:${polyKey(canon$1(n.body, budget))}:${n.v}`, integral$1(toAstPoly(canon$1(n.body, budget)), n.v));
 		case "deriv": return canon$1(diff(n.body, n.v), budget);
 		case "eq": throw new Error("cannot canonicalise an equation");
 	}
@@ -1886,7 +1886,7 @@ function diff(n, v = "x") {
 		}
 		case "int":
 			if (n.v === v) return n.body;
-			return integral(diff(n.body, v), n.v);
+			return integral$1(diff(n.body, v), n.v);
 		case "deriv": return diff(diff(n.body, n.v), v);
 		case "eq": return {
 			k: "eq",
@@ -1998,7 +1998,7 @@ function factorOut(expr, factor, mainVar = "x") {
 	return rest.length ? add(grouped, ...rest) : grouped;
 }
 
-// ../web/src/core/math/untrusted.ts
+// web/src/core/math/untrusted.ts
 const MAX_NODES = 400;
 const MAX_DEPTH = 40;
 const FNS = [
@@ -2097,7 +2097,7 @@ function readUntrusted(x) {
 	}
 }
 
-// ../web/src/core/edit.ts
+// web/src/core/edit.ts
 const NUM_WORDS = {
 	one: 1,
 	two: 2,
@@ -2238,7 +2238,7 @@ function applyPartEdit(expr, e) {
 	};
 }
 
-// ../web/src/core/reading.ts
+// web/src/core/reading.ts
 const MAX_WORDS = 1e3;
 const MAX_READINGS = 3;
 function distinctReadings(candidates) {
@@ -2288,7 +2288,7 @@ function parseAskClaude(t) {
 	return m ? { ref: (m[1] ?? "this").replace(/^(?:this|that) (?:sentence|line|text|one)$/i, "this") } : void 0;
 }
 
-// ../web/src/core/engine.ts
+// web/src/core/engine.ts
 const VERDICT_WORD$1 = {
 	verified: "Verified",
 	consistent: "Consistent",
@@ -3381,7 +3381,7 @@ function cap$5(s) {
 	return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-// ../web/src/core/math/ambiguity.ts
+// web/src/core/math/ambiguity.ts
 function restWords(terms) {
 	return terms.map((t) => t.k === "neg" ? `minus ${speak(t.arg)}` : `plus ${speak(t)}`).join(" ");
 }
@@ -3439,7 +3439,7 @@ function analyse(text) {
 	};
 }
 
-// ../web/src/demos/maths.ts
+// web/src/demos/maths.ts
 const RE = {
 	integrate: /^integrate (.+)$/i,
 	parts: /^by parts,?\s*u (?:equals|is|=) (.+?),\s*(?:and )?dv (?:equals|is|=) (.+)$/i,
@@ -3499,7 +3499,7 @@ function compileMaths(text, entry, store) {
 		try {
 			if (m = s.match(RE.integrate)) {
 				const { body, v } = stripDx(m[1]);
-				const expr = integral(stripIds(parseMath(body)), v);
+				const expr = integral$1(stripIds(parseMath(body)), v);
 				stepNo += 1;
 				problem = makeNode({
 					type: "math.problem",
@@ -3805,7 +3805,7 @@ function setMathExpr(p, expr) {
 	return p;
 }
 
-// ../web/src/demos/mathsGrounding.ts
+// web/src/demos/mathsGrounding.ts
 const NAMES$3 = [
 	/^step \d+$/,
 	/^equation \d+$/,
@@ -3931,7 +3931,7 @@ const MATHS_GROUNDING = {
 	"text.raw": groundMath
 };
 
-// ../web/src/demos/mathsReading.ts
+// web/src/demos/mathsReading.ts
 const MODEL = /^[\w.:@-]{1,80}$/;
 const mathsReading = {
 	words: (node) => {
@@ -3986,7 +3986,7 @@ const mathsReading = {
 	}
 };
 
-// ../web/src/demos/mathsModule.ts
+// web/src/demos/mathsModule.ts
 const cap$4 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const mathsModule = {
 	id: "maths",
@@ -4017,7 +4017,7 @@ const mathsModule = {
 	}
 };
 
-// ../web/src/core/physics/fbd.ts
+// web/src/core/physics/fbd.ts
 const KIND_NAME = {
 	weight: "Weight",
 	normal: "Normal force",
@@ -4149,7 +4149,7 @@ function describeFbd(scene, forces) {
 	})].join(" ");
 }
 
-// ../web/src/core/physics/graph.ts
+// web/src/core/physics/graph.ts
 function sampleLine(a, v0 = 0, tMax = 5, step = .5) {
 	const out = [];
 	const n = Math.round(tMax / step);
@@ -4177,7 +4177,7 @@ function fitSlope(points) {
 }
 const fmt2 = (x) => Math.abs(x) < .005 ? "0" : x.toFixed(2);
 
-// ../web/src/core/physics/units.ts
+// web/src/core/physics/units.ts
 const DIMLESS = {
 	M: 0,
 	L: 0,
@@ -4363,7 +4363,7 @@ function checkDimensions(e, env) {
 	}
 }
 
-// ../web/src/demos/tamil.ts
+// web/src/demos/tamil.ts
 const REVIEW_LABEL = "needs teacher review";
 const G = (ta, en) => ({
 	ta,
@@ -4507,7 +4507,7 @@ const TA = {
 	mass: "நிறை"
 };
 
-// ../web/src/demos/oral.ts
+// web/src/demos/oral.ts
 const ORAL_QUESTION = "Why does a larger μ reduce the acceleration?";
 const ORAL_POINTS = [
 	{
@@ -4554,7 +4554,7 @@ function feedbackText(answer, fb) {
 	return `Feedback on your answer (Experimental, rule-based, not a grade). You said: “${answer.trim()}” ${lines.join(" ")}`;
 }
 
-// ../web/src/demos/physics.ts
+// web/src/demos/physics.ts
 const TYPES$3 = {
 	prose: "text.prose",
 	equations: "physics.equations",
@@ -6040,7 +6040,7 @@ function validatePhysics(node, store) {
 	};
 }
 
-// ../web/src/demos/physicsModule.ts
+// web/src/demos/physicsModule.ts
 const cap$3 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const stripDot = (s) => s.replace(/[.?!]+$/, "");
 const VERDICT_WORD = {
@@ -6397,7 +6397,7 @@ const physicsModule = {
 	diff: physicsDiff
 };
 
-// ../web/src/demos/codeTypes.ts
+// web/src/demos/codeTypes.ts
 const TYPES$2 = {
 	algorithm: "code.algorithm",
 	pseudocode: "code.pseudocode",
@@ -6433,7 +6433,7 @@ const NAMES$1 = {
 };
 const clone$2 = (x) => JSON.parse(JSON.stringify(x));
 
-// ../web/src/demos/codeRender.ts
+// web/src/demos/codeRender.ts
 const CMP_PY = {
 	"<": "<",
 	"<=": "<=",
@@ -6912,7 +6912,7 @@ function describeScene(scene, level = "brief") {
 	}).join(" ")}`;
 }
 
-// ../web/src/demos/codeParse.ts
+// web/src/demos/codeParse.ts
 var SyntaxErr = class extends Error {
 	line;
 	constructor(line, message) {
@@ -7857,7 +7857,7 @@ function readViews(pseudo, py, scene) {
 	};
 }
 
-// ../web/src/demos/codeRun.ts
+// web/src/demos/codeRun.ts
 var PyFloat = class {
 	v;
 	constructor(v) {
@@ -8371,7 +8371,7 @@ function localise(runs, lineToStmt, order, guards) {
 	return ranked;
 }
 
-// ../web/src/demos/code.ts
+// web/src/demos/code.ts
 function tokenize$1(raw) {
 	const text = raw.replace(/[‘’]/g, "'").replace(/[–—−]/g, "-");
 	const re = /(\r?\n)|([A-Za-z_][A-Za-z0-9_']*)|(\d+(?:\.\d+)?)|(<=|>=|!=|==|:=|\/\/|[<>=+\-*/%()[\]])|([,.;:!?])|(\S)/g;
@@ -10768,7 +10768,7 @@ const CODE_GROUNDING = {
 	[TYPES$2.raw]: groundRaw$1
 };
 
-// ../web/src/demos/codeModule.ts
+// web/src/demos/codeModule.ts
 const cap$2 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const quote = (s) => `“${s}”`;
 const CMP_WORD = {
@@ -11173,7 +11173,7 @@ const codeModule = {
 	diff: codeDiff
 };
 
-// ../web/src/demos/music.ts
+// web/src/demos/music.ts
 const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
 const rat = (n, d = 1) => {
 	const g = gcd(n, d) || 1;
@@ -12066,7 +12066,7 @@ const MUSIC_GROUNDING = {
 	[TYPES$1.raw]: groundRaw
 };
 
-// ../web/src/demos/musicExport.ts
+// web/src/demos/musicExport.ts
 const VALUES = [
 	{
 		d: rat(4),
@@ -12154,7 +12154,7 @@ function exportSummary(piece) {
 	};
 }
 
-// ../web/src/demos/musicModule.ts
+// web/src/demos/musicModule.ts
 const cap$1 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 function describePiece(p, level) {
 	const raga = RAGAS[p.raga].name;
@@ -12388,7 +12388,7 @@ const musicModule = {
 	diff: musicDiff
 };
 
-// ../web/src/demos/writingTypes.ts
+// web/src/demos/writingTypes.ts
 const TYPES = {
 	heading: "writing.heading",
 	paragraph: "writing.paragraph",
@@ -12474,7 +12474,7 @@ function changedKeys(before, after) {
 	return unitsOf(before).filter((u) => a.get(unitKey(u.s)) !== u.s.text).map((u) => unitKey(u.s)).sort();
 }
 
-// ../web/src/demos/writingParse.ts
+// web/src/demos/writingParse.ts
 const lowOf = (w) => w.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
 function tokenize(text) {
 	const out = [];
@@ -13325,7 +13325,7 @@ function removeUnits(doc, sids, wholeBlocks, label) {
 	};
 }
 
-// ../web/src/demos/writingClaims.ts
+// web/src/demos/writingClaims.ts
 const FILLERS = /* @__PURE__ */ new Set([
 	"um",
 	"umm",
@@ -13941,7 +13941,7 @@ function diffSpeech(d) {
 	return parts.join("; ");
 }
 
-// ../web/src/demos/writingCut.ts
+// web/src/demos/writingCut.ts
 const CUT_RULE = "Suggestion rule (not a judgement of what matters): only whole sentences and list items are proposed for removal; nothing is rewritten. Sentences are ranked by how few key facts they carry (numbers and dates, capitalised names, comparisons, causes), and the least informative go first, later ones before earlier ones when tied. Headings, list lead-ins and sentences you kept are never proposed. Nothing is removed until you approve each cut.";
 const CAUSE = /\b(because|led|caused|resulted|therefore|more|less|higher|lower|greater|increased|decreased|rose|fell|doubled|tripled)\b/i;
 function keyFacts(text) {
@@ -14074,7 +14074,7 @@ function cutNotes(doc, cuts) {
 	return out;
 }
 
-// ../web/src/demos/writingPolish.ts
+// web/src/demos/writingPolish.ts
 const FILLER = /* @__PURE__ */ new Set([
 	"um",
 	"umm",
@@ -14219,7 +14219,7 @@ function planPolish(doc, polisher = simulatedPolisher) {
 	};
 }
 
-// ../web/src/demos/writing.ts
+// web/src/demos/writing.ts
 const BLOCK_TYPES = [
 	TYPES.heading,
 	TYPES.paragraph,
@@ -14848,7 +14848,7 @@ function recompileForMode(store) {
 	return specs;
 }
 
-// ../web/src/demos/writingModule.ts
+// web/src/demos/writingModule.ts
 const q = (s) => `“${s}”`;
 const qs = (s) => q(s.replace(/[.!?]+$/, ""));
 const NOTATION_NOTE = (mode) => `Notation checks only in ${mode} mode: no feedback.`;
@@ -15237,7 +15237,7 @@ const writingModule = {
 	diff: writingDiff
 };
 
-// compiler/nodes.ts
+// backend/compiler/nodes.ts
 const SINGLE = /^(?:text\.prose|physics\.|diagram\.fbd|data\.|music\.(?:piece|grid|staff)|code\.(?:algorithm|pseudocode|python|flowchart)|writing\.cutplan)/;
 function baseKey(n) {
 	const p = n.payload;
@@ -15297,7 +15297,7 @@ function outNodes(store) {
 	})));
 }
 
-// compiler/replay.ts
+// backend/compiler/replay.ts
 const MODULES = {
 	mathematics: mathsModule,
 	physics: physicsModule,
@@ -15531,7 +15531,7 @@ function useReading(run, input, id, n, answer) {
 	return did("The AI reading was put in. It is marked as AI, and not checked.", change, "answer");
 }
 
-// compiler/objects.ts
+// backend/compiler/objects.ts
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const line = (s) => s.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").trim();
 function cut(s, n) {
@@ -15987,9 +15987,233 @@ function changes(run, keys) {
 	return out;
 }
 
-// compiler/entry.ts
-const { stdin, stdout } = process;
-const exit = process.exit.bind(process);
+// backend/compiler/defence.ts
+const point = (id, name, hint, ...alternatives) => ({
+	id,
+	name,
+	hint,
+	alternatives
+});
+const one = (nodes, type) => nodes.find((n) => n.type === type);
+function incline(nodes, needs) {
+	const [eqs, forces, prose, fbd] = [
+		TYPES$3.equations,
+		TYPES$3.forces,
+		TYPES$3.prose,
+		TYPES$3.fbd
+	].map((t) => one(nodes, t));
+	if (!eqs || !forces || !prose || !fbd) return void 0;
+	const a = eqs.payload.lines.find((l) => l.quantity === "a")?.expr;
+	return needs(forces.payload.forces, a) ? [
+		eqs,
+		forces,
+		prose,
+		fbd
+	] : void 0;
+}
+const maths = (n) => n.payload;
+function integral(nodes, needs) {
+	const problem = nodes.find((n) => n.type === "math.problem" && maths(n).expr?.k === "int");
+	const steps = nodes.filter((n) => n.type === "math.step");
+	const last = steps[steps.length - 1];
+	if (!problem || !last || last.validation.status !== "verified" || !needs(maths(last).rhs)) return void 0;
+	return [last, problem];
+}
+function names(e, out = /* @__PURE__ */ new Set()) {
+	if (!e || typeof e !== "object") return out;
+	if (e.k === "var") out.add(e.name);
+	Object.values(e).forEach((v) => names(v, out));
+	return out;
+}
+function search(nodes) {
+	const n = one(nodes, TYPES$2.algorithm);
+	if (!n) return void 0;
+	const all = allStmts(n.payload.body);
+	const set = new Set(all.flatMap((s) => s.k === "assign" ? [s.name] : []));
+	return all.some((s) => s.k === "while" && ["low", "high"].every((v) => names(s.cond).has(v))) && [
+		"low",
+		"high",
+		"mid"
+	].every((v) => set.has(v)) ? [n, ...nodes.filter((x) => x.type === TYPES$2.pseudocode || x.type === TYPES$2.python)] : void 0;
+}
+const piece = (nodes, needs) => {
+	const n = one(nodes, TYPES$1.piece);
+	return n && needs(n.payload) ? [n] : void 0;
+};
+const RULES = [
+	{
+		key: "physics.friction-and-acceleration",
+		subject: "physics",
+		concept: "Friction",
+		level: "explain",
+		question: ORAL_QUESTION,
+		points: ORAL_POINTS,
+		about: (ns) => incline(ns, (fs, a) => fs.some((f) => f.kind === "friction") && !!a && freeSymbols(a).has("mu"))
+	},
+	{
+		key: "physics.normal-force",
+		subject: "physics",
+		concept: "Normal force",
+		level: "explain",
+		question: "Why is the normal force on this incline mg cos θ, and not mg?",
+		points: [point("p1", "only the part of the weight across the slope presses on it, mg cos θ", "You did not say which part of the weight presses on the slope.", [/\b(?:weight|gravity|mg)\b/i, /\b(?:component|part|perpendicular|cos|cosine|across)\b/i]), point("p2", "there is no acceleration across the slope, so the forces that way balance", "You did not say why the forces across the slope balance.", [/\b(?:balance\w*|cancel\w*)\b/i, /\b(?:perpendicular|across|normal|forces?|component)\b/i], [
+			/\b(?:no|not|doesn't|cannot|can't|never)\b/i,
+			/\b(?:move\w*|accelerat\w*|leave\w*|sink\w*)\b/i,
+			/\b(?:perpendicular|across|slope|surface|normal|direction)\b/i
+		])],
+		about: (ns) => incline(ns, (fs) => fs.some((f) => f.kind === "normal" && !!f.magnitude && freeSymbols(f.magnitude).has("theta")))
+	},
+	{
+		key: "physics.mass-cancels",
+		subject: "physics",
+		concept: "Newton's second law",
+		level: "explain",
+		question: "Your acceleration does not contain the mass. Why not?",
+		points: [point("p1", "each force on the block is proportional to its mass", "You did not say how the forces depend on the mass.", [
+			/\b(?:forces?|weight|friction|gravity)\b/i,
+			/\b(?:mass|m)\b/i,
+			/\b(?:proportional|depends?|grows?|contains?|times|multipl\w*)\b/i
+		]), point("p2", "the mass divides out in F = ma", "You did not say what happens to the mass in F = ma.", [/\b(?:mass|masses|m)\b/i, /\b(?:cancel\w*|divid\w*)\b/i])],
+		about: (ns) => incline(ns, (fs, a) => fs.length > 0 && a?.k === "eq" && !freeSymbols(a.rhs).has("m") && freeSymbols(a.rhs).has("g"))
+	},
+	{
+		key: "mathematics.check-an-integral",
+		subject: "mathematics",
+		concept: "Integration",
+		level: "explain",
+		question: "How could you check your final answer without integrating again?",
+		points: [point("p1", "differentiate the answer", "You did not say what to do with the answer.", [/\b(?:differentiat\w*|derivative)\b/i]), point("p2", "the derivative must be the integrand again", "You did not say what the result must be.", [/\b(?:integrand|question|original|started?|problem|beginning)\b/i, /\b(?:gets?|gives?|equals?|be|is|should|must|match\w*|compare\w*|back|same)\b/i])],
+		about: (ns) => integral(ns, () => true)
+	},
+	{
+		key: "mathematics.constant",
+		subject: "mathematics",
+		concept: "Constant of integration",
+		level: "explain",
+		question: "Why does your answer end with + C?",
+		points: [point("p1", "the derivative of a constant is zero", "You did not say what the derivative of a constant is.", [/\b(?:constants?|number|c)\b/i, /\b(?:zero|0|disappears?|vanish\w*)\b/i]), point("p2", "so many functions have this derivative, one for each constant", "You did not say how many functions have this derivative.", [/\b(?:any|many|infinite\w*|every|different|more than one|family)\b/i, /\b(?:constants?|functions?|answers?|antiderivatives?|integrals?|values?|curves?)\b/i])],
+		about: (ns) => integral(ns, (last) => freeSymbols(last).has("C"))
+	},
+	{
+		key: "mathematics.by-parts",
+		subject: "mathematics",
+		concept: "Integration by parts",
+		level: "explain",
+		question: "Why did you choose u and dv that way, and not the other way round?",
+		points: [
+			point("p1", "u becomes simpler when it is differentiated", "You did not say what happens to u when it is differentiated.", [/\b(?:derivative|differentiat\w*)\b/i, /\b(?:simpler|easier|one|1|constant|disappears?)\b/i], [
+				/\b(?:u|x)\b/i,
+				/\b(?:gets?|becomes?)\b/i,
+				/\b(?:simpler|easier|one|1|constant)\b/i
+			]),
+			point("p2", "dv can be integrated", "You did not say whether dv can be integrated.", [/\b(?:dv|e|v)\b/i, /\bintegrat\w*\b/i]),
+			point("p3", "the integral that is left is easier than the one at the start", "You did not compare the new integral with the first one.", [
+				/\b(?:integral)\b/i,
+				/\b(?:left|remaining|new|other|second|next)\b/i,
+				/\b(?:easier|simpler|easy|simple|harder|worse)\b/i
+			])
+		],
+		about: (ns) => {
+			const parts = ns.find((n) => n.type === "math.parts" && n.validation.status === "verified");
+			return parts && integral(ns, () => true) && [parts];
+		}
+	},
+	{
+		key: "computer-science.sorted",
+		subject: "computer-science",
+		concept: "Binary search",
+		level: "explain",
+		question: "What must be true of the list before this search works, and why?",
+		points: [point("p1", "the list is sorted", "You did not say what must be true of the list.", [/\b(?:sorted|ordered|in order|ascending|increasing)\b/i]), point("p2", "so one comparison with the middle tells which half can be left out", "You did not say why one comparison is enough to leave out half.", [/\b(?:half|left|right|side|rest)\b/i, /\b(?:ignor\w*|discard\w*|throw\w*|leave|left out|eliminat\w*|remov\w*|skip\w*|rule|cannot|can't)\b/i], [/\b(?:middle|mid)\b/i, /\b(?:compar\w*|smaller|larger|bigger|less|greater)\b/i])],
+		about: search
+	},
+	{
+		key: "computer-science.ends",
+		subject: "computer-science",
+		concept: "Loop termination",
+		level: "explain",
+		question: "Why does your loop end when the target is not in the list?",
+		points: [point("p1", "each turn moves low up or high down", "You did not say what each turn of the loop changes.", [/\b(?:low|high)\b/i, /\b(?:mov\w*|increas\w*|decreas\w*|goes|up|down|plus|minus|chang\w*)\b/i], [/\b(?:range|interval)\b/i, /\b(?:shrinks?|smaller|halv\w*|half)\b/i]), point("p2", "so low passes high, and the condition of the loop is false", "You did not say how the condition of the loop becomes false.", [
+			/\blow\b/i,
+			/\bhigh\b/i,
+			/\b(?:pass\w*|greater|more|bigger|above|cross\w*|exceeds?|larger|past)\b/i
+		], [/\bcondition\b/i, /\b(?:false|fails?)\b/i])],
+		about: search
+	},
+	{
+		key: "music.tala",
+		subject: "music",
+		concept: "Adi tala",
+		level: "recall",
+		question: "How are the eight aksharas of Adi tala divided?",
+		points: [point("p1", "a laghu of four aksharas", "You did not say which part has four aksharas.", [/\blaghu\b/i, /\b(?:four|4)\b/i], [/\b(?:four|4)\b/i, /\b(?:two|2)\b/i]), point("p2", "two drutams of two aksharas each", "You did not say what follows the laghu.", [/\bdrutams?\b/i, /\b(?:two|2)\b/i], [/\b(?:two|2)\b.*\b(?:two|2)\b/i])],
+		about: (ns) => piece(ns, (p) => p.tala === "adi")
+	},
+	{
+		key: "music.raga",
+		subject: "music",
+		concept: "Mayamalavagowla",
+		level: "explain",
+		question: "How can you tell that a swara does not belong to Mayamalavagowla?",
+		points: [point("p1", "the raga has a fixed set of seven swaras: S R1 G3 M1 P D1 N3", "You did not say which swaras the raga has.", [/\b(?:seven|7|scale|fixed|set|arohana|avarohana|melakarta)\b/i, /\b(?:swaras?|notes?|raga|scale)\b/i], [/\bR1\b/i, /\bG3\b/i]), point("p2", "a swara outside that set is foreign to it (anya)", "You did not say what a swara outside the set is.", [/\b(?:foreign|anya|outside|not (?:in|one of|part of))\b/i])],
+		about: (ns) => piece(ns, (p) => p.raga === "mayamalavagowla")
+	}
+];
+const MAX_CLAUSES = 400;
+function questionsOf(run) {
+	const nodes = run.engine.store.all();
+	const keys = keysOf(nodes);
+	const questions = [];
+	const left_out = [];
+	for (const r of RULES.filter((x) => x.subject === run.subject)) {
+		const about = r.about(nodes);
+		if (!about) continue;
+		if (about.some((n) => n.amber || n.aiTouched || n.validation.status === "conflict" || n.validation.status === "invalid" || n.validation.checks.some((c) => c.question || c.checker.startsWith("dag.") || c.detail.startsWith("Stale:")))) {
+			left_out.push({
+				question: r.key,
+				why: "What this question is about has a conflict, an open question, or an AI in it. Settle that first."
+			});
+			continue;
+		}
+		questions.push({
+			key: r.key,
+			concept: r.concept,
+			level: r.level,
+			text: r.question,
+			about: keys.get(about[0].id),
+			name: about[0].spoken_names[0] ?? "",
+			points: r.points.map((p) => ({
+				id: p.id,
+				name: p.name
+			}))
+		});
+	}
+	return {
+		questions,
+		left_out
+	};
+}
+function assess(key, answer, language) {
+	const rule = RULES.find((r) => r.key === key);
+	if (!rule) throw new Error("unknown question");
+	const read = language === "en" && /[a-z]{2}/i.test(answer);
+	const cs = read ? clauses(answer).slice(0, MAX_CLAUSES) : [];
+	return {
+		read,
+		points: rule.points.map((p) => {
+			const quotes = cs.filter((c) => p.alternatives.some((alt) => alt.every((re) => re.test(c)))).slice(0, 10);
+			return {
+				id: p.id,
+				name: p.name,
+				present: read ? quotes.length > 0 : null,
+				quotes,
+				hint: read && !quotes.length ? p.hint : null
+			};
+		})
+	};
+}
+
+// backend/compiler/doors.ts
 const close = (o, names) => {
 	for (const k of names) try {
 		Object.defineProperty(o, k, {
@@ -15999,35 +16223,61 @@ const close = (o, names) => {
 		});
 	} catch {}
 };
-close(globalThis, [
-	"fetch",
-	"WebSocket",
-	"EventSource",
-	"Worker",
-	"WebAssembly",
-	"navigator",
-	"localStorage",
-	"sessionStorage",
-	"BroadcastChannel",
-	"MessageChannel"
-]);
-close(process, [
-	"getBuiltinModule",
-	"binding",
-	"_linkedBinding",
-	"dlopen",
-	"env",
-	"kill",
-	"chdir",
-	"report",
-	"mainModule"
-]);
+function serve(hash, answer) {
+	const { stdin, stdout } = process;
+	const exit = process.exit.bind(process);
+	close(globalThis, [
+		"fetch",
+		"WebSocket",
+		"EventSource",
+		"Worker",
+		"WebAssembly",
+		"navigator",
+		"localStorage",
+		"sessionStorage",
+		"BroadcastChannel",
+		"MessageChannel"
+	]);
+	close(process, [
+		"getBuiltinModule",
+		"binding",
+		"_linkedBinding",
+		"dlopen",
+		"env",
+		"kill",
+		"chdir",
+		"report",
+		"mainModule"
+	]);
+	let text = "";
+	stdin.setEncoding("utf8");
+	stdin.on("data", (d) => {
+		text += d;
+	});
+	stdin.on("end", () => {
+		let out;
+		try {
+			out = JSON.stringify({
+				engine: hash,
+				result: answer(JSON.parse(text))
+			});
+		} catch {
+			return exit(3);
+		}
+		stdout.write(out, () => exit(0));
+	});
+}
+
+// backend/compiler/entry.ts
 function compile(input) {
 	const aside = /* @__PURE__ */ new Map();
 	for (;;) {
 		const run = replay(input, aside);
 		try {
-			return result(input, run);
+			return {
+				run,
+				out: result(input, run)
+			};
 		} catch (e) {
 			const seq = e instanceof Fault ? e.from.find((s) => !aside.has(s)) : void 0;
 			if (seq === void 0) throw e;
@@ -16039,16 +16289,16 @@ function compile(input) {
 		}
 	}
 }
-function answer(req) {
+serve("528c6d6caed6deefed679583f2d89998f79667abbd2d57653d487b7283203cfd", (req) => {
 	if (req.op === "compile") {
 		const { input } = req;
 		const base = input.tail ? {
 			...input,
 			words: input.words.slice(0, -input.tail)
 		} : void 0;
-		const before = base && compile(base).objects.map((o) => o.key);
+		const before = base && compile(base).out.objects.map((o) => o.key);
 		return {
-			...compile(input),
+			...compile(input).out,
 			before: before ?? null
 		};
 	}
@@ -16064,24 +16314,9 @@ function answer(req) {
 			same
 		};
 	}
+	if (req.op === "defence") return questionsOf(compile(req.input).run);
+	if (req.op === "assess") return assess(String(req.question), String(req.answer), String(req.language));
 	throw new Error("unknown request");
-}
-let text = "";
-stdin.setEncoding("utf8");
-stdin.on("data", (d) => {
-	text += d;
-});
-stdin.on("end", () => {
-	let out;
-	try {
-		out = JSON.stringify({
-			engine: "10cb73a093e0349cebcb3bdb5e2c8283d8b4bd951e5e1d565ab6dc8c9cbcbe1e",
-			result: answer(JSON.parse(text))
-		});
-	} catch {
-		return exit(3);
-	}
-	stdout.write(out, () => exit(0));
 });
 
 export {  };

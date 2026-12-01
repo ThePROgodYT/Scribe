@@ -19,9 +19,9 @@ from ..trust.api import Json, idempotency_key
 from . import accounts
 from .documents import Documents, not_found, path_id
 from .payloads import Kind, _whole, exact_text, invalid, one_line, read_payload
-from .routes import Body, Language, The, Who, _Patch, no_exam_credentials, read
+from .routes import Body, Language, The, Who, _Patch, no_exam_credentials, rate, read
 
-router = APIRouter(prefix="/api/v1/documents", dependencies=[Depends(no_exam_credentials)])
+router = APIRouter(prefix="/api/v1/documents", dependencies=[Depends(no_exam_credentials), Depends(rate)])
 
 Subject = Literal["mathematics", "physics", "chemistry", "biology", "computer-science", "engineering", "music", "humanities", "geography"]
 Title = Annotated[str, one_line(200)]

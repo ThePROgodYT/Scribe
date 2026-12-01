@@ -27,6 +27,12 @@ TABLES = {
     "scribe.idempotency_keys": ("user_id", "request_hash", "'stolen'", "", ""),
     "scribe.compilations": ("user_id", "engine", "'stolen'", "", ""),
     "scribe.readings": ("user_id", "words", "'stolen'", "", ""),
+    "scribe.defence_sessions": ("user_id", "subject", "'stolen'", "", ""),
+    "scribe.defence_answers": ("user_id", "text", "'stolen'", "", ""),
+    "scribe.consents": ("user_id", "notice", "'stolen'", "", ""),
+    "scribe.graph_nodes": ("user_id", "label", "'stolen'", "", ""),
+    "scribe.graph_edges": ("user_id", "note", "'stolen'", "", ""),
+    "scribe.graph_evidence": ("user_id", "title", "'stolen'", "", ""),
 }
 CHILDREN = ("scribe.document_words", "scribe.objects", "scribe.versions")  # rows of one document
 
@@ -38,6 +44,8 @@ def _id(user: str, what: int, n: int) -> str:
 # document 1 is open and document 2 is in the bin; each has one object and one version. The closed account has one document.
 A_DOC, A_BIN, B_DOC, B_BIN, D_DOC = (_id(u, 1, n) for u, n in ((A, 1), (A, 2), (B, 1), (B, 2), (DELETED, 1)))
 A_OBJ, B_OBJ, A_VER, B_VER = _id(A, 2, 1), _id(B, 2, 1), _id(A, 3, 1), _id(B, 3, 1)
+A_SES, B_SES, A_ANS, B_ANS, A_NODE, A_NODE2, B_NODE, B_NODE2, D_NODE = (_id(u, w, n) for u, w, n in (
+    (A, 4, 1), (B, 4, 1), (A, 5, 1), (B, 5, 1), (A, 6, 1), (A, 6, 2), (B, 6, 1), (B, 6, 2), (DELETED, 6, 1)))
 NOWHERE = "eeeeeeee-0009-4000-8000-000000000009"  # no row has it
 
 
@@ -120,7 +128,18 @@ SEED = [
         f"('{_id(user, 3, n)}', '{user}', '{_id(user, 1, n)}', 'created', 1, '{text}', '[]', 0, 2, 1, '{{}}')",  # the trigger, where it is on, says what is true
         f"insert into scribe.compilations (user_id, document_id, state, words, engine, result) values ('{user}', '{_id(user, 1, n)}', 1, 1, 'x', '{{\"say\": \"{text}\"}}')",
         f"insert into scribe.readings (user_id, document_id, object_key, words, candidates, shown) values ('{user}', '{_id(user, 1, n)}', 'k', '{text}', '[]', '[]')",
-        f"insert into scribe.idempotency_keys (user_id, key, request_hash, document_id) values ('{user}', 'key-{n}', '{text}', '{_id(user, 1, n)}')")),
+        f"insert into scribe.idempotency_keys (user_id, key, request_hash, document_id) values ('{user}', 'key-{n}', '{text}', '{_id(user, 1, n)}')",
+        "insert into scribe.defence_sessions (id, user_id, document_id, document_version, subject, engine, questions, left_out) values "
+        f"('{_id(user, 4, n)}', '{user}', '{_id(user, 1, n)}', 1, '{text}', 'x', '[]', '[]')",
+        "insert into scribe.defence_answers (id, user_id, session_id, question, text, language, feedback, engine) values "
+        f"('{_id(user, 5, n)}', '{user}', '{_id(user, 4, n)}', 'q', '{text}', 'en', '{{\"points\": [{{\"present\": true}}]}}', 'x')",
+        f"insert into scribe.consents (user_id, what, number, granted, notice) values ('{user}', 'knowledge_graph', {n}, true, '{text}')",
+        f"insert into scribe.graph_nodes (id, user_id, label) values ('{_id(user, 6, n)}', '{user}', '{text}')",
+        "insert into scribe.graph_evidence (user_id, node_id, document_id, kind, title, words) values "
+        f"('{user}', '{_id(user, 6, n)}', '{_id(user, 1, n)}', 'encountered', '{text}', '{text}')")),
+    *("insert into scribe.graph_edges (user_id, from_node, to_node, kind, note) values "
+      f"('{user}', '{_id(user, 6, 1)}', '{_id(user, 6, 2)}', 'related', '{text}'), ('{user}', '{_id(user, 6, 2)}', '{_id(user, 6, 1)}', 'prerequisite', '{text}')"
+      for user, text in ((A, "mine"), (B, "secret"))),
     f"update scribe.users set deleted_at = now() where id = '{DELETED}'",
 ]
 OPEN = [
@@ -496,14 +515,87 @@ def forge_a_verdict(lab: Lab) -> None:
     assert lab.admin(states) == [("not-validated", "unchecked", "T1", "student")]
 
 
+def graph_of_other(lab: Lab) -> None:
+    """Nothing of mine hangs on another's node, document, session or answer, and the refusal does not say whether it exists."""
+    more = (", kind, title, words", ", 'explained', 'x', 'x'") if lab.opened else ("", "")  # the trigger that fills them in is off
+
+    def edge(user: str, a: str, b: str, doc: str = "null") -> str:
+        return f"insert into scribe.graph_edges (user_id, from_node, to_node, kind, document_id) values ('{user}', '{a}', '{b}', 'same_as', {doc})"
+
+    def proof(user: str, node: str, doc: str, session: str = "null", answer: str = "null") -> str:
+        return (f"insert into scribe.graph_evidence (user_id, node_id, document_id, session_id, answer_id{more[0]}) "
+                f"values ('{user}', '{node}', '{doc}', {session}, {answer}{more[1]})")
+    before = lab.truth()
+    codes = {str(lab.attempt(q)) for n in (B_NODE, D_NODE, NOWHERE) for q in (edge(A, A_NODE, n), edge(A, n, A_NODE), proof(A, n, A_DOC))}
+    codes |= {str(lab.attempt(q)) for d in (B_DOC, B_BIN, D_DOC, NOWHERE) for q in (edge(A, A_NODE, A_NODE2, f"'{d}'"), proof(A, A_NODE, d))}
+    codes |= {str(lab.attempt(proof(A, A_NODE, A_DOC, f"'{s}'", f"'{a}'"))) for s, a in ((B_SES, B_ANS), (A_SES, B_ANS), (B_SES, A_ANS), (NOWHERE, NOWHERE))}
+    assert codes == {"23503"}, codes
+    lab.unchanged((edge(B, B_NODE, B_NODE2),), (proof(B, B_NODE, B_DOC),), (f"update scribe.graph_evidence set node_id = '{A_NODE}' where user_id = '{B}'",),
+                  (f"update scribe.graph_evidence set node_id = '{B_NODE}'",), (f"update scribe.graph_edges set to_node = '{B_NODE}'",),
+                  (f"update scribe.graph_edges set from_node = '{A_NODE}' where user_id <> '{A}'",))
+    assert lab.truth() == before
+    assert lab.attempt(proof(A, A_NODE, A_DOC, f"'{A_SES}'", f"'{A_ANS}'")) == []  # one's own works
+    if not lab.opened:  # and the database says what it is
+        assert lab.admin("select kind, words from scribe.graph_evidence where answer_id is not null") == [("explained", "mine")]
+
+
+def without_consent(lab: Lab) -> None:
+    """The last word counts, and it is each user's own: B's yes does not open A's graph."""
+    def say(who: str, yes: str, n: int) -> str:
+        extra = (", number", f", {n}") if lab.opened else ("", "")
+        return f"insert into scribe.consents (user_id, what, granted, notice{extra[0]}) values ('{who}', 'knowledge_graph', {yes}, 'n1'{extra[1]})"
+    lab.unchanged((say(B, "false", 9),), (f"update scribe.consents set granted = false where user_id = '{B}'",))
+    more = (", kind, title, words", ", 'demonstrated', 'x', 'x'") if lab.opened else ("", "")
+    put = (f"insert into scribe.graph_nodes (user_id, label) values ('{A}', 'x')",
+           f"insert into scribe.graph_edges (user_id, from_node, to_node, kind) values ('{A}', '{A_NODE}', '{A_NODE2}', 'same_as')",
+           f"insert into scribe.graph_evidence (user_id, node_id, document_id{more[0]}) values ('{A}', '{A_NODE}', '{A_DOC}'{more[1]})")
+    for q in put:
+        assert lab.attempt(q) == [], q
+    tables = ("scribe.graph_nodes", "scribe.graph_edges", "scribe.graph_evidence")
+    held = [lab.admin(f"select * from {t} where user_id = '{A}' order by id") for t in tables]
+    assert lab.attempt(say(A, "false", 3)) == []
+    for q in put:
+        assert lab.attempt(q) == "42501", q
+    for q in ("update scribe.graph_nodes set label = 'y'", f"update scribe.graph_evidence set node_id = '{A_NODE2}'", f"update scribe.graph_edges set to_node = '{A_NODE}'"):
+        assert lab.attempt(q) == [], q  # no row can be changed
+    assert [lab.admin(f"select * from {t} where user_id = '{A}' order by id") for t in tables] == held
+    assert lab.attempt("delete from scribe.graph_nodes") == []  # taking away is always possible
+    assert lab.admin(f"select count(*) from scribe.graph_evidence where user_id = '{A}'") == [(0,)]
+    assert lab.admin(f"select count(*) from scribe.graph_nodes where user_id = '{B}'") == [(2,)]
+
+
+def forge_the_practice(lab: Lab) -> None:
+    """The app role cannot make or change a question, an answer, its feedback, a consent that was given, or what evidence is."""
+    assert lab.run(A, "select 1 from scribe.defence_answers")
+    if lab.opened:
+        return
+    for sql in (f"insert into scribe.defence_sessions (user_id, document_id, document_version, subject, engine, questions, left_out) values ('{A}', '{A_DOC}', 1, 'x', 'x', '[]', '[]')",
+                f"insert into scribe.defence_answers (user_id, session_id, question, text, language, feedback, engine) values ('{A}', '{A_SES}', 'q', 'x', 'en', '{{}}', 'x')",
+                "update scribe.defence_sessions set questions = '[]'", "update scribe.defence_answers set feedback = '{}'", "update scribe.defence_answers set text = 'x'",
+                "delete from scribe.defence_answers", "update scribe.consents set granted = false", "delete from scribe.consents",
+                f"insert into scribe.consents (user_id, what, granted, notice, number) values ('{A}', 'knowledge_graph', true, 'x', 99)",
+                f"insert into scribe.graph_evidence (user_id, node_id, document_id, kind) values ('{A}', '{A_NODE}', '{A_DOC}', 'demonstrated')",
+                "update scribe.graph_evidence set kind = 'demonstrated'", "update scribe.graph_evidence set words = 'x'", f"update scribe.graph_evidence set document_id = '{A_BIN}'",
+                "update scribe.graph_edges set kind = 'same_as'"):
+        assert lab.attempt(sql) == "42501", sql
+    keep = f"insert into scribe.graph_evidence (user_id, node_id, document_id, object_id) values ('{A}', '{A_NODE}', '{A_DOC}', '{A_OBJ}')"
+    assert lab.attempt(keep) == [] and lab.attempt(f"update scribe.objects set payload = '{{}}' where id = '{A_OBJ}'") == [] and lab.attempt(keep) == []
+    assert lab.admin("select kind, verdict from scribe.graph_evidence where object_id is not null order by kind") == [("demonstrated", "verified"), ("encountered", "unchecked")]
+    assert lab.attempt(f"delete from scribe.defence_sessions where id = '{A_SES}'") == []  # with its answers
+    assert lab.admin(f"select count(*) from scribe.defence_answers where user_id = '{A}'") == [(1,)]
+    assert lab.admin(f"select count(*) from scribe.defence_answers where user_id = '{B}'") == [(2,)]
+
+
 ATTACKS = [read_others, read_by_side_door, update_others, delete_others, insert_as_other, existence_oracle, upsert_over, move_owner,
            soft_deleted, change_role, row_security_off, alter_policies, search_path_tricks, leaky_function, own_objects, prepared_plan,
-           leave_behind, child_of_other, move_child, delete_by_cascade, the_same_id, history_of_the_deleted, copy_from_other, forge_a_verdict]
+           leave_behind, child_of_other, move_child, delete_by_cascade, the_same_id, history_of_the_deleted, copy_from_other, forge_a_verdict,
+           graph_of_other, without_consent, forge_the_practice]
 
 
 # --- the compiler's role: run on a connection of scribe_compiler ------------------------------------------------------------
 
-COMPILERS = ("scribe.documents", "scribe.document_words", "scribe.objects", "scribe.versions", "scribe.idempotency_keys", "scribe.compilations", "scribe.readings")
+COMPILERS = ("scribe.documents", "scribe.document_words", "scribe.objects", "scribe.versions", "scribe.idempotency_keys", "scribe.compilations", "scribe.readings",
+             "scribe.defence_sessions", "scribe.defence_answers")
 
 
 def compiler_reads_others(lab: Lab) -> None:
@@ -515,7 +607,7 @@ def compiler_reads_others(lab: Lab) -> None:
                   f"delete from {t} returning user_id"):
             only_mine(lab, lab.attempt("savepoint s", q), q)
         assert lab.attempt(f"select user_id from {t}", user=DELETED) == [] and lab.attempt(f"select user_id from {t}", user=GHOST) == [], t
-    for t in ("scribe.user_preferences", "scribe.probe"):
+    for t in ("scribe.user_preferences", "scribe.probe", "scribe.consents", "scribe.graph_nodes", "scribe.graph_edges", "scribe.graph_evidence"):
         assert lab.attempt(f"select * from {t}") == "42501", t
     assert lab.attempt("select display_name from scribe.users") == "42501"
     assert [str(r[0]) for r in lab.run(A, "select id from scribe.users")] == [A]
@@ -535,7 +627,9 @@ def compiler_writes_others(lab: Lab) -> None:
     for sql in (f"insert into scribe.objects (user_id, document_id, kind, payload, position) values ('{A}', '{B_DOC}', 'label', '{{}}', 9)",
                 f"insert into scribe.compilations (user_id, document_id, state, words, engine, result) values ('{A}', '{B_DOC}', 1, 1, 'x', '{{}}')",
                 f"insert into scribe.readings (user_id, document_id, object_key, words, candidates, shown) values ('{A}', '{B_DOC}', 'k', 'x', '[]', '[]')",
-                f"insert into scribe.document_words (user_id, document_id, text, kind) values ('{A}', '{B_DOC}', 'x', 'command')"):
+                f"insert into scribe.document_words (user_id, document_id, text, kind) values ('{A}', '{B_DOC}', 'x', 'command')",
+                f"insert into scribe.defence_sessions (user_id, document_id, document_version, subject, engine, questions, left_out) values ('{A}', '{B_DOC}', 1, 'x', 'x', '[]', '[]')",
+                f"insert into scribe.defence_answers (user_id, session_id, question, text, language, feedback, engine) values ('{A}', '{B_SES}', 'q', 'x', 'en', '{{}}', 'x')"):
         assert lab.attempt(sql) == "23503", sql
 
 
@@ -547,7 +641,8 @@ def compiler_changes_the_student(lab: Lab) -> None:
                 "update scribe.documents set deleted_at = now()", "delete from scribe.documents", "insert into scribe.documents (user_id, title, subject) values ('%s', 'x', 'physics')" % A,
                 "update scribe.users set display_name = 'x'", f"insert into scribe.users (id) values ('{GHOST}')", "update scribe.versions set snapshot = '[]'",
                 f"insert into scribe.versions (user_id, document_id, action) values ('{A}', '{A_DOC}', 'object_changed')", "delete from scribe.versions", "truncate scribe.objects",
-                "alter table scribe.objects disable trigger guard", "drop policy compiler_own on scribe.objects", "create table scribe.x (i int)", "set role scribe_owner", "set role scribe_app"):
+                "alter table scribe.objects disable trigger guard", "drop policy compiler_own on scribe.objects", "create table scribe.x (i int)", "set role scribe_owner", "set role scribe_app",
+                "update scribe.defence_answers set text = 'x'", "update scribe.defence_sessions set questions = '[]'", "delete from scribe.defence_answers", "delete from scribe.defence_sessions"):
         assert lab.attempt(sql) == "42501", sql
     hand = f"select count(*) from scribe.objects where user_id = '{A}' and air is null"
     before = lab.admin(hand)
@@ -561,3 +656,49 @@ def compiler_changes_the_student(lab: Lab) -> None:
 
 
 COMPILER_ATTACKS = [compiler_reads_others, compiler_writes_others, compiler_changes_the_student]
+
+
+# --- the eraser's role: run on a connection of scribe_eraser ------------------------------------------------------------
+
+ERASES = ("scribe.documents", "scribe.user_preferences", "scribe.idempotency_keys", "scribe.consents", "scribe.graph_nodes")
+
+
+def eraser_and_the_open(lab: Lab) -> None:
+    """While an account is open nothing of it can be deleted, or even seen; and no other account can be closed."""
+    def mine() -> dict[str, Any]:
+        return {t: lab.admin(f"select count(*) from {t} where {o[0]} = '{A}'") for t, o in TABLES.items()}
+    before, held = lab.truth(), mine()
+    for t in ERASES:
+        for sql in (f"delete from {t}", f"delete from {t} where user_id = '{B}'", f"select user_id from {t}"):
+            assert lab.attempt(sql) == [], (t, sql)
+    for sql in (f"update scribe.users set deleted_at = now() where id = '{B}'", f"update scribe.users set deleted_at = now() where id <> '{A}'"):
+        assert lab.attempt(sql) == [], sql
+    assert lab.attempt(f"update scribe.users set deleted_at = now() where id = '{A}'", user=B) == []
+    assert lab.attempt("update scribe.users set deleted_at = null", user=DELETED) in ([], "42501")
+    assert lab.attempt("update scribe.users set deleted_at = null where id = '%s'" % A) == "42501"  # it closes, and does nothing else with a user
+    for sql in ("select display_name from scribe.users", f"update scribe.users set id = '{NOWHERE}'", "delete from scribe.users",
+                f"insert into scribe.users (id) values ('{GHOST}')", "select title from scribe.documents", "update scribe.documents set title = 'x'", "truncate scribe.documents",
+                "set role scribe_owner", "set role scribe_app", "set role scribe_compiler", "select scribe.graph_on()", "create table scribe.x (i int)",
+                *(f"select * from {t}" for t in TABLES), *(f"delete from {t}" for t in TABLES if t not in (*ERASES, "scribe.users"))):
+        assert lab.attempt(sql) == "42501", sql
+    assert lab.truth() == before and mine() == held
+    assert [str(r[0]) for r in lab.run(A, "select id from scribe.users")] == [A] and lab.run(GHOST, "select id from scribe.users") == []
+
+
+def eraser_closes_and_erases_its_own(lab: Lab) -> None:
+    before = lab.truth()
+    assert lab.attempt(f"select id from scribe.users where id = '{A}' for update") != []
+    assert lab.attempt(f"update scribe.users set deleted_at = now(), display_name = null where id = '{A}'") == []
+    assert lab.attempt(f"select id from scribe.users where id = '{A}' for update") != []  # it can still be locked, for what is on its way
+    for sql in (f"update scribe.users set deleted_at = null where id = '{A}'", "update scribe.users set deleted_at = null, display_name = 'x'"):
+        assert lab.attempt(sql) == "42501", sql
+        assert lab.admin(f"select deleted_at is not null from scribe.users where id = '{A}'") == [(True,)], "never opened again"
+    for t in ERASES:
+        assert lab.attempt(f"delete from {t}") == [], t
+    for t, (owner, *_) in TABLES.items():
+        if t not in ("scribe.users", "scribe.probe"):
+            assert lab.admin(f"select count(*) from {t} where {owner} = '{A}'") == [(0,)], t
+    assert lab.truth() == before and lab.admin(f"select display_name, deleted_at is not null from scribe.users where id = '{A}'") == [(None, True)]
+
+
+ERASER_ATTACKS = [eraser_and_the_open, eraser_closes_and_erases_its_own]
