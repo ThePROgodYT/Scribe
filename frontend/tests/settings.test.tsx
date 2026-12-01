@@ -76,7 +76,7 @@ describe("settings", () => {
     const patch = calls.find((c) => c.method === "PATCH")!
     expect(patch.body).toEqual({ base_version: 5, larger_text: true })
     expect(document.activeElement).toBe(toggle)
-    expect(document.documentElement.classList.contains("large-text")).toBe(true)
+    await waitFor(() => expect(document.documentElement.classList.contains("large-text")).toBe(true))
     expect(saveButton().disabled).toBe(true)
   })
 
@@ -137,7 +137,8 @@ describe("settings", () => {
     mode = "ok"
     fireEvent.click(saveButton())
     await waitFor(() => expect(status().textContent).toBe("Saved."))
-    expect(document.documentElement.classList.contains("reduce-motion")).toBe(true)
+    // the class is put on the page by an effect after the render that says "Saved.": wait for that signal, not for a moment in time
+    await waitFor(() => expect(document.documentElement.classList.contains("reduce-motion")).toBe(true))
   })
 
   it("reports a failed load with a retry, and no invented values", async () => {

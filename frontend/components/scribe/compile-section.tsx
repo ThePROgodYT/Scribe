@@ -7,6 +7,7 @@ import { DOC_LANGUAGES, type DocumentFull } from "@/lib/api/documents"
 import type { ApiError } from "@/lib/api/errors"
 import { KIND_WORDS, LANGUAGE_SUPPORT, WORD_STATE_WORDS, givenWord, kindWord, wordSummary } from "@/lib/compiler/words"
 import { languageName, subjectName } from "@/lib/documents/labels"
+import { languageOption } from "@/lib/subjects"
 import { engineReason, errorWords } from "@/lib/documents/messages"
 import { focusObject } from "@/lib/documents/focus"
 import { objectLabel, timeWords } from "@/lib/documents/objects"
@@ -147,7 +148,7 @@ export function CompileSection({ doc, compiler, inBin, add }: { doc: DocumentFul
           <textarea id="more-words" value={add.value} rows={4} onChange={(e) => add.setValue(e.target.value)} aria-describedby="more-words-count" className={FIELD} />
           <div className="flex flex-wrap items-center gap-2">
             <label className="text-xs text-muted-foreground"><span className="sr-only">Language of these words</span>
-              <select value={add.language} onChange={(e) => add.setLanguage(e.target.value)} className={`${FIELD} scribe-select min-h-11 w-auto`}>{DOC_LANGUAGES.map((l) => <option key={l} value={l}>{languageName(l)}</option>)}</select></label>
+              <select value={add.language} onChange={(e) => add.setLanguage(e.target.value)} className={`${FIELD} scribe-select min-h-11 w-auto`}>{DOC_LANGUAGES.map((l) => <option key={l} value={l}>{languageOption(l, doc.subject)}</option>)}</select></label>
             <span id="more-words-count" className={`text-[11px] ${add.count > add.max ? "text-[#b84e4e]" : "text-muted-foreground"}`}>{add.count} of {add.max} characters</span>
             <button type="submit" disabled={add.value.trim() === "" || add.count > add.max} className={PRIMARY}>{add.kind === "command" ? "Add command" : "Add words"}</button>
           </div>

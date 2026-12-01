@@ -15,6 +15,7 @@ import { errorWords, isAborted } from "@/lib/documents/messages"
 import { objectLabel } from "@/lib/documents/objects"
 import type { WriteResult } from "@/lib/documents/use-document"
 import { useStoredState } from "@/lib/documents/use-stored-state"
+import { MIC_NOTICE_BASE } from "@/components/scribe/dictation"
 import { canListen, canSpeak, listen, recognitionLang, speak, stopSpeaking, type Listening } from "@/lib/speech/browser"
 import { VerdictBadge } from "@/components/scribe/verdict"
 
@@ -138,7 +139,7 @@ export function SpeechView({ doc, object }: { doc: DocumentFull; object: ApiObje
   )
 }
 
-const MIC_NOTICE = "Your browser will listen through the microphone. Depending on the browser, the audio may be sent to its speech service, outside SCRIBE and away from this device. SCRIBE only receives the text, which is put in the box for you to check. Nothing is sent to SCRIBE until you press Send command."
+const MIC_NOTICE = `${MIC_NOTICE_BASE} Nothing is sent to SCRIBE until you press Send command.`
 
 /**
  * Speak-to-Edit for one object: a command in words, typed (or put in the box by the browser's own recognition, if the person asks for it).

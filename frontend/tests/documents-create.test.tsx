@@ -166,7 +166,7 @@ describe("the shell", () => {
     expect(document.body.textContent).not.toMatch(/Sample data/i)
     const exportButton = screen.getByRole("button", { name: /export \(not available yet\)/i })
     expect(exportButton.getAttribute("aria-disabled")).toBe("true")
-    expect(exportButton.getAttribute("title")).toMatch(/arrives with compiling/)
+    expect(exportButton.getAttribute("title")).toMatch(/not available yet/i) // changed: "arrives with compiling" is gone, compiling exists and export still does not
     fireEvent.click(exportButton)
     expect((await screen.findAllByText(/export is not available yet/i)).length).toBeGreaterThan(0)
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull() // the document page has its own, real ones

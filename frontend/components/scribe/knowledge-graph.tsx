@@ -5,7 +5,7 @@ import Link from "next/link"
 import { Background, Controls, MiniMap, ReactFlow, type Edge, type Node } from "@xyflow/react"
 import { ArrowRight, BookOpen, Check, CircleDot, Lightbulb, RotateCcw } from "lucide-react"
 import { MiniLabel, StatusDot } from "@/components/scribe/primitives"
-import { projectileConcepts } from "@/lib/mock-data"
+import { projectileConcepts } from "@/lib/sample-data"
 
 const graphNodes: Node[] = [
   { id: "differentiation", position: { x: 35, y: 180 }, data: { label: "Differentiation" }, style: { background: "var(--card)", color: "var(--foreground)", border: "1px solid var(--border)", borderRadius: 12, padding: 13, fontSize: 12, fontWeight: 600, width: 150, boxShadow: "0 3px 14px rgba(25,30,60,.06)" } },

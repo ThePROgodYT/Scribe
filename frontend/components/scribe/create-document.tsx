@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react"
 import Link from "next/link"
 import { Loader2 } from "lucide-react"
+import { Dictation } from "@/components/scribe/dictation"
 import { LeaveGuard } from "@/components/scribe/leave-guard"
 import { MiniLabel } from "@/components/scribe/primitives"
 import { useSession } from "@/components/scribe/session-provider"
@@ -11,9 +12,11 @@ import { DOC_LANGUAGES, SUBJECTS, type DocumentFull } from "@/lib/api/documents"
 import type { ApiError } from "@/lib/api/errors"
 import { intentFor, outcomeUnknown, settleIntent } from "@/lib/api/intent"
 import { LANGUAGE_SUPPORT, wordSummary } from "@/lib/compiler/words"
-import { countChars, languageName, subjectName } from "@/lib/documents/labels"
+import { countChars, isSubject, subjectName } from "@/lib/documents/labels"
 import { engineReason, errorWords } from "@/lib/documents/messages"
 import { useStoredState } from "@/lib/documents/use-stored-state"
+import { recognitionLang } from "@/lib/speech/browser"
+import { EXAMPLES, TEMPLATES, languageOption, type SubjectExample, type Template } from "@/lib/subjects"
 
 const FIELD = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-1"
 const MAX_WORDS = 20000
@@ -36,6 +39,9 @@ export function CreateDocument() {
   const [made, setMade] = useState<DocumentFull | null>(null)
   const sending = useRef(false)
   const done = useRef<HTMLHeadingElement>(null)
+  const [guide, setGuide] = useState<Template | null>(null)
+  const [example, setExample] = useState<{ ex: SubjectExample; subject: string; state: "applied" | "offered" } | null>(null)
+  const read = useRef(false)
   const id = useId()
   useEffect(() => { if (made) done.current?.focus() }, [made?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [status, setStatus] = useState<CompilerStatus | null>(null)
@@ -54,6 +60,30 @@ export function CreateDocument() {
     return () => c.abort()
   }, [api, madeId])
   useEffect(() => () => compileCall.current?.abort(), []) // leaving the page stops waiting; the words are already saved
+
+  // A subject page or a template can open this form with ?subject=, ?example=1 or ?template=. Only known ids are read, and nothing is saved by it.
+  useEffect(() => {
+    if (read.current) return
+    read.current = true
+    const q = new URLSearchParams(window.location.search)
+    const subject = q.get("subject") ?? ""
+    const tpl = TEMPLATES.find((t) => t.id === q.get("template"))
+    const ex = q.get("example") === "1" && isSubject(subject) ? EXAMPLES[subject] : undefined
+    if (!tpl && !isSubject(subject)) return
+    window.history.replaceState(null, "", window.location.pathname)
+    if (tpl) {
+      setGuide(tpl)
+      form.setValue((old) => ({ ...old, subject: tpl.subject, title: old.title.trim() === "" ? tpl.suggestedTitle : old.title }))
+    } else if (ex) {
+      if (form.value.words.trim() === "") { form.setValue((old) => ({ ...old, subject, language: ex.language, title: old.title.trim() === "" ? ex.title : old.title, words: ex.words })); setExample({ ex, subject, state: "applied" }) }
+      else { form.setValue((old) => ({ ...old, subject })); setExample({ ex, subject, state: "offered" }) }
+    } else form.setValue((old) => ({ ...old, subject }))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const useExample = () => {
+    if (!example) return
+    form.setValue((old) => ({ ...old, subject: example.subject, language: example.ex.language, title: old.title.trim() === "" ? example.ex.title : old.title, words: example.ex.words }))
+    setExample({ ...example, state: "applied" })
+  }
 
   const compile = async () => {
     if (!made || compileCall.current) return
@@ -153,7 +183,7 @@ export function CreateDocument() {
 
         <div className="mt-5 flex flex-wrap gap-2">
           <Link href={`/app/document/${encodeURIComponent(made.id)}`} className="inline-flex min-h-11 items-center rounded-lg bg-[#4458d6] px-4 text-xs text-white hover:bg-[#384bbf]">Open the document</Link>
-          <button type="button" onClick={() => { compileCall.current?.abort(); setMade(null); setCompiled(null); setCompileError(null) }} className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-xs hover:bg-muted">Write another</button>
+          <button type="button" onClick={() => { compileCall.current?.abort(); setMade(null); setCompiled(null); setCompileError(null); setGuide(null); setExample(null) }} className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-xs hover:bg-muted">Write another</button>
         </div>
       </div>
     )
@@ -168,16 +198,37 @@ export function CreateDocument() {
         <p className="mt-1 text-sm text-muted-foreground">Your words are saved exactly as you type them. After saving you can compile them: SCRIBE then reads them and makes the equations and other objects.</p>
       </div>
       {form.restored && <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs">Your earlier unsaved input is back.</p>}
+      {guide && (
+        <aside id={`${id}-guide`} data-template-guide aria-labelledby={`${id}-guide-h`} className="rounded-xl border border-border bg-card p-4">
+          <h3 id={`${id}-guide-h`} className="text-sm font-semibold">Starting point: {guide.title}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">{guide.description}</p>
+          <p className="mt-2 text-xs font-medium">Questions to think about while you write</p>
+          <ul className="mt-1 list-disc pl-5 text-xs leading-5">{guide.prompts.map((p) => <li key={p}>{p}</li>)}</ul>
+          <p className="mt-2 text-[11px] text-muted-foreground">These are only guidance. They are not put in your words and nothing here is saved: the box below is empty for you to fill in.</p>
+          <button type="button" onClick={() => setGuide(null)} className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2">Hide the guidance</button>
+        </aside>
+      )}
+      {example?.state === "applied" && <p role="status" data-example-note className="rounded-lg bg-muted/50 px-3 py-2 text-xs">Example words from SCRIBE&apos;s tests are in the box. Nothing has been saved. Change them as you like: Create document saves what is in the box as your words.</p>}
+      {example?.state === "offered" && (
+        <div role="group" aria-label="Example words" data-example-offer className="rounded-lg border border-border bg-muted/30 p-3 text-xs">
+          <p>You already have unsaved words in the box. They were left as they are.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" onClick={useExample} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2">Replace them with the example</button>
+            <button type="button" onClick={() => setExample(null)} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2">Keep my words</button>
+          </div>
+        </div>
+      )}
       <div><label htmlFor={`${id}-title`} className="text-xs font-medium">Title</label><input id={`${id}-title`} value={f.title} maxLength={200} onChange={(e) => set({ title: e.target.value })} className={`${FIELD} mt-1 min-h-11`} /></div>
       <div className="flex flex-wrap gap-3">
         <div><label htmlFor={`${id}-subject`} className="text-xs font-medium">Subject</label><select id={`${id}-subject`} value={f.subject} onChange={(e) => set({ subject: e.target.value })} className={`${FIELD} scribe-select mt-1 min-h-11`}>{SUBJECTS.map((s) => <option key={s} value={s}>{subjectName(s)}</option>)}</select></div>
-        <div><label htmlFor={`${id}-lang`} className="text-xs font-medium">Language of your words</label><select id={`${id}-lang`} value={f.language} onChange={(e) => set({ language: e.target.value })} className={`${FIELD} scribe-select mt-1 min-h-11`}>{DOC_LANGUAGES.map((l) => <option key={l} value={l}>{languageName(l)}</option>)}</select></div>
+        <div><label htmlFor={`${id}-lang`} className="text-xs font-medium">Language of your words</label><select id={`${id}-lang`} value={f.language} onChange={(e) => set({ language: e.target.value })} className={`${FIELD} scribe-select mt-1 min-h-11`}>{DOC_LANGUAGES.map((l) => <option key={l} value={l}>{languageOption(l, f.subject)}</option>)}</select></div>
       </div>
       <p className="-mt-2 text-[11px] text-muted-foreground">{LANGUAGE_SUPPORT}</p>
       <div>
         <label htmlFor={`${id}-words`} className="text-xs font-medium">Your words</label>
-        <textarea id={`${id}-words`} value={f.words} rows={10} onChange={(e) => set({ words: e.target.value })} aria-describedby={`${id}-count`} className={`${FIELD} mt-1`} />
+        <textarea id={`${id}-words`} value={f.words} rows={10} onChange={(e) => set({ words: e.target.value })} aria-describedby={`${id}-count${guide ? ` ${id}-guide` : ""}`} className={`${FIELD} mt-1`} />
         <p id={`${id}-count`} className={`mt-1 text-[11px] ${chars > MAX_WORDS ? "text-[#b84e4e]" : "text-muted-foreground"}`}>{chars} of {MAX_WORDS} characters. Spaces, line breaks and capital letters are kept as you type them.</p>
+        <div className="mt-2"><Dictation lang={recognitionLang(f.language)} what="your words" closing="Nothing is saved until you press Create document." disabled={busy} onText={(t) => form.setValue((old) => ({ ...old, words: old.words.trim() ? `${old.words.replace(/\s+$/, "")} ${t}` : t }))} /></div>
       </div>
       {(error || note) && (
         <div role="alert" className="rounded-lg border border-[#e3b4b4] bg-[#fbf1f1] p-3 text-xs text-[#8a2f2f] dark:bg-[#3a2323] dark:text-[#f0b9b9]">

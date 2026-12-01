@@ -1,30 +1,59 @@
 "use client"
 
-import { useMemo, useState } from "react"
-import { useRouter } from "next/navigation"
-import { ArrowRight, BookOpen, FlaskConical, FunctionSquare, Search, Sigma, Sparkles } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { useId, useMemo, useState } from "react"
+import Link from "next/link"
+import { ArrowRight, BookOpen, Search, Sparkles } from "lucide-react"
 import { MiniLabel, SubjectMark } from "@/components/scribe/primitives"
-import type { SubjectKey } from "@/lib/types"
+import { subjectName } from "@/lib/documents/labels"
+import { TEMPLATES } from "@/lib/subjects"
 
-const templates: { id: string; title: string; subject: SubjectKey; type: string; description: string; prompt: string }[] = [
-  { id: "proof", title: "Multi-step proof", subject: "mathematics", type: "Proof structure", description: "Build a clear claim, sequence of justified steps, and conclusion.", prompt: "Show a structured proof for the statement that the sum of two even integers is even. Include the claim, a clear variable definition, each justified step, and a concise conclusion." },
-  { id: "motion", title: "Physics investigation", subject: "physics", type: "Explanation + graph", description: "Connect a physical explanation to equations, variables, and a graph.", prompt: "Explain how a projectile moves when air resistance is ignored. Include the assumptions, equations for horizontal and vertical motion, variable definitions, and a description of the trajectory graph." },
-  { id: "reaction", title: "Reaction analysis", subject: "chemistry", type: "Lab report", description: "Organise a reaction, observations, conditions, and conservation checks.", prompt: "Describe a neutralisation reaction between hydrochloric acid and sodium hydroxide. Include the balanced equation, observations, reaction steps, and the conservation of atoms." },
-  { id: "algorithm", title: "Algorithm walkthrough", subject: "computer-science", type: "Code + complexity", description: "Explain an algorithm with pseudocode, a trace, and complexity notes.", prompt: "Explain binary search on a sorted list. Include pseudocode, a short trace, the loop invariant, and time and space complexity." },
-  { id: "music", title: "Music theory note", subject: "music", type: "Notation + explanation", description: "Pair a musical concept with notation, rhythmic structure, and context.", prompt: "Explain the structure of Ādi tāḷa with an eight-beat cycle. Show the beat divisions and a simple swara phrase." },
-  { id: "field-notes", title: "Field observation", subject: "geography", type: "Observation + diagram", description: "Turn observations into a concise geographic explanation with evidence.", prompt: "Explain how a meandering river changes its channel over time. Include erosion and deposition, a labelled diagram description, and a short evidence table." },
-]
-
+/**
+ * Starting points, not documents. Choosing one opens the new-document form with the subject and a suggested title, and shows the questions as
+ * guidance beside it. The questions are never put into the person's words and are never stored. Only subjects with a reader are here, and
+ * each text promises only what that reader does (backend/README.md, Compiler).
+ */
 export function TemplateLibrary() {
-  const router = useRouter()
+  const id = useId()
   const [query, setQuery] = useState("")
-  const [selected, setSelected] = useState(templates[1])
-  const filtered = useMemo(() => templates.filter((template) => `${template.title} ${template.type} ${template.description} ${template.subject}`.toLowerCase().includes(query.toLowerCase())), [query])
-  const start = () => {
-    window.sessionStorage.setItem("scribe-template", JSON.stringify({ subject: selected.subject, input: selected.prompt, format: selected.type }))
-    router.push("/app/create")
-  }
+  const [selectedId, setSelectedId] = useState(TEMPLATES[0].id)
+  const filtered = useMemo(() => TEMPLATES.filter((t) => `${t.title} ${t.kind} ${t.description} ${subjectName(t.subject)}`.toLowerCase().includes(query.trim().toLowerCase())), [query])
+  const selected = TEMPLATES.find((t) => t.id === selectedId) ?? TEMPLATES[0]
 
-  return <div className="mx-auto max-w-[1100px]"><div className="mb-6"><MiniLabel>Thoughtfully structured starting points</MiniLabel><h2 className="mt-2 text-[26px] font-semibold tracking-[-.04em]">Templates</h2><p className="mt-1.5 max-w-[560px] text-sm leading-6 text-muted-foreground">Choose a discipline-specific structure, then make it your own in the creation workspace.</p></div><div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_310px]"><section><label className="mb-3 flex h-10 items-center gap-2 rounded-xl border border-border bg-card px-3"><Search className="size-4 text-muted-foreground"/><input aria-label="Search templates" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search templates" className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"/></label><div className="grid gap-3 sm:grid-cols-2">{filtered.map((template) => <button key={template.id} onClick={() => setSelected(template)} aria-pressed={selected.id === template.id} className={`scribe-panel p-4 text-left transition-colors ${selected.id === template.id ? "border-[#a3ace7] bg-[#fbfbff] dark:bg-[#25283a]" : "hover:bg-muted/30"}`}><div className="flex items-center justify-between"><SubjectMark subject={template.subject} size="sm"/><span className="rounded-full bg-muted px-2 py-1 text-[9px] text-muted-foreground">{template.type}</span></div><h3 className="mt-4 text-sm font-semibold">{template.title}</h3><p className="mt-1.5 text-[10px] leading-5 text-muted-foreground">{template.description}</p><span className="mt-4 inline-flex items-center gap-1 text-[9px] font-medium text-[#5969c7]">Preview structure <ArrowRight className="size-3"/></span></button>)}</div>{filtered.length === 0 && <div className="scribe-panel p-8 text-center"><BookOpen className="mx-auto size-5 text-muted-foreground"/><p className="mt-3 text-xs font-medium">No matching templates</p><p className="mt-1 text-[10px] text-muted-foreground">Try a subject or format name.</p></div>}</section><aside className="scribe-panel h-fit p-4 sm:p-5"><div className="flex items-center gap-2"><Sparkles className="size-4 text-[#6574d3]"/><MiniLabel>Selected structure</MiniLabel></div><div className="mt-4 flex items-center gap-2"><SubjectMark subject={selected.subject} size="sm"/><div><h3 className="text-sm font-semibold">{selected.title}</h3><p className="text-[9px] text-muted-foreground">{selected.type}</p></div></div><p className="mt-4 text-[10px] leading-5 text-muted-foreground">{selected.description}</p><div className="mt-4 rounded-xl bg-muted/35 p-3"><span className="text-[9px] font-semibold uppercase tracking-[.1em] text-muted-foreground">Prompt outline</span><p className="mt-2 text-[10px] leading-5">{selected.prompt}</p></div><Button onClick={start} className="mt-4 h-10 w-full rounded-xl bg-[#4458d6] text-xs text-white hover:bg-[#384bbf]">Use this template <ArrowRight className="size-3.5"/></Button><p className="mt-2 text-center text-[9px] text-muted-foreground">Your prompt is passed locally to the editor.</p></aside></div></div>
+  return (
+    <div className="mx-auto max-w-[1100px]">
+      <div className="mb-6">
+        <MiniLabel>Starting points</MiniLabel>
+        <h2 className="mt-2 text-[26px] font-semibold tracking-[-.04em]">Templates</h2>
+        <p className="mt-1.5 max-w-[620px] text-sm leading-6 text-muted-foreground">A template opens the new-document form with a subject and a title to start from, and some questions to think about while you write. It adds no words: what you write is yours. Chemistry, biology, geography and engineering have no template because SCRIBE has no reader for them yet: it only keeps those words.</p>
+      </div>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_330px]">
+        <section aria-label="Templates">
+          <label htmlFor={`${id}-q`} className="mb-3 flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3"><Search className="size-4 text-muted-foreground" aria-hidden="true" /><span className="sr-only">Search templates</span><input id={`${id}-q`} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search templates" className="min-h-11 min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground" /></label>
+          <p role="status" className="sr-only">{filtered.length} {filtered.length === 1 ? "template" : "templates"} shown.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {filtered.map((t) => (
+              <button key={t.id} type="button" onClick={() => setSelectedId(t.id)} aria-pressed={selected.id === t.id} className={`scribe-panel min-h-11 p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${selected.id === t.id ? "border-[#a3ace7] bg-[#fbfbff] dark:bg-[#25283a]" : "hover:bg-muted/30"}`}>
+                <div className="flex items-center justify-between gap-2"><SubjectMark subject={t.subject} size="sm" /><span className="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground">{t.kind}</span></div>
+                <h3 className="mt-4 text-sm font-semibold">{t.title}</h3>
+                <p className="mt-1 text-[11px] text-muted-foreground">{subjectName(t.subject)}</p>
+                <p className="mt-1.5 text-xs leading-5 text-muted-foreground">{t.description}</p>
+              </button>
+            ))}
+          </div>
+          {filtered.length === 0 && <div className="scribe-panel p-8 text-center"><BookOpen className="mx-auto size-5 text-muted-foreground" aria-hidden="true" /><p className="mt-3 text-xs font-medium">No matching templates</p><p className="mt-1 text-xs text-muted-foreground">Try a subject or a kind of work.</p></div>}
+        </section>
+        <aside aria-labelledby={`${id}-sel`} className="scribe-panel h-fit p-4 sm:p-5">
+          <div className="flex items-center gap-2"><Sparkles className="size-4 text-[#6574d3]" aria-hidden="true" /><MiniLabel>Selected starting point</MiniLabel></div>
+          <div className="mt-4 flex items-center gap-2"><SubjectMark subject={selected.subject} size="sm" /><div><h3 id={`${id}-sel`} className="text-sm font-semibold">{selected.title}</h3><p className="text-[11px] text-muted-foreground">{subjectName(selected.subject)} · {selected.kind}</p></div></div>
+          <p className="mt-4 text-xs leading-5 text-muted-foreground">{selected.description}</p>
+          <div className="mt-4 rounded-xl bg-muted/35 p-3">
+            <h4 className="text-[11px] font-semibold uppercase tracking-[.1em] text-muted-foreground">Questions to think about</h4>
+            <ul className="mt-2 list-disc pl-4 text-xs leading-5">{selected.prompts.map((p) => <li key={p}>{p}</li>)}</ul>
+          </div>
+          <Link href={`/app/create?template=${selected.id}`} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#4458d6] px-4 text-xs text-white hover:bg-[#384bbf] focus-visible:outline-2 focus-visible:outline-offset-2">Start a document from this<ArrowRight className="size-3.5" aria-hidden="true" /></Link>
+          <p className="mt-2 text-center text-[11px] text-muted-foreground">Nothing is created until you press Create document. The questions are not saved.</p>
+        </aside>
+      </div>
+    </div>
+  )
 }

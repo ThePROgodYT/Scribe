@@ -20,6 +20,7 @@ import { DOC_LANGUAGES, STATUSES, SUBJECTS, type ApiObject, type DocumentFull, t
 import { ApiError } from "@/lib/api/errors"
 import { draftKey, setDraft } from "@/lib/draft-store"
 import { countChars, languageName, statusName, subjectName } from "@/lib/documents/labels"
+import { languageOption } from "@/lib/subjects"
 import { errorWords, isAborted } from "@/lib/documents/messages"
 import { KIND_LABEL, actionWords, isKind, objectLabel, provenanceWords, timeWords } from "@/lib/documents/objects"
 import { useCompiler } from "@/lib/documents/use-compiler"
@@ -231,7 +232,7 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
           <label className="text-xs text-muted-foreground"><span className="sr-only">Status (your own label)</span>
             <select value={doc.status} disabled={inBin} aria-describedby={idStatus} onChange={(e) => void change("Change the status", { status: e.target.value })} className={`${FIELD} scribe-select min-h-11 w-auto`}>{STATUSES.map((s) => <option key={s} value={s}>{statusName(s)}</option>)}</select></label>
           <label className="text-xs text-muted-foreground"><span className="sr-only">Language of the document</span>
-            <select value={doc.language} disabled={inBin} onChange={(e) => void change("Change the language", { language: e.target.value })} className={`${FIELD} scribe-select min-h-11 w-auto`}>{DOC_LANGUAGES.map((l) => <option key={l} value={l}>{languageName(l)}</option>)}</select></label>
+            <select value={doc.language} disabled={inBin} onChange={(e) => void change("Change the language", { language: e.target.value })} className={`${FIELD} scribe-select min-h-11 w-auto`}>{DOC_LANGUAGES.map((l) => <option key={l} value={l}>{languageOption(l, doc.subject)}</option>)}</select></label>
           {!inBin && <button type="button" onClick={() => void toBin()} className={BTN}><Trash2 className="size-3.5" />Move to the bin</button>}
         </div>
         <p id={idStatus} className="mt-1 text-[11px] text-muted-foreground">The status is your own label. It says nothing about whether anything was checked.</p>

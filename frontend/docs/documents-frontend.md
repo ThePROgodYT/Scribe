@@ -57,3 +57,21 @@ Real shapes worth knowing: checker ids come as families (`cas.*`, `fbd.*`, `grap
 `where.part` values are opaque ids (`e3`, `s3`, `stmt/s5`, `test/a6`, `avartana1`, `tala`) that no rendered element carries, so a part link shows the part and moves focus to its object;
 accepting a held change turns `polish-sN` into `applied-sN` and makes a T3 change on the same sentence `stale`; a word whose engine sentence is "I could not read that" still has state `read`, so the page adds "Needs your review" where objects made from it need review;
 "delete line 6" on a code object asks for confirmation; "read ..." commands are refused as `no_change`; with no AI key `POST .../ai` answers 503 `ai_unavailable` before it looks for the document.
+
+# Subjects, templates, search, voice and the landing page (truthful pages)
+
+Only the existing API is used. What each page says comes from one place, `lib/subjects.ts` (the README's table of readers, the examples, the templates).
+
+- **Subject pages** (`components/scribe/subject-workspaces.tsx`): what SCRIBE reads, makes and does not read; the person's own documents of that subject (`GET /documents?subject=&sort=updated&bin=false`, with a link to `/app/documents?subject=`);
+  `GET /compiler` says whether this server has a reader for it. The example is real words from `backend/compiler/golden.json` (the first dictation of one seeded script), labelled "Example, not computed", with the answer the compiler gave
+  in its tests labelled as recorded. Chemistry, biology, geography and engineering have no reader and so no example. `tests/subjects.test.tsx` fails when a copy differs from `golden.json` (it skips when that file is absent).
+- **Opening the create form** (`/app/create?subject=`, `?example=1`, `?template=<id>`): only known ids are read; the address is cleaned at once; nothing is created. An example fills subject, title and words, and never replaces words already in the box without asking.
+  A template fills subject and a suggested title and shows its questions beside the form: they are not put in the words, and are not sent or stored.
+- **Templates** are for the five subjects with a reader and promise only what the reader does.
+- **Command palette** (`command-palette.tsx`, Ctrl or Cmd + K, or the Search button): pages, subject pages, Sign out, and the person's documents by title (`q`, 2 or more characters, after 300 ms, the earlier request aborted, a stale answer never shown).
+  cmdk gives the combobox/listbox/option roles with its own filter off; a small observer keeps `aria-activedescendant` on the selected option from the start (cmdk names it only after the first arrow key). The pages that are still examples say so in their names.
+- **Voice** (`dictation.tsx`): the browser's own speech recognition, after a click and the notice, text into the box, never sent or saved by the control; where the browser has none it says so. Used in create, and on the example oral defence and examination pages.
+  The old simulator is gone (it was never used by `/demo`).
+- **Shell**: no sample undo, redo, history, sharing or export preview; Share and Export are shown as not available. The "Sample data" strip is only on the knowledge graph, oral defence and examination pages. Samples that remain are in `lib/sample-data.ts`.
+- **Languages**: the six the API stores. Each option says whether the chosen subject reads it (`languageOption`); `LANGUAGE_SUPPORT` is unchanged.
+- **Headless pass**: `node tests/support/browser-pass-pages.mjs <stub port> <app port> <chrome port> <out dir>` (starts and stops the stub and the app; the build needs `NEXT_PUBLIC_SCRIBE_API_URL` and `NEXT_PUBLIC_SCRIBE_DEV_AUTH=1`).
