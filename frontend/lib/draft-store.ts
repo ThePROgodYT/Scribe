@@ -1,3 +1,4 @@
+import { clearIntents } from "@/lib/api/intent"
 /**
  * Unsaved settings edits, kept in this tab's memory only (never in storage), under a key that starts with the
  * user's id. A session that expires keeps them for the same user to sign in again; another user's key never
@@ -18,4 +19,5 @@ export function setDraft(key: string, edits: Record<string, unknown>): void {
 
 export function clearAllDrafts(): void {
   drafts.clear()
+  clearIntents()
 }

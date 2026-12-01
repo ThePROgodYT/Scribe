@@ -1,48 +1,220 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { Check, Copy, FilePlus2, Filter, Grid2X2, List, MoreHorizontal, Pencil, Plus, Search, Star, Trash2, X } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Copy, FilePlus2, Grid2X2, List, Loader2, Pencil, Plus, RotateCcw, Search, Star, Trash2, Undo2 } from "lucide-react"
+import { ConfirmDialog } from "@/components/scribe/confirm-dialog"
 import { MiniLabel, StatusDot, SubjectMark } from "@/components/scribe/primitives"
-import { documents as sampleDocuments, subjects } from "@/lib/mock-data"
-import type { ScribeDocument, SubjectKey } from "@/lib/types"
+import { useSession } from "@/components/scribe/session-provider"
+import { SUBJECTS, type DocumentSummary } from "@/lib/api/documents"
+import { errorWords } from "@/lib/documents/messages"
+import { isSubject, statusName, subjectName } from "@/lib/documents/labels"
+import { timeWords } from "@/lib/documents/objects"
+import { NO_FILTERS, hasFilters, useLibrary, type LibraryFilters } from "@/lib/documents/use-library"
+
+const ACTION = "inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+const CONTROL = "h-11 rounded-lg border border-border bg-background px-3 text-xs outline-none focus-visible:outline-2 focus-visible:outline-offset-1"
+
+function initialFilters(): LibraryFilters {
+  const subject = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("subject") ?? ""
+  return { ...NO_FILTERS, subject: isSubject(subject) ? subject : "" }
+}
 
 export function DocumentsLibrary() {
-  const [items, setItems] = useState<ScribeDocument[]>(sampleDocuments)
-  const [query, setQuery] = useState("")
-  const [subjectFilter, setSubjectFilter] = useState("All subjects")
-  const [dateFilter, setDateFilter] = useState("Any time")
+  const { api, session } = useSession()
+  const userId = session?.userId ?? "none"
+  const [filters, setFilters] = useState<LibraryFilters>(initialFilters)
+  const [search, setSearch] = useState(filters.q)
   const [view, setView] = useState<"list" | "grid">("list")
-  const [favoritesOnly, setFavoritesOnly] = useState(false)
-  const [renameId, setRenameId] = useState<string | null>(null)
-  const [renameValue, setRenameValue] = useState("")
-  const [deleteId, setDeleteId] = useState<string | null>(null)
-  const [notice, setNotice] = useState("")
-  const filtered = useMemo(() => items.filter((document) => {
-    const matchesQuery = `${document.title} ${document.excerpt}`.toLowerCase().includes(query.toLowerCase())
-    const matchesSubject = subjectFilter === "All subjects" || document.subject === subjectFilter
-    const matchesDate = dateFilter === "Any time" || (dateFilter === "Today" ? document.updatedAt.includes("Today") : dateFilter === "This week" ? /Today|Yesterday|Nov 2[4-9]/.test(document.updatedAt) : document.updatedAt.includes("Nov"))
-    return matchesQuery && matchesSubject && matchesDate && (!favoritesOnly || document.favorite)
-  }), [items, query, subjectFilter, dateFilter, favoritesOnly])
-  const notify = (message: string) => { setNotice(message); window.setTimeout(() => setNotice(""), 2600) }
-  const createDocument = () => {
-    const document: ScribeDocument = { id: `local-${Date.now()}`, title: "Untitled academic document", subject: "physics", updatedAt: "Just now", status: "Draft", favorite: false, excerpt: "A new local demonstration document. Add an explanation to begin." }
-    setItems((current) => [document, ...current])
-    notify("New local draft created.")
+  const lib = useLibrary(api, filters, userId)
+  const { state } = lib
+
+  // the search waits for a pause in typing; every other filter applies at once
+  useEffect(() => {
+    const timer = window.setTimeout(() => setFilters((f) => (f.q === search ? f : { ...f, q: search })), 300)
+    return () => window.clearTimeout(timer)
+  }, [search])
+  const change = (patch: Partial<LibraryFilters>) => setFilters((f) => ({ ...f, ...patch }))
+  const clear = () => { setSearch(""); setFilters((f) => ({ ...NO_FILTERS, bin: f.bin, sort: f.sort })) }
+
+  // focus: when a row goes away, to the next row (or the one before it), else the heading
+  const heading = useRef<HTMLHeadingElement>(null)
+  const plan = useRef<{ gone: string; to: string | null } | null>(null)
+  const runPlan = useCallback(() => {
+    const p = plan.current
+    if (!p) return
+    plan.current = null
+    const target = p.to ? document.querySelector<HTMLElement>(`[data-row="${CSS.escape(p.to)}"] a, [data-row="${CSS.escape(p.to)}"] button`) : null
+    ;(target ?? heading.current)?.focus()
+  }, [])
+  useEffect(() => {
+    if (plan.current && !state.items.some((d) => d.id === plan.current?.gone)) runPlan()
+  }, [state.items, runPlan])
+  const planFocus = (id: string) => {
+    const i = state.items.findIndex((d) => d.id === id)
+    plan.current = { gone: id, to: state.items[i + 1]?.id ?? state.items[i - 1]?.id ?? null }
   }
-  const toggleFavorite = (id: string) => setItems((current) => current.map((document) => document.id === id ? { ...document, favorite: !document.favorite } : document))
-  const duplicate = (document: ScribeDocument) => { setItems((current) => [{ ...document, id: `copy-${Date.now()}`, title: `${document.title} copy`, updatedAt: "Just now", favorite: false }, ...current]); notify("A local copy was created.") }
-  const beginRename = (document: ScribeDocument) => { setRenameId(document.id); setRenameValue(document.title) }
-  const confirmRename = () => { if (renameId && renameValue.trim()) setItems((current) => current.map((document) => document.id === renameId ? { ...document, title: renameValue.trim() } : document)); setRenameId(null); notify("Document title updated locally.") }
-  const deleteDocument = () => { if (deleteId) setItems((current) => current.filter((document) => document.id !== deleteId)); setDeleteId(null); notify("Document removed from this local demonstration.") }
-  const status = (document: ScribeDocument) => document.status === "Ready" ? <StatusDot label="Ready" tone="green"/> : document.status === "Needs review" ? <StatusDot label="Needs review" tone="amber"/> : <StatusDot label="Draft" tone="gray"/>
-  return <div className="mx-auto max-w-[1180px]"><div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><MiniLabel>Personal workspace</MiniLabel><h2 className="mt-2 text-[26px] font-semibold tracking-[-.04em]">Documents</h2><p className="mt-1.5 text-sm text-muted-foreground">Your explanations, structured work, and ongoing questions.</p></div><Button onClick={createDocument} className="h-9 w-fit rounded-lg bg-[#4458d6] px-3.5 text-xs text-white hover:bg-[#384bbf]"><Plus className="size-3.5"/>New document</Button></div>
-    <div className="flex flex-col gap-3 rounded-[14px] border border-border bg-card p-3 sm:flex-row sm:items-center"><label className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><span className="sr-only">Search documents</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by title or content" className="h-9 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-xs outline-none focus:border-[#8792e5]"/></label><div className="flex flex-wrap gap-2"><label className="sr-only" htmlFor="doc-subject-filter">Filter by subject</label><select id="doc-subject-filter" value={subjectFilter} onChange={(event) => setSubjectFilter(event.target.value)} className="scribe-select h-9 text-[11px]"><option>All subjects</option>{subjects.filter((item) => item.id !== "engineering").map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select><label className="sr-only" htmlFor="doc-date-filter">Filter by date</label><select id="doc-date-filter" value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} className="scribe-select h-9 text-[11px]"><option>Any time</option><option>Today</option><option>This week</option><option>This month</option></select><button onClick={() => setFavoritesOnly(!favoritesOnly)} aria-pressed={favoritesOnly} className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[11px] ${favoritesOnly ? "border-[#e5d79c] bg-[#faf6e8] text-[#977d38] dark:bg-[#393526]" : "border-border text-muted-foreground hover:bg-muted"}`}><Star className={`size-3.5 ${favoritesOnly ? "fill-current" : ""}`}/>Favourites</button><div className="flex rounded-lg border border-border p-0.5" role="group" aria-label="Document view"><button onClick={() => setView("list")} aria-label="List view" aria-pressed={view === "list"} className={`grid size-8 place-items-center rounded-md ${view === "list" ? "bg-muted text-foreground" : "text-muted-foreground"}`}><List className="size-4"/></button><button onClick={() => setView("grid")} aria-label="Grid view" aria-pressed={view === "grid"} className={`grid size-8 place-items-center rounded-md ${view === "grid" ? "bg-muted text-foreground" : "text-muted-foreground"}`}><Grid2X2 className="size-4"/></button></div></div></div>
-    <div className="mt-5 flex items-center justify-between"><span className="text-xs text-muted-foreground">{filtered.length} {filtered.length === 1 ? "document" : "documents"}</span><span className="inline-flex items-center gap-1.5 text-[10px] text-muted-foreground"><Filter className="size-3.5"/>Filters apply to local sample data</span></div>
-    {filtered.length === 0 ? <div className="mt-4 flex min-h-[300px] flex-col items-center justify-center rounded-[14px] border border-dashed border-border bg-card px-6 text-center"><span className="grid size-12 place-items-center rounded-2xl bg-muted text-muted-foreground"><Search className="size-5"/></span><h3 className="mt-4 text-sm font-semibold">No documents found</h3><p className="mt-1.5 max-w-[320px] text-xs leading-5 text-muted-foreground">Try another subject or date, or clear the search to see your full library.</p><button onClick={() => { setQuery(""); setSubjectFilter("All subjects"); setDateFilter("Any time"); setFavoritesOnly(false) }} className="mt-4 text-xs font-medium text-[#5266d6] hover:underline">Clear all filters</button></div> : view === "list" ? <div className="mt-3 overflow-visible rounded-[14px] border border-border bg-card"><div className="hidden grid-cols-[minmax(0,1fr)_150px_120px_100px] border-b border-border px-4 py-2.5 text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground sm:grid"><span>Document</span><span>Subject</span><span>Status</span><span className="text-right">Updated</span></div>{filtered.map((document) => <div key={document.id} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border/70 px-3.5 py-3 last:border-0 sm:grid-cols-[minmax(0,1fr)_150px_120px_100px] sm:px-4"><div className="flex min-w-0 items-center gap-3"><SubjectMark subject={document.subject} size="sm"/><div className="min-w-0 flex-1">{renameId === document.id ? <div className="flex gap-1.5"><input autoFocus value={renameValue} onChange={(event) => setRenameValue(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") confirmRename(); if (event.key === "Escape") setRenameId(null) }} aria-label="Rename document" className="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-xs"/><button onClick={confirmRename} aria-label="Save name" className="grid size-8 place-items-center rounded-md bg-[#4458d6] text-white"><Check className="size-3.5"/></button></div> : <Link href={`/app/document/${document.id}`} className="block truncate text-[12px] font-medium hover:text-[#5266d6]">{document.title}</Link>}<p className="mt-1 line-clamp-1 text-[10px] text-muted-foreground">{document.excerpt}</p></div></div><span className="hidden text-[11px] text-muted-foreground sm:block">{subjects.find((item) => item.id === document.subject)?.name}</span><span className="hidden sm:block">{status(document)}</span><div className="flex items-center justify-end gap-1"><span className="mr-1 hidden text-right text-[10px] text-muted-foreground md:block">{document.updatedAt}</span><button onClick={() => toggleFavorite(document.id)} aria-label={document.favorite ? "Remove from favourites" : "Add to favourites"} aria-pressed={document.favorite} className={`grid size-8 place-items-center rounded-lg ${document.favorite ? "text-[#bb9854]" : "text-muted-foreground opacity-0 group-hover:opacity-100 focus:opacity-100"}`}><Star className={`size-3.5 ${document.favorite ? "fill-current" : ""}`}/></button><div className="group/menu relative"><button aria-label={`Actions for ${document.title}`} className="grid size-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><MoreHorizontal className="size-4"/></button><div className="invisible absolute right-0 top-8 z-20 w-36 rounded-xl border border-border bg-card p-1 opacity-0 shadow-lg transition group-focus-within/menu:visible group-focus-within/menu:opacity-100 group-hover/menu:visible group-hover/menu:opacity-100"><button onClick={() => beginRename(document)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[10px] hover:bg-muted"><Pencil className="size-3.5"/>Rename</button><button onClick={() => duplicate(document)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[10px] hover:bg-muted"><Copy className="size-3.5"/>Duplicate</button><button onClick={() => setDeleteId(document.id)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[10px] text-[#b84e4e] hover:bg-[#fff3f3] dark:hover:bg-[#3b2727]"><Trash2 className="size-3.5"/>Delete</button></div></div></div></div>)}</div> : <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{filtered.map((document) => <article key={document.id} className="group rounded-[14px] border border-border bg-card p-4 transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(28,35,70,.06)]"><div className="flex items-start justify-between"><SubjectMark subject={document.subject}/><button onClick={() => toggleFavorite(document.id)} aria-label={document.favorite ? "Remove from favourites" : "Add to favourites"} className={`grid size-8 place-items-center rounded-lg ${document.favorite ? "text-[#bb9854]" : "text-muted-foreground hover:bg-muted"}`}><Star className={`size-4 ${document.favorite ? "fill-current" : ""}`}/></button></div><Link href={`/app/document/${document.id}`} className="mt-4 block text-sm font-semibold hover:text-[#5266d6]">{document.title}</Link><p className="mt-1.5 line-clamp-2 min-h-[38px] text-[11px] leading-5 text-muted-foreground">{document.excerpt}</p><div className="mt-4 flex items-center justify-between border-t border-border pt-3"><span>{status(document)}</span><span className="text-[9px] text-muted-foreground">{document.updatedAt}</span></div><div className="mt-3 flex gap-2"><button onClick={() => beginRename(document)} className="flex-1 rounded-lg border border-border py-2 text-[10px] hover:bg-muted">Rename</button><button onClick={() => duplicate(document)} className="flex-1 rounded-lg border border-border py-2 text-[10px] hover:bg-muted">Duplicate</button><button onClick={() => setDeleteId(document.id)} aria-label="Delete document" className="grid size-8 place-items-center rounded-lg border border-border text-muted-foreground hover:bg-[#fff3f3] hover:text-[#b84e4e]"><Trash2 className="size-3.5"/></button></div></article>)}</div>}
-    <div className="mt-5 flex items-center justify-between rounded-xl border border-dashed border-border px-4 py-3"><span className="text-[10px] text-muted-foreground">Your documents are stored as local demo state only.</span><button onClick={createDocument} className="inline-flex items-center gap-1 text-[10px] font-medium text-[#5266d6]"><FilePlus2 className="size-3.5"/>Create a document</button></div>
-    {deleteId && <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-4"><section role="alertdialog" aria-modal="true" aria-labelledby="delete-title" className="w-full max-w-[370px] rounded-2xl border border-border bg-card p-5 shadow-2xl"><div className="flex items-start justify-between"><div><h2 id="delete-title" className="text-sm font-semibold">Delete this document?</h2><p className="mt-1.5 text-xs leading-5 text-muted-foreground">It will be removed from this local demonstration. This cannot be undone here.</p></div><button onClick={() => setDeleteId(null)} aria-label="Cancel deletion" className="grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><X className="size-4"/></button></div><div className="mt-5 flex gap-2"><Button variant="outline" onClick={() => setDeleteId(null)} className="h-9 flex-1 rounded-lg">Cancel</Button><Button onClick={deleteDocument} className="h-9 flex-1 rounded-lg bg-[#b84e4e] text-white hover:bg-[#a23d3d]">Delete sample</Button></div></section></div>}
-    {notice && <div role="status" className="fixed bottom-20 left-1/2 z-40 -translate-x-1/2 rounded-full border border-border bg-card px-4 py-2.5 text-[11px] shadow-lg lg:bottom-5">{notice}</div>}
-  </div>
+
+  const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null)
+  const [confirming, setConfirming] = useState<DocumentSummary | null>(null)
+  const renameButton = useRef<HTMLElement | null>(null)
+
+  const submitRename = async (doc: DocumentSummary) => {
+    if (!renaming) return
+    const title = renaming.value.trim()
+    if (!title || title.length > 200) { lib.announce("A title is 1 to 200 characters."); return }
+    if (title === doc.title) { setRenaming(null); renameButton.current?.focus(); return }
+    if (await lib.rename(doc, title)) { setRenaming(null); window.setTimeout(() => renameButton.current?.focus(), 0) }
+  }
+  const doBin = async (doc: DocumentSummary) => { planFocus(doc.id); if (!(await lib.toBin(doc))) plan.current = null }
+  const doRestore = async (doc: DocumentSummary) => { planFocus(doc.id); if (!(await lib.restore(doc))) plan.current = null }
+  const doDelete = async (doc: DocumentSummary) => {
+    planFocus(doc.id)
+    const ok = await lib.remove(doc)
+    if (!ok) plan.current = null
+    setConfirming(null)
+  }
+
+  const rows = useMemo(() => state.items, [state.items])
+  const bin = filters.bin
+  const noun = bin ? "in the bin" : ""
+
+  const row = (doc: DocumentSummary) => {
+    const busy = lib.busy.has(doc.id)
+    const editing = renaming?.id === doc.id
+    const grid = view === "grid"
+    return (
+      <li key={doc.id} data-row={doc.id} aria-busy={busy} className={`rounded-xl border border-border bg-card p-3.5 ${grid ? "" : "sm:flex sm:items-center sm:gap-3"}`}>
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <SubjectMark subject={isSubject(doc.subject) ? doc.subject : "humanities"} size="sm" />
+          <div className="min-w-0 flex-1">
+            {editing ? (
+              <form onSubmit={(e) => { e.preventDefault(); void submitRename(doc) }} className="flex flex-wrap gap-1.5">
+                <label className="sr-only" htmlFor={`rename-${doc.id}`}>New title for {doc.title}</label>
+                <input id={`rename-${doc.id}`} autoFocus value={renaming.value} maxLength={200} onChange={(e) => setRenaming({ id: doc.id, value: e.target.value })} onKeyDown={(e) => { if (e.key === "Escape") { setRenaming(null); renameButton.current?.focus() } }} className={`${CONTROL} min-w-0 flex-1`} />
+                <button type="submit" disabled={busy} className="inline-flex min-h-11 items-center rounded-lg bg-[#4458d6] px-3 text-xs text-white hover:bg-[#384bbf] disabled:opacity-50">Save title</button>
+                <button type="button" onClick={() => { setRenaming(null); renameButton.current?.focus() }} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs hover:bg-muted">Cancel</button>
+              </form>
+            ) : (
+              <Link href={`/app/document/${encodeURIComponent(doc.id)}`} className="flex min-h-11 items-center break-words text-[13px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">{doc.title}</Link>
+            )}
+            {doc.excerpt && <p className="mt-0.5 line-clamp-2 break-words text-[11px] text-muted-foreground">{doc.excerpt}</p>}
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+              <span>{subjectName(doc.subject)}</span>
+              <StatusDot label={statusName(doc.status)} tone={doc.status === "ready" ? "green" : doc.status === "needs-review" ? "amber" : "gray"} />
+              <span>{doc.object_count} {doc.object_count === 1 ? "object" : "objects"}</span>
+              <span>{bin && doc.deleted_at ? <>Binned <time dateTime={doc.deleted_at}>{timeWords(doc.deleted_at)}</time></> : <>Updated <time dateTime={doc.updated_at}>{timeWords(doc.updated_at)}</time></>}</span>
+            </p>
+          </div>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-0.5 sm:mt-0">
+          {bin ? (
+            <>
+              <button type="button" disabled={busy} onClick={() => void doRestore(doc)} aria-label={`Restore ${doc.title}`} title="Restore" className={ACTION}><Undo2 className="size-4" /></button>
+              <button type="button" disabled={busy} onClick={() => setConfirming(doc)} aria-label={`Delete ${doc.title} permanently`} title="Delete permanently" className={`${ACTION} hover:text-[#b84e4e]`}><Trash2 className="size-4" /></button>
+            </>
+          ) : (
+            <>
+              <button type="button" disabled={busy} aria-pressed={doc.favourite} onClick={() => lib.toggleFavourite(doc)} aria-label={`Favourite ${doc.title}`} title={doc.favourite ? "Remove from favourites" : "Add to favourites"} className={`${ACTION} ${doc.favourite ? "text-[#977d38]" : ""}`}><Star className={`size-4 ${doc.favourite ? "fill-current" : ""}`} /></button>
+              <button type="button" disabled={busy} onClick={(e) => { renameButton.current = e.currentTarget; setRenaming({ id: doc.id, value: doc.title }) }} aria-label={`Rename ${doc.title}`} title="Rename" className={ACTION}><Pencil className="size-4" /></button>
+              <button type="button" disabled={busy} onClick={() => void lib.duplicate(doc)} aria-label={`Duplicate ${doc.title}`} title="Duplicate" className={ACTION}><Copy className="size-4" /></button>
+              <button type="button" disabled={busy} onClick={() => void doBin(doc)} aria-label={`Move ${doc.title} to the bin`} title="Move to the bin" className={ACTION}><Trash2 className="size-4" /></button>
+            </>
+          )}
+        </div>
+      </li>
+    )
+  }
+
+  const failed = state.status === "error" ? state.error : null
+  const offline = failed && (failed.kind === "network" || failed.kind === "timeout")
+
+  return (
+    <div className="mx-auto max-w-[1180px]">
+      <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <MiniLabel>Personal workspace</MiniLabel>
+          <h2 ref={heading} tabIndex={-1} className="mt-2 text-[26px] font-semibold tracking-[-.04em] outline-none">{bin ? "Bin" : "Documents"}</h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">{bin ? "Documents here can be restored or deleted for good." : "Your explanations, structured work, and ongoing questions."}</p>
+        </div>
+        <Link href="/app/create" className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg bg-[#4458d6] px-4 text-xs text-white hover:bg-[#384bbf]"><Plus className="size-3.5" />New document</Link>
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-[14px] border border-border bg-card p-3" role="search" aria-label="Filter documents">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+          <div className="min-w-0 flex-1">
+            <label className="relative block"><Search aria-hidden="true" className="absolute left-3 top-3.5 size-4 text-muted-foreground" /><span className="sr-only">Search titles</span>
+              <input type="search" value={search} maxLength={100} onChange={(e) => setSearch(e.target.value)} placeholder="Search titles" aria-describedby="search-note" className={`${CONTROL} w-full pl-9`} />
+            </label>
+            <p id="search-note" className="mt-1 text-[11px] text-muted-foreground">Searches titles only, not what is inside a document.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <label className="sr-only" htmlFor="f-subject">Subject</label>
+            <select id="f-subject" value={filters.subject} onChange={(e) => change({ subject: e.target.value })} className={`${CONTROL} scribe-select`}><option value="">All subjects</option>{SUBJECTS.map((s) => <option key={s} value={s}>{subjectName(s)}</option>)}</select>
+            <label className="sr-only" htmlFor="f-sort">Sort by</label>
+            <select id="f-sort" value={filters.sort} onChange={(e) => change({ sort: e.target.value === "updated" ? "updated" : "created" })} className={`${CONTROL} scribe-select`}><option value="created">Sort: newest first</option><option value="updated">Sort: last updated</option></select>
+            <button type="button" aria-pressed={filters.favourite} onClick={() => change({ favourite: !filters.favourite })} className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs ${filters.favourite ? "border-[#e5d79c] bg-[#faf6e8] text-[#977d38] dark:bg-[#393526]" : "border-border text-muted-foreground hover:bg-muted"}`}><Star className={`size-3.5 ${filters.favourite ? "fill-current" : ""}`} />Favourites</button>
+            <div className="flex rounded-lg border border-border p-0.5" role="group" aria-label="Layout">
+              <button type="button" aria-pressed={view === "list"} aria-label="List layout" onClick={() => setView("list")} className={`${ACTION} ${view === "list" ? "bg-muted text-foreground" : ""}`}><List className="size-4" /></button>
+              <button type="button" aria-pressed={view === "grid"} aria-label="Grid layout" onClick={() => setView("grid")} className={`${ACTION} ${view === "grid" ? "bg-muted text-foreground" : ""}`}><Grid2X2 className="size-4" /></button>
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-[11px] text-muted-foreground">Updated from<input type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => change({ from: e.target.value })} className={`${CONTROL} mt-1 block`} /></label>
+          <label className="text-[11px] text-muted-foreground">Updated to (that day included)<input type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => change({ to: e.target.value })} className={`${CONTROL} mt-1 block`} /></label>
+          <div className="ml-auto flex rounded-lg border border-border p-0.5" role="group" aria-label="Which documents">
+            <button type="button" aria-pressed={!bin} onClick={() => change({ bin: false })} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 text-xs ${!bin ? "bg-muted font-medium" : "text-muted-foreground"}`}>Documents</button>
+            <button type="button" aria-pressed={bin} onClick={() => change({ bin: true })} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 text-xs ${bin ? "bg-muted font-medium" : "text-muted-foreground"}`}>Bin</button>
+          </div>
+        </div>
+      </div>
+
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{lib.message}</div>
+      {lib.message && <p className="mt-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs" aria-hidden="true">{lib.message.replace(/​/g, "")}</p>}
+
+      <div className="mt-5" aria-busy={state.status === "loading"}>
+        {state.status === "loading" && <p className="flex items-center gap-2 py-10 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading your documents…</p>}
+        {failed && (
+          <div role="alert" className="rounded-xl border border-border bg-card p-5">
+            <h3 className="text-sm font-semibold">{offline ? "The server could not be reached" : "Your documents could not be loaded"}</h3>
+            <p className="mt-1 text-xs text-muted-foreground">{offline ? "You may be offline. Nothing was changed." : errorWords(failed)}</p>
+            <button type="button" onClick={lib.reload} className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-[#4458d6] px-4 text-xs text-white hover:bg-[#384bbf]">Try again</button>
+          </div>
+        )}
+        {state.status === "ready" && rows.length === 0 && (
+          <div className="flex min-h-[260px] flex-col items-center justify-center rounded-[14px] border border-dashed border-border bg-card px-6 text-center">
+            <h3 className="text-sm font-semibold">{hasFilters(filters) ? "No documents match" : bin ? "The bin is empty" : "You have no documents yet"}</h3>
+            <p className="mt-1.5 max-w-[340px] text-xs leading-5 text-muted-foreground">{hasFilters(filters) ? "Try other filters, or clear them to see everything." : bin ? "A document you move to the bin appears here." : "Write down what you know in your own words, and SCRIBE keeps it."}</p>
+            {hasFilters(filters) ? <button type="button" onClick={clear} className="mt-4 inline-flex min-h-11 items-center text-xs font-medium text-[#5266d6] hover:underline">Clear all filters</button> : !bin && <Link href="/app/create" className="mt-4 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-[#5266d6] hover:underline"><FilePlus2 className="size-3.5" />Create a document</Link>}
+          </div>
+        )}
+        {state.status === "ready" && rows.length > 0 && (
+          <>
+            <p className="mb-2 text-xs text-muted-foreground">{rows.length} {rows.length === 1 ? "document" : "documents"} shown{state.next ? ". There are more." : "."}{filters.sort === "updated" && state.next ? " Sorted by last update: a document that changes while you page can be missed; reload to see the latest." : ""}</p>
+            <ul aria-label={`Documents ${noun}`.trim()} className={view === "grid" ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3" : "flex flex-col gap-2"}>{rows.map(row)}</ul>
+            {state.next && (
+              <div className="mt-4 flex flex-col items-center gap-2">
+                <button type="button" onClick={() => void lib.loadMore()} disabled={state.more === "loading"} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-5 text-xs font-medium hover:bg-muted disabled:opacity-60">{state.more === "loading" ? "Loading…" : "Load more"}</button>
+                {state.more === "error" && <p role="alert" className="text-xs text-[#b84e4e]">More could not be loaded. {errorWords(state.moreError)} <button type="button" onClick={() => void lib.loadMore()} className="inline-flex min-h-11 items-center underline"><RotateCcw className="mr-1 size-3" />Try again</button></p>}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      <ConfirmDialog
+        open={confirming !== null}
+        tone="danger"
+        title={confirming ? `Delete “${confirming.title}” for good?` : ""}
+        confirmLabel="Delete for good"
+        busy={confirming ? lib.busy.has(confirming.id) : false}
+        onCancel={() => setConfirming(null)}
+        onConfirm={() => confirming && void doDelete(confirming)}
+        onFocusLost={runPlan}
+      >
+        <p>This deletes the document, your words, its objects and its history. It cannot be undone.</p>
+      </ConfirmDialog>
+    </div>
+  )
 }

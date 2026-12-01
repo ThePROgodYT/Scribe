@@ -1,6 +1,6 @@
 import { AppShell } from "@/components/scribe/app-shell"
-import { CreateWorkspace } from "@/components/scribe/create-workspace"
+import { CreateDocument } from "@/components/scribe/create-document"
 
 export default function CreatePage() {
-  return <AppShell><CreateWorkspace /></AppShell>
+  return <AppShell><CreateDocument /></AppShell>
 }

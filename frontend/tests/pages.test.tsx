@@ -12,7 +12,6 @@ vi.mock("next/navigation", () => ({
 }))
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }))
 vi.mock("@/components/scribe/app-shell", () => ({ AppShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }))
-vi.mock("@/components/scribe/create-workspace", () => ({ CreateWorkspace: ({ initialDocumentId }: { initialDocumentId: string }) => <p>workspace for {initialDocumentId}</p> }))
 vi.mock("@xyflow/react", () => ({
   ReactFlow: ({ nodes, onNodeClick }: { nodes: { id: string; data: { label: string } }[]; onNodeClick: (e: unknown, n: unknown) => void }) => (
     <ul>{nodes.map((n) => <li key={n.id}><button onClick={() => onNodeClick({}, n)}>{`node ${n.data.label}`}</button></li>)}</ul>
@@ -21,8 +20,6 @@ vi.mock("@xyflow/react", () => ({
 }))
 
 import { KnowledgeGraph, conceptIdForLabel } from "@/components/scribe/knowledge-graph"
-import DocumentPage from "@/app/app/document/[id]/page"
-import { documents } from "@/lib/mock-data"
 
 describe("knowledge graph", () => {
   it("opens Rate of change from the related-concept button without crashing", () => {
@@ -53,22 +50,6 @@ describe("knowledge graph", () => {
     expect(conceptIdForLabel("Rate of change")).toBe("rate")
     expect(conceptIdForLabel("Projectile motion")).toBe("projectile")
     expect(conceptIdForLabel("Quantum tunnelling")).toBeNull()
-  })
-})
-
-describe("document/[id]", () => {
-  const open = (id: string) => DocumentPage({ params: Promise.resolve({ id }) })
-
-  it("shows not found for an unknown id, never the first sample", async () => {
-    await expect(open("no-such-document")).rejects.toThrow(/404/)
-    await expect(open("")).rejects.toThrow(/404/)
-    await expect(open("__proto__")).rejects.toThrow(/404/)
-  })
-  it("opens a known sample, labelled as a sample", async () => {
-    const known = documents[1] ?? documents[0]
-    render(await open(known.id))
-    expect(screen.getByText(/local sample/i)).toBeTruthy()
-    expect(screen.getByRole("heading", { name: known.title })).toBeTruthy()
   })
 })
 

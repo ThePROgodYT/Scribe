@@ -1,11 +1,15 @@
-import { notFound } from "next/navigation"
-import { AppShell } from "@/components/scribe/app-shell"
-import { CreateWorkspace } from "@/components/scribe/create-workspace"
-import { findDocument } from "@/lib/documents-lookup"
+"use client"
 
-export default async function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
-  const document = findDocument(id)
-  if (!document) notFound()
-  return <AppShell><div className="mx-auto mb-4 max-w-[1500px] rounded-xl border border-border bg-card px-4 py-3"><p className="text-[10px] text-muted-foreground">Document editor · local sample</p><h2 className="mt-1 text-sm font-semibold">{document.title}</h2></div><CreateWorkspace initialDocumentId={document.id} /></AppShell>
+import { use } from "react"
+import { AppShell } from "@/components/scribe/app-shell"
+import { DocumentPage } from "@/components/scribe/document-page"
+
+/**
+ * A client page: the document is fetched with the person's token in the browser, so the server cannot know whether it
+ * exists and cannot answer HTTP 404 for an unknown id. The page shows "Document not found" itself (the same for an
+ * id that is someone else's, misspelt or deleted), and `not-found.tsx` stays for the framework's own fallback.
+ */
+export default function DocumentRoute({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params)
+  return <AppShell><DocumentPage key={id} id={id} /></AppShell>
 }
