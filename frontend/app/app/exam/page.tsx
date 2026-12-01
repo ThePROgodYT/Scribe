@@ -1,4 +1,4 @@
-import { AppShell } from "@/components/scribe/app-shell"
-import { ExamWorkspace } from "@/components/scribe/exam-workspace"
+import { ExamApp } from "@/components/scribe/exam-app"
 
-export default function ExamPage() { return <AppShell><ExamWorkspace /></AppShell> }
+// No app shell: during a sitting every other page is closed to the account, so the page has no navigation to them.
+export default function ExamPage() { return <ExamApp /> }

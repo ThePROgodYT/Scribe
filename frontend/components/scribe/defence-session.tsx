@@ -92,16 +92,16 @@ function AnswerBox({ session, question, onSession, announce }: { session: Defenc
 
   return (
     <li data-question={question.key} className="rounded-xl border border-border bg-card p-4">
-      <p className="text-[11px] font-medium uppercase tracking-[.08em] text-muted-foreground">Question {question.number} of {session.questions.length} · {question.concept} · {LEVEL[question.level] ?? question.level}</p>
+      <p className="text-xs font-medium uppercase tracking-[.08em] text-muted-foreground">Question {question.number} of {session.questions.length} · {question.concept} · {LEVEL[question.level] ?? question.level}</p>
       <h4 data-focus tabIndex={-1} className="mt-1 break-words text-[15px] font-semibold outline-none">{question.text}</h4>
       {question.why && <p className="mt-1 break-words text-xs text-muted-foreground">Asked because: {question.why}</p>}
       {answers.map((a) => (
         <div key={a.id} data-answer={a.id} className="mt-3 border-t border-border/70 pt-2">
-          <p className="text-[11px] text-muted-foreground">Answer given <time dateTime={a.created_at}>{timeWords(a.created_at)}</time></p>
+          <p className="text-xs text-muted-foreground">Answer given <time dateTime={a.created_at}>{timeWords(a.created_at)}</time></p>
           <Feedback answer={a} />
           <KeepEvidence
             source={{ documentId: session.document_id, sessionId: session.id, answerId: a.id }} scope={a.id} subject={session.subject} defaultLabel={question.concept}
-            buttonLabel="Keep as evidence…" buttonName={`Keep this answer as evidence in your knowledge graph (question ${question.number})`} confirmLabel="Keep this answer"
+            buttonLabel="Keep as evidence" buttonName={`Keep as evidence in your knowledge graph: this answer (question ${question.number})`} confirmLabel="Keep this answer"
             intro="This keeps your answer’s words, with which points were found and the time, under a concept. It is kept only because you press the button. It is not a mark of how well you know the concept."
             onDone={announce} />
         </div>
@@ -109,14 +109,14 @@ function AnswerBox({ session, question, onSession, announce }: { session: Defenc
       <div className="mt-3">
         <label htmlFor={`${uid}-a`} className="text-xs font-medium">{answers.length ? "Answer this question again" : "Your answer, in your own words"}</label>
         <textarea id={`${uid}-a`} value={text.value} rows={5} onChange={(e) => text.setValue(e.target.value)} aria-describedby={`${uid}-h`} aria-invalid={tooLong || undefined} className={`${FIELD} mt-1 min-h-[120px] leading-6`} />
-        <p id={`${uid}-h`} className="mt-1 text-[11px] text-muted-foreground">{count} of {limit} characters. Sent exactly as written, and only when you press Send. {text.restored ? "Your earlier unsent words were kept." : ""}</p>
-        {tooLong && <p role="alert" className="mt-1 text-xs text-[#b84e4e]">An answer is at most {limit} characters. Shorten it, or answer in two parts.</p>}
+        <p id={`${uid}-h`} className="mt-1 text-xs text-muted-foreground">{count} of {limit} characters. Sent exactly as written, and only when you press Send. {text.restored ? "Your earlier unsent words were kept." : ""}</p>
+        {tooLong && <p role="alert" className="mt-1 text-xs text-destructive">An answer is at most {limit} characters. Shorten it, or answer in two parts.</p>}
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <label className="text-xs text-muted-foreground"><span className="sr-only">Language of your answer</span>
             <select value={language.value} onChange={(e) => language.setValue(e.target.value)} className={`${FIELD} scribe-select min-h-11 w-auto`}>{DOC_LANGUAGES.map((l) => <option key={l} value={l}>{languageName(l)}</option>)}</select></label>
           <Dictation lang={recognitionLang(language.value)} what="your answer" closing="Nothing is sent until you press Send this answer." disabled={sending} onText={(t) => text.setValue(`${text.value}${text.value && !/\s$/.test(text.value) ? " " : ""}${t}`)} />
         </div>
-        {language.value !== "en" && <p className="mt-1 text-[11px] text-muted-foreground">The rules read English only. An answer in another language is kept, but not read: no point is checked.</p>}
+        {language.value !== "en" && <p className="mt-1 text-xs text-muted-foreground">The rules read English only. An answer in another language is kept, but not read: no point is checked.</p>}
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => void send()} disabled={sending || text.value === "" || tooLong} className={PRIMARY}>{sending ? <><Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />Sending…</> : "Send this answer"}</button>
         </div>

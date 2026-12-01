@@ -5,6 +5,7 @@
 export type ApiErrorKind =
   | "unauthenticated" // 401: missing, expired or invalid token
   | "account_closed" // 403 account_closed
+  | "exam_in_progress" // 403: this account sits an exam, so everything but the sitting and the settings is closed
   | "forbidden" // any other 403
   | "stale_base" // 409: the record changed since it was read (headVersion says what it is now)
   | "in_bin" // 409: the document is in the bin; only restore and delete are allowed
@@ -43,6 +44,7 @@ export type FieldProblem = { field: string; message: string }
 const MESSAGES: Record<ApiErrorKind, string> = {
   unauthenticated: "Your session has ended. Sign in again to continue.",
   account_closed: "This account is closed.",
+  exam_in_progress: "This account is sitting an exam, so this page is closed until the exam is handed in or the examiner closes it (at most 24 hours after the start). Your settings stay open. Nothing here was lost or changed.",
   forbidden: "This is not allowed for your account.",
   stale_base: "This was changed somewhere else since you opened it.",
   in_bin: "This document is in the bin. Restore it first.",
@@ -151,7 +153,7 @@ const KNOWN_CODES = new Set([
   "not_ready", "database_unavailable", "auth_unavailable", "busy", "validation_error", "in_bin", "not_in_bin", "nothing_to_undo",
   "nothing_to_redo", "idempotency_key_reused", "limit_reached", "command_refused", "confirmation_needed", "compiler_unavailable", "ai_unavailable",
   "rate_limited", "consent_needed", "stale_notice", "defence_refused", "unparseable", "unsupported_glyphs", "unsafe_content", "export_unavailable", "export_timeout",
-  "export_failed", "erasing_unavailable",
+  "export_failed", "erasing_unavailable", "exam_in_progress",
 ])
 const RATE_KINDS = new Set(Object.keys(RATE_WHAT))
 const CONFLICTS: Record<string, ApiErrorKind> = {
@@ -204,6 +206,7 @@ export function errorFromResponse(status: number, body: unknown, headers?: { get
     const reason = typeof b.reason === "string" && REASONS.has(b.reason) ? (b.reason as TokenReason) : "invalid"
     return new ApiError("unauthenticated", 401, { reason, code })
   }
+  if (status === 403 && code === "exam_in_progress") return new ApiError("exam_in_progress", 403, { code })
   if (status === 403) return new ApiError(code === "account_closed" ? "account_closed" : "forbidden", 403, { code })
   if (status === 404) return new ApiError("not_found", 404, { code })
   if (status === 429) {

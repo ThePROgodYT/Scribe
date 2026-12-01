@@ -180,7 +180,7 @@ describe("the microphone in the create form", () => {
     Object.defineProperty(window, "webkitSpeechRecognition", { configurable: true, value: Fake })
     const m = mountApp(<CreateDocument />)
     fireEvent.change(await screen.findByLabelText("Your words"), { target: { value: "First." } })
-    fireEvent.click(await screen.findByRole("button", { name: "Dictate your words with the microphone" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Use the microphone to dictate your words" }))
     const dialog = await screen.findByRole("alertdialog")
     expect(dialog.textContent).toMatch(/Your browser will listen through the microphone\. Depending on the browser, the audio may be sent to its speech service, outside SCRIBE and away from this device\. SCRIBE only receives the text, which is put in the box for you to check\. Nothing is saved until you press Create document\./)
     expect(Fake.last).toBeNull() // nothing listens before the answer
@@ -191,14 +191,14 @@ describe("the microphone in the create form", () => {
     await waitFor(() => expect(words().value).toBe("First. then the second"))
     expect(screen.getByRole("button", { name: "Stop listening for your words" })).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: "Stop listening for your words" }))
-    expect(screen.getByRole("button", { name: "Dictate your words with the microphone" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Use the microphone to dictate your words" })).toBeTruthy()
     expect(m.seen.filter((s) => s.method !== "GET")).toEqual([]) // no auto-send, no auto-save
   })
 
   it("does not listen when the person says no", async () => {
     Object.defineProperty(window, "webkitSpeechRecognition", { configurable: true, value: Fake })
     mountApp(<CreateDocument />)
-    fireEvent.click(await screen.findByRole("button", { name: "Dictate your words with the microphone" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Use the microphone to dictate your words" }))
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }))
     expect(Fake.last).toBeNull()
   })

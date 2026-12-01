@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { ApiError, waitWords } from "@/lib/api/errors"
 import { errorWords } from "@/lib/documents/messages"
+import { ExamInProgressNotice } from "./exam-in-progress"
 
 /**
  * Seconds left of a wait, counted down once a second. Starts from `seconds` when `key` changes. It never does anything when it reaches zero: the person
@@ -35,6 +36,7 @@ export function Problem({ error, onRetry, retryLabel = "Try again", children, cl
   const limited = error?.kind === "rate_limited"
   const left = useWait(limited ? error.retryAfter : undefined, error)
   if (!error) return null
+  if (error.kind === "exam_in_progress") return <ExamInProgressNotice className={className} />
   const waiting = limited && left > 0
   return (
     <div data-problem={error.kind} className={`rounded-lg border border-[#e3b4b4] bg-[#fbf1f1] p-3 text-xs leading-5 dark:bg-[#3a2323] ${className}`}>

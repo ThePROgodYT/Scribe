@@ -121,7 +121,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                   placeholder="Search pages and your documents by title…"
                   className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                 />
-                <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground" aria-hidden="true">Esc</kbd>
+                <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-xs text-muted-foreground" aria-hidden="true">Esc</kbd>
               </div>
               <Command.List ref={setList} className="max-h-[min(62vh,420px)] overflow-y-auto p-2" aria-label="Results">
                 {docs.length > 0 && (

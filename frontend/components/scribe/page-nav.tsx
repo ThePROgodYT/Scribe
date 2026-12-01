@@ -42,7 +42,7 @@ export function PageNav({ announce, count, questions }: { announce: (text: strin
       <button type="button" onClick={() => move(-1)} className={BTN}><ChevronUp className="size-3.5" aria-hidden="true" />Previous object or question</button>
       <button type="button" onClick={() => move(1)} className={BTN}><ChevronDown className="size-3.5" aria-hidden="true" />Next object or question</button>
       <button type="button" onClick={where} className={BTN}><MapPin className="size-3.5" aria-hidden="true" />Where am I</button>
-      <span className="text-[11px] text-muted-foreground">Alt with the up or down arrow does the same.</span>
+      <span className="text-xs text-muted-foreground">Alt with the up or down arrow does the same.</span>
     </div>
   )
 }

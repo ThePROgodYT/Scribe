@@ -17,7 +17,7 @@ export function MathView({ latex }: { latex: string }) {
   return (
     <div>
       {html ? <div className="overflow-x-auto py-1" dangerouslySetInnerHTML={{ __html: html }} /> : <p className="text-xs text-muted-foreground">This equation could not be drawn.</p>}
-      <p className="mt-1 break-words text-[11px] text-muted-foreground">LaTeX: <code className="whitespace-pre-wrap break-all">{latex}</code></p>
+      <p className="mt-1 break-words text-xs text-muted-foreground">LaTeX: <code className="whitespace-pre-wrap break-all">{latex}</code></p>
     </div>
   )
 }
@@ -46,7 +46,7 @@ function GraphView({ p }: { p: { x_label: string; y_label: string; points: { x: 
         <table className="mt-2 text-xs"><caption className="sr-only">Points of the graph</caption><thead><tr><th scope="col" className="pr-4 text-left font-medium">x</th><th scope="col" className="text-left font-medium">y</th></tr></thead>
           <tbody>{shown.map((q, i) => <tr key={i}><td className="pr-4 tabular-nums">{q.x}</td><td className="tabular-nums">{q.y}</td></tr>)}</tbody></table>
       )}
-      {pts.length > shown.length && <p className="mt-1 text-[11px] text-muted-foreground">{pts.length - shown.length} more points are stored and not listed here.</p>}
+      {pts.length > shown.length && <p className="mt-1 text-xs text-muted-foreground">{pts.length - shown.length} more points are stored and not listed here.</p>}
     </div>
   )
 }
@@ -95,14 +95,14 @@ export function ObjectBody({ object }: { object: Pick<ApiObject, "kind" | "paylo
     case "code":
       return (
         <div>
-          <p className="text-[11px] text-muted-foreground">{p.language ? `Language: ${p.language}` : "Language not given"}</p>
+          <p className="text-xs text-muted-foreground">{p.language ? `Language: ${p.language}` : "Language not given"}</p>
           <pre className="mt-1 max-h-80 overflow-auto whitespace-pre rounded-lg bg-muted/50 p-3 text-xs"><code>{p.code}</code></pre>
         </div>
       )
     case "music":
       return (
         <div>
-          <p className="text-[11px] text-muted-foreground">{p.notation ? `Notation: ${p.notation}` : "Notation not given"}. Shown as written; it is not played.</p>
+          <p className="text-xs text-muted-foreground">{p.notation ? `Notation: ${p.notation}` : "Notation not given"}. Shown as written; it is not played.</p>
           <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/50 p-3 text-xs">{p.text}</pre>
         </div>
       )

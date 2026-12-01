@@ -155,7 +155,7 @@ async function main() {
   await until(`document.querySelector("[data-session]")`, "resumed")
   ok("resuming shows the earlier answer and the unsent words that were kept in this tab", await js(`!!document.querySelector("[data-feedback]") && document.querySelectorAll("[data-question] textarea")[1].value === "unsent words about forces"`))
   // keep as evidence: the graph is off, so it says so
-  await click(`${buttonRe("/Keep this answer as evidence/")}`)
+  await click(`${buttonRe("/Keep as evidence in your knowledge graph/")}`)
   await until(`document.querySelector("[role=alertdialog]")`, "keep dialog")
   await until(`/Your knowledge graph is off/.test(document.querySelector("[role=alertdialog]").textContent)`, "keep dialog knows the graph is off")
   ok("keeping needs the graph to be on, and says so, with a link and a disabled Keep", await js(`(() => { const d = document.querySelector("[role=alertdialog]"); return /Your knowledge graph is off, so nothing can be kept/.test(d.textContent) && !!d.querySelector("a[href='/app/knowledge']") && Array.from(d.querySelectorAll("button")).find((b) => b.textContent === "Keep this answer").disabled })()`))

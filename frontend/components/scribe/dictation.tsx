@@ -38,12 +38,12 @@ export function Dictation({ lang, what, closing, onText, disabled = false }: { l
   }
 
   if (support === null) return null
-  if (!support) return <p data-no-microphone className="text-[11px] text-muted-foreground">This browser has no speech recognition, so you type {what}.</p>
+  if (!support) return <p data-no-microphone className="text-xs text-muted-foreground">This browser has no speech recognition, so you type {what}.</p>
   return (
     <div>
       {state === "listening"
         ? <button type="button" onClick={() => active.current?.stop()} aria-label={`Stop listening for ${what}`} className={BTN}><Square className="size-3.5" aria-hidden="true" />Stop listening</button>
-        : <button type="button" disabled={disabled} onClick={() => setState("asking")} aria-label={`Dictate ${what} with the microphone`} className={BTN}><Mic className="size-3.5" aria-hidden="true" />Use the microphone</button>}
+        : <button type="button" disabled={disabled} onClick={() => setState("asking")} aria-label={`Use the microphone to dictate ${what}`} className={BTN}><Mic className="size-3.5" aria-hidden="true" />Use the microphone</button>}
       {state === "listening" && <p role="status" id={`${id}-s`} className="mt-1 text-xs">Listening through your browser. What it hears is put in the box. {closing}</p>}
       {note && <p role="status" className="mt-1 text-xs text-muted-foreground">{note}</p>}
       <ConfirmDialog portal open={state === "asking"} title="Use the microphone?" confirmLabel="Start listening" onCancel={() => setState("idle")} onConfirm={start}>

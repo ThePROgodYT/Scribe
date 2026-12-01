@@ -33,9 +33,9 @@ export function TemplateLibrary() {
           <div className="grid gap-3 sm:grid-cols-2">
             {filtered.map((t) => (
               <button key={t.id} type="button" onClick={() => setSelectedId(t.id)} aria-pressed={selected.id === t.id} className={`scribe-panel min-h-11 p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 ${selected.id === t.id ? "border-[#a3ace7] bg-[#fbfbff] dark:bg-[#25283a]" : "hover:bg-muted/30"}`}>
-                <div className="flex items-center justify-between gap-2"><SubjectMark subject={t.subject} size="sm" /><span className="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground">{t.kind}</span></div>
+                <div className="flex items-center justify-between gap-2"><SubjectMark subject={t.subject} size="sm" /><span className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">{t.kind}</span></div>
                 <h3 className="mt-4 text-sm font-semibold">{t.title}</h3>
-                <p className="mt-1 text-[11px] text-muted-foreground">{subjectName(t.subject)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{subjectName(t.subject)}</p>
                 <p className="mt-1.5 text-xs leading-5 text-muted-foreground">{t.description}</p>
               </button>
             ))}
@@ -43,15 +43,15 @@ export function TemplateLibrary() {
           {filtered.length === 0 && <div className="scribe-panel p-8 text-center"><BookOpen className="mx-auto size-5 text-muted-foreground" aria-hidden="true" /><p className="mt-3 text-xs font-medium">No matching templates</p><p className="mt-1 text-xs text-muted-foreground">Try a subject or a kind of work.</p></div>}
         </section>
         <aside aria-labelledby={`${id}-sel`} className="scribe-panel h-fit p-4 sm:p-5">
-          <div className="flex items-center gap-2"><Sparkles className="size-4 text-[#6574d3]" aria-hidden="true" /><MiniLabel>Selected starting point</MiniLabel></div>
-          <div className="mt-4 flex items-center gap-2"><SubjectMark subject={selected.subject} size="sm" /><div><h3 id={`${id}-sel`} className="text-sm font-semibold">{selected.title}</h3><p className="text-[11px] text-muted-foreground">{subjectName(selected.subject)} · {selected.kind}</p></div></div>
+          <div className="flex items-center gap-2"><Sparkles className="size-4 text-[#5865b8]" aria-hidden="true" /><MiniLabel>Selected starting point</MiniLabel></div>
+          <div className="mt-4 flex items-center gap-2"><SubjectMark subject={selected.subject} size="sm" /><div><h3 id={`${id}-sel`} className="text-sm font-semibold">{selected.title}</h3><p className="text-xs text-muted-foreground">{subjectName(selected.subject)} · {selected.kind}</p></div></div>
           <p className="mt-4 text-xs leading-5 text-muted-foreground">{selected.description}</p>
           <div className="mt-4 rounded-xl bg-muted/35 p-3">
-            <h4 className="text-[11px] font-semibold uppercase tracking-[.1em] text-muted-foreground">Questions to think about</h4>
+            <h4 className="text-xs font-semibold uppercase tracking-[.1em] text-muted-foreground">Questions to think about</h4>
             <ul className="mt-2 list-disc pl-4 text-xs leading-5">{selected.prompts.map((p) => <li key={p}>{p}</li>)}</ul>
           </div>
           <Link href={`/app/create?template=${selected.id}`} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#4458d6] px-4 text-xs text-white hover:bg-[#384bbf] focus-visible:outline-2 focus-visible:outline-offset-2">Start a document from this<ArrowRight className="size-3.5" aria-hidden="true" /></Link>
-          <p className="mt-2 text-center text-[11px] text-muted-foreground">Nothing is created until you press Create document. The questions are not saved.</p>
+          <p className="mt-2 text-center text-xs text-muted-foreground">Nothing is created until you press Create document. The questions are not saved.</p>
         </aside>
       </div>
     </div>

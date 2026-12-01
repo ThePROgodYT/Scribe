@@ -1,5 +1,6 @@
 "use client"
 
+import { ExamInProgressNotice, isExamInProgress } from "./exam-in-progress"
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -59,6 +60,7 @@ export function DocumentPage({ id }: { id: string }) {
   }
   if (ctl.load.status === "error" || !ctl.doc) {
     const error = ctl.load.status === "error" ? ctl.load.error : null
+    if (isExamInProgress(error)) return <div className="p-6"><ExamInProgressNotice /></div>
     const offline = error?.kind === "network" || error?.kind === "timeout"
     return <Notice title={offline ? "The server could not be reached" : "The document could not be loaded"} action={<button type="button" onClick={ctl.reload} className={BTN}>Try again</button>}><span role="alert">{offline ? "You may be offline. Nothing was changed." : errorWords(error)}</span></Notice>
   }
@@ -232,7 +234,7 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
         )}
         <p className="mt-1 text-xs text-muted-foreground">Version {doc.version} · updated <time dateTime={doc.updated_at}>{timeWords(doc.updated_at)}</time> · {languageName(doc.language)}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" disabled={inBin} aria-pressed={doc.favourite} onClick={() => void toggleFavourite()} className={`${BTN} ${doc.favourite ? "border-[#e5d79c] text-[#977d38]" : ""}`}><Star className={`size-3.5 ${doc.favourite ? "fill-current" : ""}`} />Favourite</button>
+          <button type="button" disabled={inBin} aria-pressed={doc.favourite} onClick={() => void toggleFavourite()} className={`${BTN} ${doc.favourite ? "border-[#e5d79c] text-[#806a30]" : ""}`}><Star className={`size-3.5 ${doc.favourite ? "fill-current" : ""}`} />Favourite</button>
           <label className="text-xs text-muted-foreground"><span className="sr-only">Subject</span>
             <select value={SUBJECTS.includes(doc.subject as never) ? doc.subject : ""} disabled={inBin} onChange={(e) => void change("Change the subject", { subject: e.target.value })} className={`${FIELD} scribe-select min-h-11 w-auto`}>{!SUBJECTS.includes(doc.subject as never) && <option value="">Other</option>}{SUBJECTS.map((s) => <option key={s} value={s}>{subjectName(s)}</option>)}</select></label>
           <label className="text-xs text-muted-foreground"><span className="sr-only">Status (your own label)</span>
@@ -242,12 +244,12 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
           <button type="button" aria-expanded={exportOpen} aria-controls="export-region" onClick={() => setExportOpen((o) => !o)} className={BTN}><Download className="size-3.5" />Export</button>
           {!inBin && <button type="button" onClick={() => void toBin()} className={BTN}><Trash2 className="size-3.5" />Move to the bin</button>}
         </div>
-        <p id={idStatus} className="mt-1 text-[11px] text-muted-foreground">The status is your own label. It says nothing about whether anything was checked.</p>
+        <p id={idStatus} className="mt-1 text-xs text-muted-foreground">The status is your own label. It says nothing about whether anything was checked.</p>
       </header>
 
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{ctl.message}</div>
       {ctl.message && <p aria-hidden="true" className="mt-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">{ctl.message.replace(/​/g, "")}</p>}
-      {busy && <p className="mt-2 text-[11px] text-muted-foreground">Saving…</p>}
+      {busy && <p className="mt-2 text-xs text-muted-foreground">Saving…</p>}
 
       <div id="export-region" className="mt-3">{exportOpen && <ExportForm id={id} title={doc.title} version={doc.version} inBin={inBin} onStale={() => void ctl.refresh()} headingRef={exportHeading} />}</div>
 
@@ -257,7 +259,7 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
           <p className="mt-1 text-xs text-muted-foreground">You can read it. To change it, restore it first. Deleting it for good removes its words, objects and history.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={() => void restore()} className={BTN}><Undo2 className="size-3.5" />Restore</button>
-            <button type="button" onClick={() => setConfirmDelete(true)} className={`${BTN} text-[#b84e4e]`}><Trash2 className="size-3.5" />Delete for good</button>
+            <button type="button" onClick={() => setConfirmDelete(true)} className={`${BTN} text-destructive`}><Trash2 className="size-3.5" />Delete for good</button>
           </div>
         </section>
       )}
@@ -294,7 +296,7 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
           </div>
         </div>
         <PageNav announce={ctl.announce} count={objects.length} questions={comp?.questions.length ?? 0} />
-        <p className="mt-1 text-[11px] text-muted-foreground">{inBin ? "Restore the document to change its objects." : `${!doc.history.can_undo ? "Nothing to undo. " : ""}${!doc.history.can_redo ? "Nothing to redo." : ""}`}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{inBin ? "Restore the document to change its objects." : `${!doc.history.can_undo ? "Nothing to undo. " : ""}${!doc.history.can_redo ? "Nothing to redo." : ""}`}</p>
 
         {versionsOpen && <VersionsPanel id={id} doc={doc} inBin={inBin} onRestore={(n) => write(`Restore version ${n}`, (d) => api.documents.restoreVersion(id, n, d.version), { onOk: () => ctl.announce(`Version ${n} was restored as a new version. Undo is available.`) })} />}
 
@@ -319,7 +321,7 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
               <li key={o.id} data-obj={o.id} data-nav data-where={here} data-changed={changed || undefined} data-rechecked={rechecked || undefined} className={`rounded-xl border bg-card p-4 ${changed ? "border-2 border-[#4458d6]" : rechecked ? "border-2 border-dashed border-[#4458d6]" : "border-border"}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-[11px] font-medium uppercase tracking-[.08em] text-muted-foreground">{isKind(o.kind) ? KIND_LABEL[o.kind] : "Unknown kind"} · {o.position} of {objects.length}</p>
+                    <p className="text-xs font-medium uppercase tracking-[.08em] text-muted-foreground">{isKind(o.kind) ? KIND_LABEL[o.kind] : "Unknown kind"} · {o.position} of {objects.length}</p>
                     {o.title && <h4 data-focus tabIndex={-1} className="mt-0.5 break-words text-sm font-semibold outline-none">{o.title}</h4>}
                   </div>
                   {!inBin && (
@@ -327,12 +329,12 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
                       <button type="button" data-up disabled={i === 0} onClick={() => void move(o, -1)} aria-label={`Move ${objectLabel(o)} up`} title="Move up" className={ICON}><ArrowUp className="size-4" /></button>
                       <button type="button" data-down disabled={i === objects.length - 1} onClick={() => void move(o, 1)} aria-label={`Move ${objectLabel(o)} down`} title="Move down" className={ICON}><ArrowDown className="size-4" /></button>
                       <button type="button" data-edit onClick={() => setEditing(o.id)} aria-label={`Edit ${objectLabel(o)}`} title="Edit" className={ICON}><Pencil className="size-4" /></button>
-                      <button type="button" onClick={() => void removeObject(o)} aria-label={`Delete ${objectLabel(o)}`} title="Delete" className={`${ICON} hover:text-[#b84e4e]`}><Trash2 className="size-4" /></button>
+                      <button type="button" onClick={() => void removeObject(o)} aria-label={`Delete ${objectLabel(o)}`} title="Delete" className={`${ICON} hover:text-destructive`}><Trash2 className="size-4" /></button>
                     </div>
                   )}
                 </div>
                 {!o.title && <span data-focus tabIndex={-1} className="sr-only outline-none">{objectLabel(o)}</span>}
-                <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px]"><VerdictBadge small object={o} />
+                <p className="mt-1 flex flex-wrap items-center gap-2 text-xs"><VerdictBadge small object={o} />
                   {changed && <span data-mark="changed" className="inline-flex items-center gap-1 rounded-md border-2 border-[#4458d6] px-1.5 py-0.5 font-medium"><Pencil className="size-3" aria-hidden="true" />Changed by your last action</span>}
                   {rechecked && <span data-mark="rechecked" className="inline-flex items-center gap-1 rounded-md border-2 border-dashed border-[#4458d6] px-1.5 py-0.5 font-medium"><ScanSearch className="size-3" aria-hidden="true" />Checked again by your last action</span>}
                 </p>
@@ -347,8 +349,8 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
                   ) : <ObjectBody object={o} />}
                 </div>
                 {o.description && <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{o.description}</p>}
-                {o.spoken_names.length > 0 && <p className="mt-1 break-words text-[11px] text-muted-foreground">Spoken as: {o.spoken_names.join("; ")}</p>}
-                <dl className="mt-3 grid gap-x-4 gap-y-1 border-t border-border/70 pt-2 text-[11px] sm:grid-cols-2">
+                {o.spoken_names.length > 0 && <p className="mt-1 break-words text-xs text-muted-foreground">Spoken as: {o.spoken_names.join("; ")}</p>}
+                <dl className="mt-3 grid gap-x-4 gap-y-1 border-t border-border/70 pt-2 text-xs sm:grid-cols-2">
                   <div><dt className="font-medium">Where it came from</dt><dd className="text-muted-foreground">{provenanceWords(o, doc.words).map((line, k) => <span key={k} className="block break-words">{line}</span>)}</dd></div>
                   <div><dt className="font-medium">Checks</dt><dd className="text-muted-foreground"><ObjectChecks object={o} objects={objects} /></dd></div>
                 </dl>
@@ -357,7 +359,7 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
                   <SpeechView doc={doc} object={o} />
                   <KeepEvidence
                     source={{ documentId: id, objectId: o.id }} scope={o.id} subject={doc.subject} defaultLabel={o.title || ""}
-                    buttonLabel="Keep as evidence…" buttonName={`Keep ${objectLabel(o)} as evidence in your knowledge graph`} confirmLabel="Keep this object"
+                    buttonLabel="Keep as evidence" buttonName={`Keep as evidence in your knowledge graph: ${objectLabel(o)}`} confirmLabel="Keep this object"
                     intro={`This keeps this object’s words, with its verdict (${verdict.word}) and the time, under a concept in your knowledge graph. It is kept only because you press the button. A concept counts as demonstrated only when an object that is Verified is kept, together with something from another document or session: it is not a mark of how well you know the concept.`}
                     onDone={ctl.announce} />
                   {!inBin && <CommandBox doc={doc} object={o} disabled={busy || compiler.working !== null} canUndo={doc.history.can_undo} onUndo={() => void undo(false)} onSend={(text, confirm) => compiler.edit(o.id, text, confirm)} />}
@@ -420,9 +422,9 @@ function VersionsPanel({ id, doc, inBin, onRestore }: { id: string; doc: Documen
   return (
     <div className="mt-3 rounded-xl border border-border bg-card p-4" aria-label="Versions" role="region">
       <h4 className="text-sm font-semibold">Versions</h4>
-      <p className="mt-1 text-[11px] text-muted-foreground">Every change to the objects makes a version. Only the newest 100 are kept. Restoring one makes a new version, so it can be undone.</p>
+      <p className="mt-1 text-xs text-muted-foreground">Every change to the objects makes a version. Only the newest 100 are kept. Restoring one makes a new version, so it can be undone.</p>
       {state === "loading" && <p role="status" className="mt-2 text-xs text-muted-foreground">Loading versions…</p>}
-      {state === "error" && <p role="alert" className="mt-2 text-xs text-[#b84e4e]">The versions could not be loaded. {errorWords(error)}</p>}
+      {state === "error" && <p role="alert" className="mt-2 text-xs text-destructive">The versions could not be loaded. {errorWords(error)}</p>}
       {state === "ready" && rows.length === 0 && <p className="mt-2 text-xs text-muted-foreground">There are no versions yet.</p>}
       <ul className="mt-2 flex flex-col gap-1.5">
         {rows.map((r) => (
@@ -434,12 +436,12 @@ function VersionsPanel({ id, doc, inBin, onRestore }: { id: string; doc: Documen
         ))}
       </ul>
       {next !== null && <button type="button" onClick={() => void older()} className={`${BTN} mt-2`}>Load older versions</button>}
-      {viewError && <p role="alert" className="mt-2 text-xs text-[#b84e4e]">{viewError}</p>}
+      {viewError && <p role="alert" className="mt-2 text-xs text-destructive">{viewError}</p>}
       {viewing && (
         <div className="mt-3 rounded-lg border border-dashed border-border p-3" role="region" aria-label={`Version ${viewing.number}, read only`}>
           <div className="flex items-center justify-between gap-2"><p className="text-xs font-medium">Version {viewing.number}, read only.</p><button type="button" onClick={() => setViewing(null)} className={BTN}>Close</button></div>
           {viewing.objects.length === 0 && <p className="mt-2 text-xs text-muted-foreground">It had no objects.</p>}
-          <ol className="mt-2 flex flex-col gap-3">{[...viewing.objects].sort((a, b) => a.position - b.position).map((o) => <li key={o.id} className="rounded-lg border border-border p-3"><p className="text-[11px] text-muted-foreground">{isKind(o.kind) ? KIND_LABEL[o.kind] : "Unknown kind"}{o.title ? `: ${o.title}` : ""}</p><div className="mt-1"><ObjectBody object={o} /></div></li>)}</ol>
+          <ol className="mt-2 flex flex-col gap-3">{[...viewing.objects].sort((a, b) => a.position - b.position).map((o) => <li key={o.id} className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">{isKind(o.kind) ? KIND_LABEL[o.kind] : "Unknown kind"}{o.title ? `: ${o.title}` : ""}</p><div className="mt-1"><ObjectBody object={o} /></div></li>)}</ol>
         </div>
       )}
     </div>

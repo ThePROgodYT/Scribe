@@ -110,7 +110,7 @@ function MergeForm({ node, others, onChoose, onClose }: { node: GraphNode; other
       <label htmlFor={`${uid}-o`} className="text-xs font-medium">The concept to merge into “{node.label}”</label>
       <select id={`${uid}-o`} value={other} onChange={(e) => setOther(e.target.value)} className={`${FIELD} scribe-select min-h-11`}><option value="">Choose a concept</option>{others.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
       {missing && <p role="alert" className="text-xs">Choose the concept to merge.</p>}
-      <p className="text-[11px] text-muted-foreground">You are asked to confirm before anything is merged.</p>
+      <p className="text-xs text-muted-foreground">You are asked to confirm before anything is merged.</p>
       <div className="flex flex-wrap gap-2"><button type="submit" className={PRIMARY}>Continue</button><button type="button" onClick={onClose} className={BTN}>Cancel</button></div>
     </form>
   )

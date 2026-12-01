@@ -15,7 +15,7 @@ export function VerdictBadge({ object, small = false }: { object: Pick<ApiObject
   const v = verdictFor(object)
   const Icon = ICON[v.verdict as keyof typeof ICON] ?? CircleDashed
   return (
-    <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium ${small ? "text-[11px]" : "text-xs"} ${TONE[v.tone]}`}>
+    <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-medium ${small ? "text-xs" : "text-xs"} ${TONE[v.tone]}`}>
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
       <span>{v.word}</span>
     </span>

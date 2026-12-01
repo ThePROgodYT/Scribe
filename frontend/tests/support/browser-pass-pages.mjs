@@ -179,16 +179,16 @@ async function main() {
   // --- voice ---
   await go("/app/create")
   await until(`document.querySelector("form[aria-label='New document']")`, "create form")
-  await until(`document.querySelector("[data-no-microphone], button[aria-label='Dictate your words with the microphone']")`, "microphone control")
-  const mic = await js(`!!document.querySelector("button[aria-label='Dictate your words with the microphone']")`)
+  await until(`document.querySelector("[data-no-microphone], button[aria-label='Use the microphone to dictate your words']")`, "microphone control")
+  const mic = await js(`!!document.querySelector("button[aria-label='Use the microphone to dictate your words']")`)
   if (mic) {
-    await js(`document.querySelector("button[aria-label='Dictate your words with the microphone']").focus()`) // a real click focuses the button first
-    await click(`document.querySelector("button[aria-label='Dictate your words with the microphone']")`)
+    await js(`document.querySelector("button[aria-label='Use the microphone to dictate your words']").focus()`) // a real click focuses the button first
+    await click(`document.querySelector("button[aria-label='Use the microphone to dictate your words']")`)
     await until(`document.querySelector("[role=alertdialog]")`, "notice")
     ok("the microphone asks first, with the notice, and nothing listens yet", await js(`/Your browser will listen through the microphone/.test(document.querySelector("[role=alertdialog]").textContent) && /Nothing is saved until you press Create document/.test(document.querySelector("[role=alertdialog]").textContent)`))
     await click(`Array.from(document.querySelectorAll("[role=alertdialog] button")).find((b) => b.textContent === "Cancel")`)
     await until(`!document.querySelector("[role=alertdialog]")`, "notice closed")
-    ok("cancelling the notice returns focus to the microphone button", await js(`document.activeElement && document.activeElement.getAttribute("aria-label") === "Dictate your words with the microphone"`))
+    ok("cancelling the notice returns focus to the microphone button", await js(`document.activeElement && document.activeElement.getAttribute("aria-label") === "Use the microphone to dictate your words"`))
   } else ok("without speech recognition the form says so", await js(`/no speech recognition, so you type your words/.test(document.body.textContent)`))
   ok("no voice simulation anywhere in the app", await js(`!/simulation/i.test(document.body.textContent)`))
   for (const p of ["/app/exam"]) { await go(p); await until(`document.querySelector("main")`, p); ok(`${p} is labelled as an example and has no simulated voice`, await js(`/Sample data/.test(document.body.textContent) && !/Voice (input|dictation) simulation/.test(document.body.textContent)`)) }

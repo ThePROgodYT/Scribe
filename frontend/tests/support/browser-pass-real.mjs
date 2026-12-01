@@ -280,7 +280,7 @@ async function main() {
   await until(`document.querySelectorAll("select[id$='-doc'] option").length > 4`, "list")
   await setValue("select[id$='-doc']", docs.physics.id); await until(`document.querySelector("[data-session-row]")`, "rows")
   await click(btn(/Resume the session started/)); await until(`document.querySelector("[data-feedback]")`, "feedback")
-  await click(btn(/Keep this answer as evidence/)); await until(`document.querySelector("[role=alertdialog] select")`, "keep dialog")
+  await click(btn(/Keep as evidence in your knowledge graph/)); await until(`document.querySelector("[role=alertdialog] select")`, "keep dialog")
   await sweep("keep evidence dialog")
   await click(`Array.from(document.querySelectorAll("[role=alertdialog] button")).find((b) => b.textContent === "Keep this answer")`)
   await until(`!document.querySelector("[role=alertdialog]")`, "kept")

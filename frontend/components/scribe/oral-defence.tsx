@@ -121,7 +121,7 @@ export function OralDefence() {
 
   const header = (
     <div className="mb-6">
-      <div className="flex flex-wrap items-center gap-2"><MiniLabel>Explain, reflect, deepen</MiniLabel><span data-experimental className="inline-flex items-center rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold">Experimental</span></div>
+      <div className="flex flex-wrap items-center gap-2"><MiniLabel>Explain, reflect, deepen</MiniLabel><span data-experimental className="inline-flex items-center rounded-full border border-border px-2 py-0.5 text-xs font-semibold">Experimental</span></div>
       <h2 className="mt-2 text-[26px] font-semibold tracking-[-.04em]">Oral defence</h2>
       <p className="mt-1.5 max-w-[640px] text-sm leading-6 text-muted-foreground">Practise explaining your own work. SCRIBE asks questions about what it has read in one of your documents, and you answer in your own words, typed or dictated. It then says which points of a rule it found in your words, and quotes you. There is no score and no pass or fail, and it is not an examination.</p>
       {!active && <p data-service-label className="mt-2 max-w-[640px] rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">{status.phase === "ready" ? status.value.label : "Experimental and rule-based: patterns of English words are compared with your answer. It is not a grade, and a point it does not find may still be there."}</p>}
@@ -153,7 +153,7 @@ export function OralDefence() {
 
       {available && (
         <section aria-labelledby={`${uid}-choose`} className="scribe-panel p-4 sm:p-5">
-          <div className="flex items-center gap-2"><AudioLines className="size-4 text-[#6777d8]" aria-hidden="true" /><h3 id={`${uid}-choose`} className="text-sm font-semibold">Choose one of your documents</h3></div>
+          <div className="flex items-center gap-2"><AudioLines className="size-4 text-[#5865b8]" aria-hidden="true" /><h3 id={`${uid}-choose`} className="text-sm font-semibold">Choose one of your documents</h3></div>
           <p className="mt-1 text-xs text-muted-foreground">Oral defence asks only about a document that SCRIBE has compiled, in a subject it has questions for ({subjects.length ? subjects.map(subjectName).join(", ") : "none yet"}).</p>
           {docs.phase === "loading" && <p role="status" className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading your documents…</p>}
           {docs.phase === "error" && <Problem error={docs.error ?? new ApiError("protocol", null)} onRetry={() => setAttempt((n) => n + 1)} className="mt-3" />}

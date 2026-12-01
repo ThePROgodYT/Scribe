@@ -443,7 +443,7 @@ describe("Speak-to-Edit", () => {
     try {
       const m = await ready()
       expect(instance).toBeNull() // nothing listens by itself
-      fireEvent.click(within(cards()[0]).getByRole("button", { name: /Dictate a command for Equation 1 with the microphone/ }))
+      fireEvent.click(within(cards()[0]).getByRole("button", { name: /Use the microphone to dictate a command for Equation 1/ }))
       const dialog = await screen.findByRole("alertdialog")
       expect(dialog.textContent).toMatch(/audio may be sent to its speech service, outside SCRIBE/)
       expect(dialog.textContent).toMatch(/Nothing is sent to SCRIBE until you press Send command/)
@@ -763,14 +763,14 @@ describe("AI reading", () => {
     const m = openAi(true)
     await compile()
     expect(m.seen.some((s) => s.path.endsWith("/ai"))).toBe(false) // never automatic
-    fireEvent.click(screen.getByRole("button", { name: /Ask an AI to read the words of Paragraph 1/ }))
+    fireEvent.click(screen.getByRole("button", { name: /Ask an AI to read these words of Paragraph 1/ }))
     let dialog = await screen.findByRole("alertdialog")
     expect(dialog.textContent).toMatch(/Only the words of this one object are sent, exactly as you wrote them/)
     expect(dialog.textContent).toMatch(/“the thing over the other thing”/)
     expect(dialog.textContent).toMatch(/never shown as Verified/)
     fireEvent.click(within(dialog).getByRole("button", { name: "Do not send" }))
     expect(m.seen.some((s) => s.path.endsWith("/ai"))).toBe(false)
-    fireEvent.click(screen.getByRole("button", { name: /Ask an AI to read the words of Paragraph 1/ }))
+    fireEvent.click(screen.getByRole("button", { name: /Ask an AI to read these words of Paragraph 1/ }))
     dialog = await screen.findByRole("alertdialog")
     fireEvent.click(within(dialog).getByRole("button", { name: "Send these words" }))
     await waitFor(() => expect(posts(m, "/ai").length).toBe(1))
@@ -780,7 +780,7 @@ describe("AI reading", () => {
     expect(held.dataset.status).toBe("held")
     expect(within(held).getByRole("button", { name: /Accept AI reading 1/ })).toBeTruthy()
     expect(within(held).getByRole("button", { name: /^Reject/ })).toBeTruthy()
-    expect(screen.queryByRole("button", { name: /Ask an AI to read the words/ })).toBeNull() // already held: no second ask
+    expect(screen.queryByRole("button", { name: /Ask an AI to read these words/ })).toBeNull() // already held: no second ask
     // accepting it records the reading: T4, an AI's, never Verified
     fireEvent.click(within(held).getByRole("button", { name: /Accept AI reading 1/ }))
     await waitFor(() => expect(posts(m, "/decision").length).toBe(1))
@@ -793,7 +793,7 @@ describe("AI reading", () => {
     const m = openAi(true)
     await compile()
     m.stub.hooks.failNext.push({ match: /POST .*\/ai/, status: 503, body: { code: "ai_unavailable", reason: "provider_error" } })
-    fireEvent.click(screen.getByRole("button", { name: /Ask an AI to read the words of Paragraph 1/ }))
+    fireEvent.click(screen.getByRole("button", { name: /Ask an AI to read these words of Paragraph 1/ }))
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Send these words" }))
     expect((await screen.findByText(/The AI reading is not available right now\. Your words are kept as given\./, { selector: "[role=alert]" }))).toBeTruthy()
   })

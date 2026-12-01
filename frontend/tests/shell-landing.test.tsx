@@ -72,8 +72,11 @@ describe("the shell shows only what is true", () => {
   it("opens the palette with Ctrl K", async () => {
     mountApp(<AppShell><p>page</p></AppShell>)
     await screen.findByText("page")
-    fireEvent.keyDown(window, { key: "k", ctrlKey: true })
-    expect(await screen.findByRole("combobox")).toBeTruthy()
+    // the listener is attached in an effect, which under load comes after the first paint: press again until it is there
+    await waitFor(() => {
+      if (!screen.queryByRole("combobox")) fireEvent.keyDown(window, { key: "k", ctrlKey: true })
+      expect(screen.getByRole("combobox")).toBeTruthy()
+    })
   })
 
   it("shows the person as signed in, with no invented name or count", async () => {
@@ -93,9 +96,10 @@ describe("the old mocks are gone", () => {
     for (const f of files) expect(readFileSync(f, "utf8"), f).not.toMatch(/mock-data|mock-services|voice-input-simulator|academic-panels/)
     for (const gone of ["lib/mock-data", "lib/mock-services", "components/scribe/voice-input-simulator.tsx", "components/scribe/academic-panels.tsx"]) expect(() => statSync(resolve(process.cwd(), gone)), gone).toThrow()
   })
-  it("the samples that remain are in one file, and the only page that uses it is the examination example", () => {
+  it("no sample data is left: the examination page (M15B) is real, and lib/sample-data is gone", () => {
     const users = files.filter((f) => /lib[\\/]sample-data/.test(readFileSync(f, "utf8")))
-    expect(users.map((f) => f.replace(/\\/g, "/").split("/").at(-1)).sort()).toEqual(["exam-workspace.tsx"])
+    expect(users.map((f) => f.replace(/\\/g, "/").split("/").at(-1)).sort()).toEqual([])
+    expect(() => statSync(resolve(process.cwd(), "lib/sample-data.ts"))).toThrow()
   })
   it("the demo video is not linked: there is none in public/", () => {
     expect(readdirSync(resolve(process.cwd(), "public")).filter((f) => /\.(mp4|webm|mov)$/i.test(f))).toEqual([])
@@ -113,7 +117,7 @@ describe("the landing page", () => {
       expect(href, a.textContent ?? "").not.toBe("#")
       expect(href, a.textContent ?? "").not.toBe("")
       if (href.startsWith("#")) expect(document.getElementById(href.slice(1)), href).toBeTruthy()
-      else expect(href).toMatch(/^\/(app|demo|sign-in)/)
+      else expect(href).toMatch(/^\/(app|demo|sign-in|sign-up)/)
     }
     expect(document.body.textContent).not.toMatch(/Privacy|Contact|Legal|Documentation/)
   })

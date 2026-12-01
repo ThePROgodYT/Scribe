@@ -118,7 +118,7 @@ export function ExportForm({ id, title, version, inBin, onStale, headingRef }: {
             </label>
           ))}
         </div>
-        <p id={`${uid}-fmt`} className="mt-1 text-[11px] text-muted-foreground">{FORMATS.find((f) => f.id === format)?.note}</p>
+        <p id={`${uid}-fmt`} className="mt-1 text-xs text-muted-foreground">{FORMATS.find((f) => f.id === format)?.note}</p>
         <label className="mt-2 inline-flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" checked={appendix} onChange={(e) => setAppendix(e.target.checked)} />Add an appendix: your original words exactly as given, and the list of transformations</label>
       </fieldset>
 

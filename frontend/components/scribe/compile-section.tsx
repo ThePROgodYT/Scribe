@@ -68,19 +68,19 @@ export function CompileSection({ doc, compiler, inBin, add }: { doc: DocumentFul
         {noReaderYet && (
           <p data-no-reader className="mt-1 text-xs"><span className="font-medium">There is no reader for this subject yet</span> ({subjectName(doc.subject)}). {compiled ? "Your words were kept word for word as paragraphs. Nothing was read, and nothing was checked." : "Compiling keeps your words word for word as paragraphs. Nothing is read, and nothing is checked."}</p>
         )}
-        <p className="mt-1 text-[11px] text-muted-foreground">{LANGUAGE_SUPPORT}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{LANGUAGE_SUPPORT}</p>
         {!compiled && !noWords && !unavailable && <p className="mt-2 text-xs">Not compiled yet.</p>}
         {noWords && <p className="mt-2 text-xs">There are no words to compile yet. Add some below.</p>}
         {compiled && comp?.current && <p className="mt-2 text-xs">Compiled with all of your words.{comp.same_engine ? "" : " The engine was updated since then: compile again to use the new one."}</p>}
         {compiled && comp && !comp.current && (
           <p role="note" data-not-current className="mt-2 rounded-lg border border-[#e5d79c] bg-[#faf6e8] p-3 text-xs dark:bg-[#393526]"><span className="font-medium">What is shown may be out of date.</span> {staleWhy(comp)}</p>
         )}
-        {problem && <p role="alert" className="mt-2 text-xs text-[#b84e4e]">What the compiler says about this document could not be loaded. The objects below are still your own.</p>}
+        {problem && <p role="alert" className="mt-2 text-xs text-destructive">What the compiler says about this document could not be loaded. The objects below are still your own.</p>}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button type="button" data-compile onClick={() => void run("compile")} disabled={busy || inBin || noWords || unavailable} className={PRIMARY}>{busy && working?.startsWith("Compile") ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}{compiled ? "Compile again" : "Compile"}</button>
           {compiled && <button type="button" onClick={() => void run("validate")} disabled={busy || inBin || unavailable} className={BTN} aria-describedby="validate-hint"><RotateCcw className="size-3.5" aria-hidden="true" />Check again</button>}
         </div>
-        {compiled && <p id="validate-hint" className="mt-1 text-[11px] text-muted-foreground">Check again runs the checks on the objects as they are now. It changes nothing else and makes no version. Compile again makes what all your words say now; objects you changed by hand are kept as you left them.</p>}
+        {compiled && <p id="validate-hint" className="mt-1 text-xs text-muted-foreground">Check again runs the checks on the objects as they are now. It changes nothing else and makes no version. Compile again makes what all your words say now; objects you changed by hand are kept as you left them.</p>}
         {busy && (
           <div role="status" aria-live="polite" data-working className="mt-3 flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-xs">
             <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -109,7 +109,7 @@ export function CompileSection({ doc, compiler, inBin, add }: { doc: DocumentFul
             <ul className="mt-1 flex flex-wrap gap-2">{comp.kept_as_edited.map((id) => { const o = doc.objects.find((q) => q.id === id); return <li key={id}>{o ? <button type="button" onClick={() => focusObject(o.id)} className="inline-flex min-h-11 items-center underline">{objectLabel(o)}</button> : "An object that is no longer there"}</li> })}</ul>
           </div>
         )}
-        {counts && compiled && <p className="mt-1 text-[11px] text-muted-foreground">Words: {counts.read} read, {counts.unread} not read, {counts.refused} refused, {counts.setAside} set aside, {counts.notCompiled} not compiled yet.</p>}
+        {counts && compiled && <p className="mt-1 text-xs text-muted-foreground">Words: {counts.read} read, {counts.unread} not read, {counts.refused} refused, {counts.setAside} set aside, {counts.notCompiled} not compiled yet.</p>}
       </div>
 
       {doc.words.length === 0 && <p className="mt-3 rounded-xl border border-dashed border-border p-4 text-xs text-muted-foreground">No words were saved with this document.</p>}
@@ -120,8 +120,8 @@ export function CompileSection({ doc, compiler, inBin, add }: { doc: DocumentFul
           const Icon = STATE_ICON[state]
           return (
             <li key={w.seq} data-word={w.seq} className="rounded-xl border border-border bg-card p-3">
-              <p className="text-[11px] text-muted-foreground">Piece {w.seq} · {languageName(w.language)}{w.received_at && <> · saved <time dateTime={w.received_at}>{timeWords(w.received_at)}</time></>}</p>
-              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+              <p className="text-xs text-muted-foreground">Piece {w.seq} · {languageName(w.language)}{w.received_at && <> · saved <time dateTime={w.received_at}>{timeWords(w.received_at)}</time></>}</p>
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                 <span data-word-kind className="rounded-md border border-border px-1.5 py-0.5">{kindWord(info?.kind ?? "dictation")}, {givenWord(info?.given ?? "words")}</span>
                 <span data-word-state={state} className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 font-medium"><Icon className="size-3 shrink-0" aria-hidden="true" />{WORD_STATE_WORDS[state].word}</span>
               </p>
@@ -129,7 +129,7 @@ export function CompileSection({ doc, compiler, inBin, add }: { doc: DocumentFul
               {info?.reason && <p data-word-reason className="mt-1 break-words text-xs text-muted-foreground"><span className="font-medium text-foreground">Why: </span>{info.reason}</p>}
               {info?.say && info.say !== info.reason && <p data-word-say className="mt-1 break-words text-xs text-muted-foreground"><span className="font-medium text-foreground">SCRIBE said: </span>{info.say}</p>}
               {state === "read" && (() => { const n = doc.objects.filter((o) => o.validation.state === "needs-review" && o.provenance.sources.some((x) => x.id === w.seq)).length; return n > 0 ? <p data-word-review className="mt-1 text-xs text-muted-foreground"><span className="font-medium text-foreground">Needs your review: </span>{n} {n === 1 ? "object made from these words is" : "objects made from these words are"} marked Needs review. “Read” means SCRIBE took the words in order; where it could not understand them it kept them as you typed them.</p> : null })()}
-              {state === "not-compiled" && compiled && <p className="mt-1 text-[11px] text-muted-foreground">{WORD_STATE_WORDS[state].hint}</p>}
+              {state === "not-compiled" && compiled && <p className="mt-1 text-xs text-muted-foreground">{WORD_STATE_WORDS[state].hint}</p>}
             </li>
           )
         })}
@@ -149,10 +149,10 @@ export function CompileSection({ doc, compiler, inBin, add }: { doc: DocumentFul
           <div className="flex flex-wrap items-center gap-2">
             <label className="text-xs text-muted-foreground"><span className="sr-only">Language of these words</span>
               <select value={add.language} onChange={(e) => add.setLanguage(e.target.value)} className={`${FIELD} scribe-select min-h-11 w-auto`}>{DOC_LANGUAGES.map((l) => <option key={l} value={l}>{languageOption(l, doc.subject)}</option>)}</select></label>
-            <span id="more-words-count" className={`text-[11px] ${add.count > add.max ? "text-[#b84e4e]" : "text-muted-foreground"}`}>{add.count} of {add.max} characters</span>
+            <span id="more-words-count" className={`text-xs ${add.count > add.max ? "text-destructive" : "text-muted-foreground"}`}>{add.count} of {add.max} characters</span>
             <button type="submit" disabled={add.value.trim() === "" || add.count > add.max} className={PRIMARY}>{add.kind === "command" ? "Add command" : "Add words"}</button>
           </div>
-          <p className="text-[11px] text-muted-foreground">Saving words does not compile them. {add.kind === "command" ? `A command is kept as words of the kind “${KIND_WORDS.command}” and is carried out the next time you compile.` : "Compile again to read them."}</p>
+          <p className="text-xs text-muted-foreground">Saving words does not compile them. {add.kind === "command" ? `A command is kept as words of the kind “${KIND_WORDS.command}” and is carried out the next time you compile.` : "Compile again to read them."}</p>
         </form>
       )}
     </section>

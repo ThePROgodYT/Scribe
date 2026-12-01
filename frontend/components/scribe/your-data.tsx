@@ -63,7 +63,7 @@ function DownloadData({ onDownloaded }: { onDownloaded: () => void }) {
   return (
     <section aria-labelledby={`${uid}-t`} data-download className="mt-4 rounded-xl border border-border p-4">
       <h4 id={`${uid}-t`} className="text-xs font-semibold">Download my data</h4>
-      <p className="mt-1 text-[11px] leading-4 text-muted-foreground">A ZIP file of everything SCRIBE’s database holds about your account: your profile, settings and consent record, your documents with their words, objects, versions, readings and oral defence sessions, and your knowledge graph. <strong>Not in it:</strong> your sign-in service’s own record of you (your email and password), and backups. A lot of data comes in several parts of about 64 MB; documents that change while you download are each consistent, but the parts are not one moment.</p>
+      <p className="mt-1 text-xs leading-4 text-muted-foreground">A ZIP file of everything SCRIBE’s database holds about your account: your profile, settings and consent record, your documents with their words, objects, versions, readings and oral defence sessions, and your knowledge graph. <strong>Not in it:</strong> your sign-in service’s own record of you (your email and password), and backups. A lot of data comes in several parts of about 64 MB; documents that change while you download are each consistent, but the parts are not one moment.</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {!done && !unknown && (
           <button type="button" disabled={busy} onClick={() => void download(nextStart, n)} className={BTN}><Download className="size-3.5" aria-hidden="true" />{busy ? `Preparing part ${n}…` : parts.length === 0 ? "Download my data" : `Download part ${n}`}</button>
@@ -118,7 +118,7 @@ function CloseAccount({ downloaded }: { downloaded: boolean }) {
     <section id="close" aria-labelledby={`${uid}-t`} data-close className="mt-4 rounded-xl border border-[#e3b4b4] p-4 dark:border-[#5a3a3a]">
       <h4 id={`${uid}-t`} className="flex items-center gap-2 text-xs font-semibold"><ShieldAlert className="size-3.5" aria-hidden="true" />Close my account</h4>
       <p className="mt-1 text-xs font-medium">Closing is immediate and final. There is no waiting period and no way back.</p>
-      <dl className="mt-2 flex flex-col gap-2 text-[11px] leading-4 text-muted-foreground">
+      <dl className="mt-2 flex flex-col gap-2 text-xs leading-4 text-muted-foreground">
         <div><dt className="font-medium text-foreground">Deleted at once</dt><dd>Your documents with their words, objects, versions and readings; your oral defence sessions and answers; your knowledge graph and the record of your consent to it; your settings; your display name; and the keys that make repeated requests safe.</dd></div>
         <div><dt className="font-medium text-foreground">Kept</dt><dd>The id of your account and the times it was made and closed, so that the account cannot be opened again by a token that is still valid. A closed account answers “closed” if anyone signs in to it.</dd></div>
         <div><dt className="font-medium text-foreground">Not deleted by this</dt><dd data-sign-in-note>Your sign-in service’s own record of you, with your email, is not deleted: it belongs to the sign-in service, and signing in again opens nothing here. Whoever runs this SCRIBE server has to delete that user in the sign-in service. Backups and the database’s logs keep what they hold until they expire.</dd></div>
@@ -128,7 +128,7 @@ function CloseAccount({ downloaded }: { downloaded: boolean }) {
         <label className="inline-flex min-h-11 items-start gap-2 text-xs"><input type="checkbox" checked={have} onChange={(e) => setHave(e.target.checked)} className="mt-1" /><span>I have downloaded my data, or I do not want it.{downloaded ? " (You downloaded it in this page.)" : ""}</span></label>
         <label htmlFor={`${uid}-w`} className="text-xs font-medium">Type “{CONFIRM_WORDS}” to confirm</label>
         <input id={`${uid}-w`} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby={`${uid}-h`} className={`${FIELD} min-h-11 max-w-[360px]`} />
-        <p id={`${uid}-h`} className="text-[11px] text-muted-foreground">Exactly these words, in lower case. The button stays off until the box above is ticked and the words match.</p>
+        <p id={`${uid}-h`} className="text-xs text-muted-foreground">Exactly these words, in lower case. The button stays off until the box above is ticked and the words match.</p>
         {error && (
           <Problem error={error} className="mt-1">
             {error.kind === "stale_base" && <p className="mt-1">Your account details were read again. Check them, then close the account again.</p>}
@@ -146,7 +146,7 @@ export function YourData() {
   return (
     <section id="data" className="scribe-panel p-4 sm:p-5" aria-labelledby="your-data-title">
       <h3 id="your-data-title" className="text-sm font-semibold">Your data</h3>
-      <p className="mt-1 text-[10px] text-muted-foreground">Take a copy of everything SCRIBE holds about you, or close your account.</p>
+      <p className="mt-1 text-xs text-muted-foreground">Take a copy of everything SCRIBE holds about you, or close your account.</p>
       <DownloadData onDownloaded={() => setDownloaded(true)} />
       <CloseAccount downloaded={downloaded} />
     </section>

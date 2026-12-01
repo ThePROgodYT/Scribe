@@ -1,5 +1,6 @@
 "use client"
 
+import { ExamInProgressNotice, isExamInProgress } from "./exam-in-progress"
 import Link from "next/link"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { BookOpen, Clock3, FilePlus2, FolderOpen, Loader2, Plus, Star } from "lucide-react"
@@ -79,7 +80,7 @@ export function Dashboard() {
             const body = (
               <>
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl" style={{ background: a.tint, color: a.color }} aria-hidden="true"><Icon className="size-[18px]" strokeWidth={1.7} /></span>
-                <span className="min-w-0"><span className="block text-[13px] font-medium">{a.title}</span><span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{a.detail}</span></span>
+                <span className="min-w-0"><span className="block text-[13px] font-medium">{a.title}</span><span className="mt-0.5 block truncate text-xs text-muted-foreground">{a.detail}</span></span>
               </>
             )
             const cls = "flex min-h-[72px] items-center gap-3 rounded-[14px] border border-border bg-card p-3.5"
@@ -96,7 +97,8 @@ export function Dashboard() {
           </div>
           <div aria-busy={recent.status === "loading"}>
             {recent.status === "loading" && <p role="status" className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading your documents…</p>}
-            {recent.status === "error" && (
+            {recent.status === "error" && isExamInProgress(recent.error) && <ExamInProgressNotice />}
+            {recent.status === "error" && !isExamInProgress(recent.error) && (
               <div role="alert" className="rounded-xl border border-border bg-card p-5">
                 <h4 className="text-sm font-semibold">{recent.error.kind === "network" || recent.error.kind === "timeout" ? "The server could not be reached" : "Your documents could not be loaded"}</h4>
                 <p className="mt-1 text-xs text-muted-foreground">{errorWords(recent.error)}</p>
@@ -107,7 +109,7 @@ export function Dashboard() {
               <div className="rounded-[14px] border border-dashed border-border bg-card p-6 text-center">
                 <h4 className="text-sm font-semibold">You have no documents yet</h4>
                 <p className="mt-1.5 text-xs text-muted-foreground">Write down what you know in your own words, and SCRIBE keeps it.</p>
-                <Link href="/app/create" className="mt-3 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-[#5266d6] hover:underline"><FilePlus2 className="size-3.5" />Create a document</Link>
+                <Link href="/app/create" className="mt-3 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-[#4f62cd] hover:underline"><FilePlus2 className="size-3.5" />Create a document</Link>
               </div>
             )}
             {recent.status === "ready" && recent.items.length > 0 && (
@@ -118,8 +120,8 @@ export function Dashboard() {
                       <Link href={`/app/document/${encodeURIComponent(d.id)}`} className="flex min-h-[64px] items-center gap-3 rounded-xl border border-border bg-card p-3 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2">
                         <SubjectMark subject={isSubject(d.subject) ? d.subject : "humanities"} size="sm" />
                         <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-1.5 text-[13px] font-medium"><span className="min-w-0 break-words">{d.title}</span>{d.favourite && <Star className="size-3.5 shrink-0 fill-current text-[#977d38]" aria-label="Favourite" />}</span>
-                          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+                          <span className="flex items-center gap-1.5 text-[13px] font-medium"><span className="min-w-0 break-words">{d.title}</span>{d.favourite && <Star className="size-3.5 shrink-0 fill-current text-[#806a30]" aria-label="Favourite" />}</span>
+                          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                             <span>{subjectName(d.subject)}</span><StatusDot label={statusName(d.status)} tone={d.status === "ready" ? "green" : d.status === "needs-review" ? "amber" : "gray"} />
                             <span>{d.object_count} {d.object_count === 1 ? "object" : "objects"}</span><span>Updated <time dateTime={d.updated_at}>{timeWords(d.updated_at)}</time></span>
                           </span>
@@ -128,7 +130,7 @@ export function Dashboard() {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 text-[11px] text-muted-foreground">{recent.more ? `Your ${recent.items.length} most recently updated documents. There are more in the library.` : `${recent.items.length} ${recent.items.length === 1 ? "document" : "documents"}.`}</p>
+                <p className="mt-2 text-xs text-muted-foreground">{recent.more ? `Your ${recent.items.length} most recently updated documents. There are more in the library.` : `${recent.items.length} ${recent.items.length === 1 ? "document" : "documents"}.`}</p>
               </>
             )}
           </div>

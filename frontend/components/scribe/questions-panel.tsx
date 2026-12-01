@@ -53,9 +53,9 @@ function QuestionItem({ q, objects, busy, onAnswer, afterAnswer }: { q: Question
       <form onSubmit={(e) => { e.preventDefault(); if (text.trim() && chars <= 200) void send({ text }) }} className="mt-3 flex flex-col gap-2">
         <label htmlFor={`${id}-a`} className="text-xs font-medium">{q.readings.length > 0 ? "Or type your own answer" : "Type your answer"}</label>
         <input id={`${id}-a`} value={text} onChange={(e) => { setText(e.target.value); setProblem("") }} aria-describedby={`${id}-n`} aria-label={`Your answer about ${label}`} className={`${FIELD} min-h-11`} />
-        <p id={`${id}-n`} className={`text-[11px] ${chars > 200 ? "text-[#b84e4e]" : "text-muted-foreground"}`}>{chars} of 200 characters. Your answer is kept as words, and the object cites it.</p>
+        <p id={`${id}-n`} className={`text-xs ${chars > 200 ? "text-destructive" : "text-muted-foreground"}`}>{chars} of 200 characters. Your answer is kept as words, and the object cites it.</p>
         <div><button type="submit" disabled={busy || sending || text.trim() === "" || chars > 200} className="inline-flex min-h-11 items-center rounded-lg bg-[#4458d6] px-4 text-xs text-white hover:bg-[#384bbf] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">{sending ? "Sending…" : "Send answer"}</button></div>
-        {problem && <p role="alert" className="text-xs text-[#b84e4e]">{problem}</p>}
+        {problem && <p role="alert" className="text-xs text-destructive">{problem}</p>}
       </form>
     </li>
   )

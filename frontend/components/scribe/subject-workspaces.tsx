@@ -1,5 +1,6 @@
 "use client"
 
+import { ExamInProgressNotice, isExamInProgress } from "./exam-in-progress"
 import { useEffect, useId, useState } from "react"
 import Link from "next/link"
 import { FilePlus2, Loader2 } from "lucide-react"
@@ -97,7 +98,7 @@ export function SubjectWorkspace({ subject }: { subject: SubjectKey }) {
       <section aria-labelledby={`${id}-ex`} className="scribe-panel mt-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2">
           <h3 id={`${id}-ex`} className="text-sm font-semibold">An example</h3>
-          {example && <span data-example-label className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">Example, not computed</span>}
+          {example && <span data-example-label className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">Example, not computed</span>}
         </div>
         {example ? (
           <>
@@ -109,7 +110,7 @@ export function SubjectWorkspace({ subject }: { subject: SubjectKey }) {
               <p className="mt-1 text-muted-foreground">Recorded from a test run. This page did not compute it, and your own words may give a different answer.</p>
             </details>
             <Link href={`/app/create?subject=${subject}&example=1`} className={`${LINK} mt-2 border border-border hover:bg-muted`}>Try this example</Link>
-            <p className="mt-1 text-[11px] text-muted-foreground">This opens the new-document form with these words in it. Nothing is created until you press Create document.</p>
+            <p className="mt-1 text-xs text-muted-foreground">This opens the new-document form with these words in it. Nothing is created until you press Create document.</p>
           </>
         ) : (
           <p data-no-example className="mt-2 text-xs text-muted-foreground">There is no example for {name}: SCRIBE has no reader for it, so there is nothing it would read or show. You can still write notes in {name} and they are kept exactly as written.</p>
@@ -119,7 +120,8 @@ export function SubjectWorkspace({ subject }: { subject: SubjectKey }) {
       <section aria-labelledby={`${id}-own`} className="scribe-panel mt-4 p-4 sm:p-5">
         <h3 id={`${id}-own`} className="text-sm font-semibold">Your {name} documents</h3>
         {own.phase === "loading" && <p role="status" className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />Looking for your documents…</p>}
-        {own.phase === "error" && (
+        {own.phase === "error" && isExamInProgress(own.error) && <ExamInProgressNotice className="mt-3" />}
+        {own.phase === "error" && !isExamInProgress(own.error) && (
           <div role="alert" className="mt-3 text-xs">
             <p>Your documents could not be loaded. {errorWords(own.error)}</p>
             <button type="button" onClick={() => setAttempt((n) => n + 1)} className={`${LINK} mt-2 border border-border hover:bg-muted`}>Try again</button>

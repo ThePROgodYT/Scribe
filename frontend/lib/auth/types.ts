@@ -1,4 +1,5 @@
 import { waitWords } from "@/lib/api/errors"
+import type { AccountActions } from "./account"
 /** One interface for signing in, with two implementations: development sign-in and Supabase email sign-in. */
 export type AuthSession = {
   userId: string
@@ -40,4 +41,6 @@ export interface AuthProvider {
   /** The current access token, or null if there is no valid session. Called before every API request. */
   getAccessToken(): Promise<string | null>
   signOut(): Promise<void>
+  /** Sign-up and password recovery. Only the Supabase provider has it. */
+  readonly account?: AccountActions
 }

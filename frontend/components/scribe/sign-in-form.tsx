@@ -9,8 +9,8 @@ import { safeReturnPath } from "@/lib/auth/return-path"
 import { SignInError, type AuthProvider } from "@/lib/auth/types"
 import { ApiError } from "@/lib/api/errors"
 
-const inputClass = "h-10 w-full rounded-[10px] border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground/70 aria-[invalid=true]:border-destructive"
-const buttonClass = "inline-flex h-10 w-full items-center justify-center rounded-[10px] bg-[#4458d6] px-4 text-sm font-medium text-white hover:bg-[#384bbf] disabled:opacity-60"
+const inputClass = "h-11 w-full rounded-[10px] border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground aria-[invalid=true]:border-destructive"
+const buttonClass = "inline-flex min-h-11 w-full items-center justify-center rounded-[10px] bg-[#4458d6] px-4 text-sm font-medium text-white hover:bg-[#384bbf] disabled:opacity-60"
 
 function ProviderForm({ provider, onDone }: { provider: AuthProvider; onDone: () => void }) {
   const { signIn } = useSession()
@@ -50,18 +50,18 @@ function ProviderForm({ provider, onDone }: { provider: AuthProvider; onDone: ()
   return (
     <form onSubmit={submit} noValidate aria-label={provider.label} className="flex flex-col gap-3">
       <div>
-        <label htmlFor={`${id}-email`} className="mb-1.5 block text-[11px] font-medium">Email address</label>
+        <label htmlFor={`${id}-email`} className="mb-1.5 block text-xs font-medium">Email address</label>
         <input
           id={`${id}-email`} type="email" name="email" autoComplete="email" inputMode="email" required
           value={email} onChange={(e) => setEmail(e.target.value)}
           aria-invalid={emailError ? true : undefined} aria-describedby={emailError ? emailMessageId : undefined}
           className={inputClass}
         />
-        {emailError && <p id={emailMessageId} className="mt-1.5 text-[11px] text-destructive">{emailError}</p>}
+        {emailError && <p id={emailMessageId} className="mt-1.5 text-xs text-destructive">{emailError}</p>}
       </div>
       {provider.needsPassword && (
         <div>
-          <label htmlFor={`${id}-password`} className="mb-1.5 block text-[11px] font-medium">Password</label>
+          <label htmlFor={`${id}-password`} className="mb-1.5 block text-xs font-medium">Password</label>
           <input
             id={`${id}-password`} type="password" name="password" autoComplete="current-password" required
             value={password} onChange={(e) => setPassword(e.target.value)}
@@ -71,7 +71,7 @@ function ProviderForm({ provider, onDone }: { provider: AuthProvider; onDone: ()
         </div>
       )}
       <div aria-live="polite">
-        {formError && <p id={formMessageId} role="alert" className="text-[11px] text-destructive">{formError}</p>}
+        {formError && <p id={formMessageId} role="alert" className="text-xs text-destructive">{formError}</p>}
       </div>
       <button type="submit" disabled={busy} className={buttonClass}>{busy ? "Signing in…" : "Sign in"}</button>
     </form>
@@ -84,6 +84,10 @@ export function SignInForm() {
   const params = useSearchParams()
   const next = safeReturnPath(params.get("next"))
   const expired = params.get("expired") === "1" || reason === "expired"
+  const confirmed = params.get("confirmed") === "1"
+  const passwordChanged = params.get("reset") === "1"
+  const passwordChangedPartly = params.get("reset") === "partial"
+  const nextQuery = next === "/app" ? "" : `?next=${encodeURIComponent(next)}`
 
   useEffect(() => {
     if (status === "signed-in") router.replace(next)
@@ -100,6 +104,10 @@ export function SignInForm() {
           <MiniLabel>Welcome back</MiniLabel>
           <h1 id="sign-in-title" className="mt-2 text-[22px] font-semibold tracking-[-.03em]">Sign in</h1>
           {expired && <p role="status" className="mt-3 rounded-lg bg-muted/60 p-3 text-xs leading-5">Your session ended. Sign in again and you will return to where you were.</p>}
+
+          {confirmed && <p role="status" className="mt-3 rounded-lg bg-muted/60 p-3 text-xs leading-5">Your email is confirmed. Sign in with your email and password.</p>}
+          {passwordChanged && <p role="status" className="mt-3 rounded-lg bg-muted/60 p-3 text-xs leading-5">Your password was changed, and this account was signed out of every device. Sign in with the new password.</p>}
+          {passwordChangedPartly && <p role="status" className="mt-3 rounded-lg bg-muted/60 p-3 text-xs leading-5">Your password was changed, but signing out your other devices did not work, so other devices may still be signed in. Sign in with the new password, and change it again from Settings if you do not trust them.</p>}
 
           {configProblems.length > 0 && <ul role="status" className="mt-3 list-disc rounded-lg bg-[#fbf3eb]/70 py-2 pl-7 pr-3 text-xs leading-5 dark:bg-[#3e3328]/50">{configProblems.map((p) => <li key={p}>{p}</li>)}</ul>}
 
@@ -118,12 +126,18 @@ export function SignInForm() {
           {status !== "loading" && supabase && (
             <div className="mt-4">
               <ProviderForm provider={supabase} onDone={() => undefined} />
+              {supabase.account && (
+                <p className="mt-3 flex flex-wrap justify-between gap-x-4 text-xs">
+                  <Link href={`/reset-password${nextQuery}`} className="inline-flex min-h-11 items-center underline underline-offset-4">Forgot your password?</Link>
+                  <Link href={`/sign-up${nextQuery}`} className="inline-flex min-h-11 items-center underline underline-offset-4">Create an account</Link>
+                </p>
+              )}
             </div>
           )}
 
           {status !== "loading" && development && (
             <div className={`${supabase ? "mt-6 " : "mt-4 "}rounded-xl border border-dashed border-[#d3a85e] bg-[#fbf3eb]/60 p-4 dark:bg-[#3e3328]/40`}>
-              <p className="text-[10px] font-semibold uppercase tracking-[.12em] text-[#a1774b] dark:text-[#e0bd91]">Development only</p>
+              <p className="text-xs font-semibold uppercase tracking-[.12em] text-[#83592c] dark:text-[#e0bd91]">Development only</p>
               <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
                 This signs you in as any email address, with no password. It exists for testing on a development server and is not a real account.
               </p>

@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/components/scribe/confirm-dialog"
 import { MiniLabel, StatusDot, SubjectMark } from "@/components/scribe/primitives"
 import { useSession } from "@/components/scribe/session-provider"
 import { SUBJECTS, type DocumentSummary } from "@/lib/api/documents"
+import { ExamInProgressNotice, isExamInProgress } from "./exam-in-progress"
 import { errorWords } from "@/lib/documents/messages"
 import { isSubject, statusName, subjectName } from "@/lib/documents/labels"
 import { timeWords } from "@/lib/documents/objects"
@@ -98,8 +99,8 @@ export function DocumentsLibrary() {
             ) : (
               <Link href={`/app/document/${encodeURIComponent(doc.id)}`} className="flex min-h-11 items-center break-words text-[13px] font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">{doc.title}</Link>
             )}
-            {doc.excerpt && <p className="mt-0.5 line-clamp-2 break-words text-[11px] text-muted-foreground">{doc.excerpt}</p>}
-            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+            {doc.excerpt && <p className="mt-0.5 line-clamp-2 break-words text-xs text-muted-foreground">{doc.excerpt}</p>}
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <span>{subjectName(doc.subject)}</span>
               <StatusDot label={statusName(doc.status)} tone={doc.status === "ready" ? "green" : doc.status === "needs-review" ? "amber" : "gray"} />
               <span>{doc.object_count} {doc.object_count === 1 ? "object" : "objects"}</span>
@@ -111,11 +112,11 @@ export function DocumentsLibrary() {
           {bin ? (
             <>
               <button type="button" disabled={busy} onClick={() => void doRestore(doc)} aria-label={`Restore ${doc.title}`} title="Restore" className={ACTION}><Undo2 className="size-4" /></button>
-              <button type="button" disabled={busy} onClick={() => setConfirming(doc)} aria-label={`Delete ${doc.title} permanently`} title="Delete permanently" className={`${ACTION} hover:text-[#b84e4e]`}><Trash2 className="size-4" /></button>
+              <button type="button" disabled={busy} onClick={() => setConfirming(doc)} aria-label={`Delete ${doc.title} permanently`} title="Delete permanently" className={`${ACTION} hover:text-destructive`}><Trash2 className="size-4" /></button>
             </>
           ) : (
             <>
-              <button type="button" disabled={busy} aria-pressed={doc.favourite} onClick={() => lib.toggleFavourite(doc)} aria-label={`Favourite ${doc.title}`} title={doc.favourite ? "Remove from favourites" : "Add to favourites"} className={`${ACTION} ${doc.favourite ? "text-[#977d38]" : ""}`}><Star className={`size-4 ${doc.favourite ? "fill-current" : ""}`} /></button>
+              <button type="button" disabled={busy} aria-pressed={doc.favourite} onClick={() => lib.toggleFavourite(doc)} aria-label={`Favourite ${doc.title}`} title={doc.favourite ? "Remove from favourites" : "Add to favourites"} className={`${ACTION} ${doc.favourite ? "text-[#806a30]" : ""}`}><Star className={`size-4 ${doc.favourite ? "fill-current" : ""}`} /></button>
               <button type="button" disabled={busy} onClick={(e) => { renameButton.current = e.currentTarget; setRenaming({ id: doc.id, value: doc.title }) }} aria-label={`Rename ${doc.title}`} title="Rename" className={ACTION}><Pencil className="size-4" /></button>
               <button type="button" disabled={busy} onClick={() => void lib.duplicate(doc)} aria-label={`Duplicate ${doc.title}`} title="Duplicate" className={ACTION}><Copy className="size-4" /></button>
               <button type="button" disabled={busy} onClick={() => void doBin(doc)} aria-label={`Move ${doc.title} to the bin`} title="Move to the bin" className={ACTION}><Trash2 className="size-4" /></button>
@@ -146,14 +147,14 @@ export function DocumentsLibrary() {
             <label className="relative block"><Search aria-hidden="true" className="absolute left-3 top-3.5 size-4 text-muted-foreground" /><span className="sr-only">Search titles</span>
               <input type="search" value={search} maxLength={100} onChange={(e) => setSearch(e.target.value)} placeholder="Search titles" aria-describedby="search-note" className={`${CONTROL} w-full pl-9`} />
             </label>
-            <p id="search-note" className="mt-1 text-[11px] text-muted-foreground">Searches titles only, not what is inside a document.</p>
+            <p id="search-note" className="mt-1 text-xs text-muted-foreground">Searches titles only, not what is inside a document.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <label className="sr-only" htmlFor="f-subject">Subject</label>
             <select id="f-subject" value={filters.subject} onChange={(e) => change({ subject: e.target.value })} className={`${CONTROL} scribe-select`}><option value="">All subjects</option>{SUBJECTS.map((s) => <option key={s} value={s}>{subjectName(s)}</option>)}</select>
             <label className="sr-only" htmlFor="f-sort">Sort by</label>
             <select id="f-sort" value={filters.sort} onChange={(e) => change({ sort: e.target.value === "updated" ? "updated" : "created" })} className={`${CONTROL} scribe-select`}><option value="created">Sort: newest first</option><option value="updated">Sort: last updated</option></select>
-            <button type="button" aria-pressed={filters.favourite} onClick={() => change({ favourite: !filters.favourite })} className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs ${filters.favourite ? "border-[#e5d79c] bg-[#faf6e8] text-[#977d38] dark:bg-[#393526]" : "border-border text-muted-foreground hover:bg-muted"}`}><Star className={`size-3.5 ${filters.favourite ? "fill-current" : ""}`} />Favourites</button>
+            <button type="button" aria-pressed={filters.favourite} onClick={() => change({ favourite: !filters.favourite })} className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-xs ${filters.favourite ? "border-[#e5d79c] bg-[#faf6e8] text-[#806a30] dark:bg-[#393526]" : "border-border text-muted-foreground hover:bg-muted"}`}><Star className={`size-3.5 ${filters.favourite ? "fill-current" : ""}`} />Favourites</button>
             <div className="flex rounded-lg border border-border p-0.5" role="group" aria-label="Layout">
               <button type="button" aria-pressed={view === "list"} aria-label="List layout" onClick={() => setView("list")} className={`${ACTION} ${view === "list" ? "bg-muted text-foreground" : ""}`}><List className="size-4" /></button>
               <button type="button" aria-pressed={view === "grid"} aria-label="Grid layout" onClick={() => setView("grid")} className={`${ACTION} ${view === "grid" ? "bg-muted text-foreground" : ""}`}><Grid2X2 className="size-4" /></button>
@@ -161,8 +162,8 @@ export function DocumentsLibrary() {
           </div>
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-[11px] text-muted-foreground">Updated from<input type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => change({ from: e.target.value })} className={`${CONTROL} mt-1 block`} /></label>
-          <label className="text-[11px] text-muted-foreground">Updated to (that day included)<input type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => change({ to: e.target.value })} className={`${CONTROL} mt-1 block`} /></label>
+          <label className="text-xs text-muted-foreground">Updated from<input type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => change({ from: e.target.value })} className={`${CONTROL} mt-1 block`} /></label>
+          <label className="text-xs text-muted-foreground">Updated to (that day included)<input type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => change({ to: e.target.value })} className={`${CONTROL} mt-1 block`} /></label>
           <div className="ml-auto flex rounded-lg border border-border p-0.5" role="group" aria-label="Which documents">
             <button type="button" aria-pressed={!bin} onClick={() => change({ bin: false })} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 text-xs ${!bin ? "bg-muted font-medium" : "text-muted-foreground"}`}>Documents</button>
             <button type="button" aria-pressed={bin} onClick={() => change({ bin: true })} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 text-xs ${bin ? "bg-muted font-medium" : "text-muted-foreground"}`}>Bin</button>
@@ -175,7 +176,8 @@ export function DocumentsLibrary() {
 
       <div className="mt-5" aria-busy={state.status === "loading"}>
         {state.status === "loading" && <p className="flex items-center gap-2 py-10 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading your documents…</p>}
-        {failed && (
+        {failed && isExamInProgress(failed) && <ExamInProgressNotice />}
+        {failed && !isExamInProgress(failed) && (
           <div role="alert" className="rounded-xl border border-border bg-card p-5">
             <h3 className="text-sm font-semibold">{offline ? "The server could not be reached" : "Your documents could not be loaded"}</h3>
             <p className="mt-1 text-xs text-muted-foreground">{offline ? "You may be offline. Nothing was changed." : errorWords(failed)}</p>
@@ -186,7 +188,7 @@ export function DocumentsLibrary() {
           <div className="flex min-h-[260px] flex-col items-center justify-center rounded-[14px] border border-dashed border-border bg-card px-6 text-center">
             <h3 className="text-sm font-semibold">{hasFilters(filters) ? "No documents match" : bin ? "The bin is empty" : "You have no documents yet"}</h3>
             <p className="mt-1.5 max-w-[340px] text-xs leading-5 text-muted-foreground">{hasFilters(filters) ? "Try other filters, or clear them to see everything." : bin ? "A document you move to the bin appears here." : "Write down what you know in your own words, and SCRIBE keeps it."}</p>
-            {hasFilters(filters) ? <button type="button" onClick={clear} className="mt-4 inline-flex min-h-11 items-center text-xs font-medium text-[#5266d6] hover:underline">Clear all filters</button> : !bin && <Link href="/app/create" className="mt-4 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-[#5266d6] hover:underline"><FilePlus2 className="size-3.5" />Create a document</Link>}
+            {hasFilters(filters) ? <button type="button" onClick={clear} className="mt-4 inline-flex min-h-11 items-center text-xs font-medium text-[#4f62cd] hover:underline">Clear all filters</button> : !bin && <Link href="/app/create" className="mt-4 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-[#4f62cd] hover:underline"><FilePlus2 className="size-3.5" />Create a document</Link>}
           </div>
         )}
         {state.status === "ready" && rows.length > 0 && (
@@ -196,7 +198,7 @@ export function DocumentsLibrary() {
             {state.next && (
               <div className="mt-4 flex flex-col items-center gap-2">
                 <button type="button" onClick={() => void lib.loadMore()} disabled={state.more === "loading"} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-5 text-xs font-medium hover:bg-muted disabled:opacity-60">{state.more === "loading" ? "Loading…" : "Load more"}</button>
-                {state.more === "error" && <p role="alert" className="text-xs text-[#b84e4e]">More could not be loaded. {errorWords(state.moreError)} <button type="button" onClick={() => void lib.loadMore()} className="inline-flex min-h-11 items-center underline"><RotateCcw className="mr-1 size-3" />Try again</button></p>}
+                {state.more === "error" && <p role="alert" className="text-xs text-destructive">More could not be loaded. {errorWords(state.moreError)} <button type="button" onClick={() => void lib.loadMore()} className="inline-flex min-h-11 items-center underline"><RotateCcw className="mr-1 size-3" />Try again</button></p>}
               </div>
             )}
           </>

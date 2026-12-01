@@ -251,12 +251,12 @@ export function KnowledgeGraph() {
           </div>
           <div className="mt-2 grid gap-4 xl:grid-cols-2">
             <section aria-labelledby={`${uid}-map`} data-map-section className="overflow-hidden rounded-[14px] border border-border bg-card">
-              <div className="border-b border-border px-4 py-3"><h3 id={`${uid}-map`} className="text-sm font-semibold">Map</h3><p className="text-[11px] text-muted-foreground">{graph.nodes.length === 0 ? "There is nothing to draw yet." : `${countWords(counts(graph))}. The list beside it has the same things and every action.`} Choose a concept on the map to open it in the list.</p></div>
+              <div className="border-b border-border px-4 py-3"><h3 id={`${uid}-map`} className="text-sm font-semibold">Map</h3><p className="text-xs text-muted-foreground">{graph.nodes.length === 0 ? "There is nothing to draw yet." : `${countWords(counts(graph))}. The list beside it has the same things and every action.`} Choose a concept on the map to open it in the list.</p></div>
               {graph.nodes.length > 0 ? <GraphMap graph={graph} selected={open} onSelect={selectOnMap} /> : <p className="p-6 text-center text-xs text-muted-foreground">Add a concept, and it appears here.</p>}
             </section>
             <section id={`${uid}-list`} aria-labelledby={`${uid}-listh`} data-list-section className="scribe-panel p-4 sm:p-5">
               <h3 id={`${uid}-listh`} className="text-sm font-semibold">List of concepts ({graph.nodes.length})</h3>
-              <p className="text-[11px] text-muted-foreground">{graph.edges.length} {graph.edges.length === 1 ? "connection" : "connections"} in all. Everything on the map is here, and everything you can do is here.</p>
+              <p className="text-xs text-muted-foreground">{graph.edges.length} {graph.edges.length === 1 ? "connection" : "connections"} in all. Everything on the map is here, and everything you can do is here.</p>
               {graph.nodes.length === 0 && <p className="mt-3 text-xs text-muted-foreground">{on ? "You have no concepts yet. Add one below, or keep an answer from an oral defence." : "There is nothing here."}</p>}
               <ul className="mt-3 flex flex-col gap-3">
                 {graph.nodes.map((n) => <Concept key={n.id} node={n} graph={graph} open={open === n.id} editable={on} actions={actions} onToggle={() => setOpen(open === n.id ? null : n.id)} />)}

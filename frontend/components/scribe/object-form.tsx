@@ -161,7 +161,7 @@ export function ObjectForm({ slot, mode, initial, places = [], onSubmit, onCance
       {f.kind === "equation" && (
         <>
           <div><label htmlFor={`${id}-latex`} className="text-xs font-medium">LaTeX</label><textarea id={`${id}-latex`} value={f.latex} rows={3} spellCheck={false} onChange={(e) => set({ latex: e.target.value })} className={`${FIELD} mt-1 font-mono`} /></div>
-          {f.latex !== "" && <div aria-label="Preview of the equation" className="rounded-lg border border-dashed border-border p-2"><p className="text-[11px] text-muted-foreground">Preview</p><MathView latex={f.latex} /></div>}
+          {f.latex !== "" && <div aria-label="Preview of the equation" className="rounded-lg border border-dashed border-border p-2"><p className="text-xs text-muted-foreground">Preview</p><MathView latex={f.latex} /></div>}
           <fieldset><legend className="text-xs font-medium">Variables</legend>
             {f.vars.map((v, i) => (
               <div key={i} className="mt-1.5 grid grid-cols-[1fr_1fr_1fr_auto] items-start gap-1.5 max-sm:grid-cols-2">
@@ -201,7 +201,7 @@ export function ObjectForm({ slot, mode, initial, places = [], onSubmit, onCance
         <div className="flex flex-col gap-3 pb-2">
           <div><label htmlFor={`${id}-title`} className="text-xs font-medium">Title</label><input id={`${id}-title`} value={f.title} maxLength={200} onChange={(e) => set({ title: e.target.value })} className={`${FIELD} mt-1 min-h-11`} /></div>
           <div><label htmlFor={`${id}-desc`} className="text-xs font-medium">Description</label><textarea id={`${id}-desc`} value={f.description} rows={3} onChange={(e) => set({ description: e.target.value })} className={`${FIELD} mt-1`} /></div>
-          <div><label htmlFor={`${id}-spoken`} className="text-xs font-medium">Spoken names, one per line (up to 10)</label><textarea id={`${id}-spoken`} value={f.spoken} rows={3} onChange={(e) => set({ spoken: e.target.value })} className={`${FIELD} mt-1`} />{spoken.length > 10 && <p className="mt-1 text-xs text-[#b84e4e]">That is {spoken.length}; only 10 are allowed.</p>}</div>
+          <div><label htmlFor={`${id}-spoken`} className="text-xs font-medium">Spoken names, one per line (up to 10)</label><textarea id={`${id}-spoken`} value={f.spoken} rows={3} onChange={(e) => set({ spoken: e.target.value })} className={`${FIELD} mt-1`} />{spoken.length > 10 && <p className="mt-1 text-xs text-destructive">That is {spoken.length}; only 10 are allowed.</p>}</div>
         </div>
       </details>
 

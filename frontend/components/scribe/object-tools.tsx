@@ -58,7 +58,7 @@ export function ProvenanceView({ doc, object, objects }: { doc: DocumentFull; ob
       {open && (
         <div id={id} className="mt-2 rounded-lg border border-border/70 p-3 text-xs">
           {!data && !failed && <p role="status">Loading where it came from…</p>}
-          {failed && <p role="alert" className="text-[#b84e4e]">This could not be loaded. {errorWords(failed)}</p>}
+          {failed && <p role="alert" className="text-destructive">This could not be loaded. {errorWords(failed)}</p>}
           {data && (
             <div>
               <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
@@ -74,7 +74,7 @@ export function ProvenanceView({ doc, object, objects }: { doc: DocumentFull; ob
                   const w = doc.words.find((x) => x.seq === s.seq)
                   return (
                     <li key={i} className="rounded-lg border border-border p-2">
-                      <p className="text-[11px] text-muted-foreground">Piece {s.seq} · {kindWord(s.kind)} · {givenWord(s.given)} · {languageName(s.language)} · characters {s.span[0]} to {s.span[1]}</p>
+                      <p className="text-xs text-muted-foreground">Piece {s.seq} · {kindWord(s.kind)} · {givenWord(s.given)} · {languageName(s.language)} · characters {s.span[0]} to {s.span[1]}</p>
                       <div className="mt-1"><MarkedWords text={w?.text ?? ""} span={w ? s.span : [0, -1]} fallback={s.text} /></div>
                     </li>
                   )
@@ -125,13 +125,13 @@ export function SpeechView({ doc, object }: { doc: DocumentFull; object: ApiObje
         {SPEECH_LEVELS.map((l) => <button key={l} type="button" onClick={() => void read(l)} aria-label={`${names[l]} of ${label}`} aria-pressed={level === l} className={BTN}><Volume2 className="size-3.5" aria-hidden="true" />{names[l]}</button>)}
         <button type="button" onClick={() => { stopSpeaking(); setSpeaking(false) }} disabled={!speaking} aria-label={`Stop reading ${label}`} className={BTN}><Square className="size-3.5" aria-hidden="true" />Stop</button>
       </div>
-      {!canSpeak() && <p className="mt-1 text-[11px] text-muted-foreground">This browser cannot read aloud. The text is shown below.</p>}
-      {canSpeak() && <p className="mt-1 text-[11px] text-muted-foreground">Reading starts only when you press a button. Speed: {rate}× (from your settings).</p>}
+      {!canSpeak() && <p className="mt-1 text-xs text-muted-foreground">This browser cannot read aloud. The text is shown below.</p>}
+      {canSpeak() && <p className="mt-1 text-xs text-muted-foreground">Reading starts only when you press a button. Speed: {rate}× (from your settings).</p>}
       {loading && <p role="status" className="mt-2 text-xs text-muted-foreground">Getting the text…</p>}
-      {problem && <p role="alert" className="mt-2 text-xs text-[#b84e4e]">{problem}</p>}
+      {problem && <p role="alert" className="mt-2 text-xs text-destructive">{problem}</p>}
       {got && (
         <div className="mt-2 rounded-lg border border-border/70 p-3 text-xs" role="region" aria-label={`Spoken text, ${got.level}, of ${label}`}>
-          <p className="text-[11px] text-muted-foreground">{got.level === "brief" ? "Brief" : got.level === "detailed" ? "Detailed" : "Structure"} · {speechFrom(got.from)} · Verdict: <VerdictBadge small object={{ validation: { state: got.validation.state, verdict: got.validation.verdict, checks: [] }, provenance: object.provenance }} /></p>
+          <p className="text-xs text-muted-foreground">{got.level === "brief" ? "Brief" : got.level === "detailed" ? "Detailed" : "Structure"} · {speechFrom(got.from)} · Verdict: <VerdictBadge small object={{ validation: { state: got.validation.state, verdict: got.validation.verdict, checks: [] }, provenance: object.provenance }} /></p>
           <p data-spoken className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{got.text}</p>
         </div>
       )}
@@ -199,17 +199,17 @@ export function CommandBox({ doc, object, disabled, onSend, onUndo, canUndo }: {
       <form onSubmit={(e) => { e.preventDefault(); void send(false) }}>
         <label htmlFor={`${id}-c`} className="text-xs font-medium">Type a command <span className="font-normal text-muted-foreground">for {label}, for example “change it to …”</span></label>
         <textarea ref={box} id={`${id}-c`} aria-label={`Type a command for ${label}`} value={text.value} rows={2} disabled={disabled} onChange={(e) => { text.setValue(e.target.value); setRefusal(""); setDone(false) }} aria-describedby={`${id}-n`} aria-invalid={refusal ? true : undefined} className={`${FIELD} mt-1`} />
-        <p id={`${id}-n`} className={`mt-1 text-[11px] ${chars > MAX_COMMAND ? "text-[#b84e4e]" : "text-muted-foreground"}`}>{chars} of {MAX_COMMAND} characters. A command changes this object and what is made from it, and nothing else. It is typed text: SCRIBE does not listen unless you press the microphone button.</p>
+        <p id={`${id}-n`} className={`mt-1 text-xs ${chars > MAX_COMMAND ? "text-destructive" : "text-muted-foreground"}`}>{chars} of {MAX_COMMAND} characters. A command changes this object and what is made from it, and nothing else. It is typed text: SCRIBE does not listen unless you press the microphone button.</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <button type="submit" disabled={disabled || sending || text.value.trim() === "" || chars > MAX_COMMAND} aria-label={`Send command to ${label}`} className="inline-flex min-h-11 items-center rounded-lg bg-[#4458d6] px-4 text-xs text-white hover:bg-[#384bbf] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50">{sending ? "Sending…" : "Send command"}</button>
           {canListen() && (mic === "listening"
             ? <button type="button" onClick={() => listening.current?.stop()} aria-label={`Stop listening for ${label}`} className={BTN}><Square className="size-3.5" aria-hidden="true" />Stop listening</button>
-            : <button type="button" disabled={disabled || sending} onClick={() => setMic("asking")} aria-label={`Dictate a command for ${label} with the microphone`} className={BTN}><Mic className="size-3.5" aria-hidden="true" />Use the microphone</button>)}
+            : <button type="button" disabled={disabled || sending} onClick={() => setMic("asking")} aria-label={`Use the microphone to dictate a command for ${label}`} className={BTN}><Mic className="size-3.5" aria-hidden="true" />Use the microphone</button>)}
           {done && canUndo && <button type="button" onClick={onUndo} className={BTN}><Undo2 className="size-3.5" aria-hidden="true" />Undo this change</button>}
         </div>
         {mic === "listening" && <p role="status" className="mt-1 text-xs">Listening through your browser. What it hears is put in the box. Nothing is sent to SCRIBE until you press Send command.</p>}
         {micNote && <p role="status" className="mt-1 text-xs text-muted-foreground">{micNote}</p>}
-        {!canListen() && <p className="mt-1 text-[11px] text-muted-foreground">This browser has no speech recognition, so commands are typed.</p>}
+        {!canListen() && <p className="mt-1 text-xs text-muted-foreground">This browser has no speech recognition, so commands are typed.</p>}
         {refusal && <p role="alert" className="mt-2 rounded-lg border border-[#e3b4b4] bg-[#fbf1f1] p-2 text-xs text-[#8a2f2f] dark:bg-[#3a2323] dark:text-[#f0b9b9]"><span className="font-medium">Not done. </span>{refusal} <span>Your command is still in the box.</span></p>}
         {done && <p role="status" className="mt-2 text-xs">Done. What changed is listed above and marked on the objects.</p>}
       </form>

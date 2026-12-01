@@ -50,19 +50,20 @@
   --secondary: #f0f1f4;
   --secondary-foreground: #41434a;
   --muted: #f0f1f2;
-  --muted-foreground: #767a84;
+  --muted-foreground: #5c606a;
   --accent: #eef0ff;
   --accent-foreground: #394cc0;
-  --destructive: #c74747;
+  --destructive: #b0302f;
   --border: #e7e8e7;
   --input: #e3e5e7;
-  --ring: #7e8be8;
+  --ring: #3f52c9;
   --chart-1: #5267dc;
   --chart-2: #72a893;
   --chart-3: #d9a767;
   --chart-4: #a577a6;
   --sidebar: #f5f5f3;
   --sidebar-foreground: #45474c;
+  --control: #7d808a; /* the edge of a text box or a select: 3:1 against the page and the card (WCAG 1.4.11) */
   --radius: .75rem;
 }
 
@@ -92,6 +93,7 @@
   --chart-4: #bd8ebe;
   --sidebar: #1c1e1d;
   --sidebar-foreground: #d7d8d3;
+  --control: #8a8d87;
 }
 
 @layer base {
@@ -105,10 +107,13 @@
 .scribe-shell { min-height: 100vh; }
 .scribe-sidebar { background: var(--sidebar); border-color: var(--border); }
 .scribe-panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
-.scribe-kicker { font-size: 10px; line-height: 1.4; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; color: var(--muted-foreground); }
+.scribe-kicker { font-size: 12px; line-height: 1.4; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; color: var(--muted-foreground); }
 .scribe-select { appearance: none; border: 1px solid var(--border); border-radius: 9px; background-color: var(--card); color: var(--foreground); padding: 9px 30px 9px 11px; font-size: 13px; }
 .scribe-textarea { resize: vertical; width: 100%; border: 0; background: transparent; color: var(--foreground); outline: none; }
-.scribe-textarea::placeholder { color: #a2a5ab; }
+.scribe-textarea::placeholder { color: var(--muted-foreground); }
+/* Unlayered, so that it beats the utility classes: a field has an edge that can be seen */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select { border-color: var(--control); }
+::placeholder { color: var(--muted-foreground); opacity: 1; }
 .scribe-scrollbar { scrollbar-width: thin; scrollbar-color: #d8dade transparent; }
 .dark .scribe-scrollbar { scrollbar-color: #4c504e transparent; }
 .katex { font-size: 1.2em; }

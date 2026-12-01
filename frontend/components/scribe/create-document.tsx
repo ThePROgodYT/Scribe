@@ -154,7 +154,7 @@ export function CreateDocument() {
           <section aria-labelledby="compile-now" className="mt-5 rounded-xl border border-border bg-card p-4">
             <h3 id="compile-now" className="text-sm font-semibold">Compile your words</h3>
             <p className="mt-1 text-xs text-muted-foreground">Compiling reads your words and makes the objects: equations, diagrams and so on, each checked as far as SCRIBE can. It never changes your words.</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">{LANGUAGE_SUPPORT}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{LANGUAGE_SUPPORT}</p>
             {status === null && !statusFailed && <p role="status" className="mt-2 text-xs text-muted-foreground">Finding out whether compiling is available…</p>}
             {statusFailed && <p className="mt-2 text-xs text-muted-foreground">Whether compiling is available could not be checked. You can still try.</p>}
             {unavailable && <p role="status" data-compiler-unavailable className="mt-2 text-xs"><span className="font-medium">Compiling is not available on this server.</span> {engineReason(status?.reason ?? undefined)} Your words are kept exactly as given. You can open the document and compile later.</p>}
@@ -204,7 +204,7 @@ export function CreateDocument() {
           <p className="mt-1 text-xs text-muted-foreground">{guide.description}</p>
           <p className="mt-2 text-xs font-medium">Questions to think about while you write</p>
           <ul className="mt-1 list-disc pl-5 text-xs leading-5">{guide.prompts.map((p) => <li key={p}>{p}</li>)}</ul>
-          <p className="mt-2 text-[11px] text-muted-foreground">These are only guidance. They are not put in your words and nothing here is saved: the box below is empty for you to fill in.</p>
+          <p className="mt-2 text-xs text-muted-foreground">These are only guidance. They are not put in your words and nothing here is saved: the box below is empty for you to fill in.</p>
           <button type="button" onClick={() => setGuide(null)} className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2">Hide the guidance</button>
         </aside>
       )}
@@ -223,11 +223,11 @@ export function CreateDocument() {
         <div><label htmlFor={`${id}-subject`} className="text-xs font-medium">Subject</label><select id={`${id}-subject`} value={f.subject} onChange={(e) => set({ subject: e.target.value })} className={`${FIELD} scribe-select mt-1 min-h-11`}>{SUBJECTS.map((s) => <option key={s} value={s}>{subjectName(s)}</option>)}</select></div>
         <div><label htmlFor={`${id}-lang`} className="text-xs font-medium">Language of your words</label><select id={`${id}-lang`} value={f.language} onChange={(e) => set({ language: e.target.value })} className={`${FIELD} scribe-select mt-1 min-h-11`}>{DOC_LANGUAGES.map((l) => <option key={l} value={l}>{languageOption(l, f.subject)}</option>)}</select></div>
       </div>
-      <p className="-mt-2 text-[11px] text-muted-foreground">{LANGUAGE_SUPPORT}</p>
+      <p className="-mt-2 text-xs text-muted-foreground">{LANGUAGE_SUPPORT}</p>
       <div>
         <label htmlFor={`${id}-words`} className="text-xs font-medium">Your words</label>
         <textarea id={`${id}-words`} value={f.words} rows={10} onChange={(e) => set({ words: e.target.value })} aria-describedby={`${id}-count${guide ? ` ${id}-guide` : ""}`} className={`${FIELD} mt-1`} />
-        <p id={`${id}-count`} className={`mt-1 text-[11px] ${chars > MAX_WORDS ? "text-[#b84e4e]" : "text-muted-foreground"}`}>{chars} of {MAX_WORDS} characters. Spaces, line breaks and capital letters are kept as you type them.</p>
+        <p id={`${id}-count`} className={`mt-1 text-xs ${chars > MAX_WORDS ? "text-destructive" : "text-muted-foreground"}`}>{chars} of {MAX_WORDS} characters. Spaces, line breaks and capital letters are kept as you type them.</p>
         <div className="mt-2"><Dictation lang={recognitionLang(f.language)} what="your words" closing="Nothing is saved until you press Create document." disabled={busy} onText={(t) => form.setValue((old) => ({ ...old, words: old.words.trim() ? `${old.words.replace(/\s+$/, "")} ${t}` : t }))} /></div>
       </div>
       {(error || note) && (

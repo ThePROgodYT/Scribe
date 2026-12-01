@@ -20,10 +20,10 @@ export function Difference({ before, after }: { before: string; after: string })
   const pieces = diffWords(before, after)
   return (
     <div className="grid gap-2 sm:grid-cols-2">
-      <div><p className="text-[11px] font-medium">Before</p><p data-before className="mt-0.5 whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-2 text-xs">{before || "(nothing)"}</p></div>
-      <div><p className="text-[11px] font-medium">After</p><p data-after className="mt-0.5 whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-2 text-xs">{after || "(nothing)"}</p></div>
+      <div><p className="text-xs font-medium">Before</p><p data-before className="mt-0.5 whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-2 text-xs">{before || "(nothing)"}</p></div>
+      <div><p className="text-xs font-medium">After</p><p data-after className="mt-0.5 whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-2 text-xs">{after || "(nothing)"}</p></div>
       <div className="sm:col-span-2">
-        <p className="text-[11px] font-medium">What is different</p>
+        <p className="text-xs font-medium">What is different</p>
         {pieces === null ? <p className="mt-0.5 text-xs text-muted-foreground">The two texts are too long to compare here. Read them above.</p> : (
           <p data-difference className="mt-0.5 whitespace-pre-wrap break-words rounded-lg border border-border p-2 text-xs leading-5">
             {pieces.map((p, i) => p.kind === "same" ? <span key={i}>{p.text}</span>
@@ -32,7 +32,7 @@ export function Difference({ before, after }: { before: string; after: string })
             {pieces.every((p) => p.kind === "same") && <span className="text-muted-foreground"> (no difference in the words)</span>}
           </p>
         )}
-        <p className="mt-1 text-[11px] text-muted-foreground">Removed words are struck through and marked “removed”; added words are underlined and marked “added”.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Removed words are struck through and marked “removed”; added words are underlined and marked “added”.</p>
       </div>
     </div>
   )
@@ -59,7 +59,7 @@ function Proposal({ t, objects, busy, inBin, onDecide }: { t: Transformation; ob
         <span className="font-medium">{WHAT_WORDS[t.what]}</span>
         <span className="text-muted-foreground">{where}{t.name ? ` (the engine calls it: ${t.name})` : ""}</span>
       </p>
-      <p className="mt-1 text-[11px] text-muted-foreground">
+      <p className="mt-1 text-xs text-muted-foreground">
         {classWords(t.class)}.
         {ai ? <> <span className="inline-flex items-center gap-1 font-medium text-foreground"><Bot className="size-3" aria-hidden="true" />Suggested by an AI{t.by ? ` (${t.by})` : ""}. Nothing has checked it, and it is never Verified.</span></>
           : t.by ? <> <span className="inline-flex items-center gap-1 font-medium text-foreground"><Sparkles className="size-3" aria-hidden="true" />By: {t.by}</span> (simulated: fixed rules, no AI model).</> : null}
@@ -88,7 +88,7 @@ function Proposal({ t, objects, busy, inBin, onDecide }: { t: Transformation; ob
           {t.decisions.filter((d) => !(ai && d === "accept")).map((d) => <button key={d} type="button" disabled={busy || inBin} onClick={() => void decide(d)} aria-label={`${DECISION_WORDS[d]} ${name}`} className={d === "accept" ? PRIMARY : BTN}>{DECISION_WORDS[d]}</button>)}
         </div>
       )}
-      {problem && <p role="alert" className="mt-2 text-xs text-[#b84e4e]">{problem}</p>}
+      {problem && <p role="alert" className="mt-2 text-xs text-destructive">{problem}</p>}
     </li>
   )
 }
@@ -128,10 +128,10 @@ export function ChangesPanel({ doc, comp, transformations, busy, inBin, onLock, 
           <p className="text-sm font-medium">Polish your writing (simulated)</p>
           <p className="mt-1 text-xs text-muted-foreground">This is simulated: fixed rules, no AI model. One rule is unsafe on purpose, to show that unsafe changes are held for you. SCRIBE does not check facts.</p>
           <button type="button" disabled={busy || inBin || !comp?.compiled} onClick={() => void run(onPolish)} className={`${PRIMARY} mt-2`}>Polish my answer (simulated)</button>
-          {!comp?.compiled && <p className="mt-1 text-[11px] text-muted-foreground">Compile your words first.</p>}
+          {!comp?.compiled && <p className="mt-1 text-xs text-muted-foreground">Compile your words first.</p>}
         </div>
       )}
-      {problem && <p role="alert" className="mt-2 text-xs text-[#b84e4e]">{problem}</p>}
+      {problem && <p role="alert" className="mt-2 text-xs text-destructive">{problem}</p>}
 
       <h4 className="mt-4 flex items-center gap-2 text-sm font-semibold"><BadgeAlert className="size-4" aria-hidden="true" />Changes and suggestions ({proposals.length}{held ? `, ${held} waiting for you` : ""})</h4>
       {proposals.length === 0 && <p className="mt-1 text-xs text-muted-foreground">There are none. {humanities ? "Polishing or asking for cuts creates them." : ""}</p>}
@@ -176,9 +176,9 @@ export function AiReadingBox({ doc, object, status, busy, held, onAsk }: { doc: 
   }
   return (
     <div>
-      <button type="button" disabled={busy} onClick={() => setAsking(true)} aria-label={`Ask an AI to read the words of ${label}`} className={BTN}><Bot className="size-3.5" aria-hidden="true" />Ask an AI to read these words</button>
-      <p className="mt-1 text-[11px] text-muted-foreground">SCRIBE could not read these words. You can ask an AI, one object at a time. Nothing is sent unless you say yes each time.</p>
-      {problem && <p role="alert" className="mt-1 text-xs text-[#b84e4e]">{problem}</p>}
+      <button type="button" disabled={busy} onClick={() => setAsking(true)} aria-label={`Ask an AI to read these words of ${label}`} className={BTN}><Bot className="size-3.5" aria-hidden="true" />Ask an AI to read these words</button>
+      <p className="mt-1 text-xs text-muted-foreground">SCRIBE could not read these words. You can ask an AI, one object at a time. Nothing is sent unless you say yes each time.</p>
+      {problem && <p role="alert" className="mt-1 text-xs text-destructive">{problem}</p>}
       <ConfirmDialog portal open={asking} title="Send these words to an AI?" confirmLabel="Send these words" cancelLabel="Do not send" busy={sending} onCancel={() => setAsking(false)} onConfirm={() => void send()}>
         <p>Only the words of this one object are sent, exactly as you wrote them, to an AI service that this server is set up to use. Nothing else from the document is sent, and the server does not keep them for anyone else.</p>
         <p className="mt-2 break-words" style={{ whiteSpace: "pre-wrap" }}>“{words.slice(0, 1000)}”</p>
