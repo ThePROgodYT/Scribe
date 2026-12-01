@@ -73,7 +73,11 @@ def test_the_list_above_covers_every_exam_route():
                  ("GET", ""), ("POST", ""), ("GET", "/{doc}"), ("PATCH", "/{doc}"), ("DELETE", "/{doc}"), ("POST", "/{doc}/duplicate"), ("POST", "/{doc}/bin"),
                  ("POST", "/{doc}/restore"), ("POST", "/{doc}/words"), ("POST", "/{doc}/objects"), ("POST", "/{doc}/objects/order"), ("PATCH", "/{doc}/objects/{obj}"),
                  ("DELETE", "/{doc}/objects/{obj}"), ("POST", "/{doc}/undo"), ("POST", "/{doc}/redo"), ("GET", "/{doc}/versions"), ("GET", "/{doc}/versions/{number}"),
-                 ("POST", "/{doc}/versions/{number}/restore")))}
+                 ("POST", "/{doc}/versions/{number}/restore"))),
+             # the compiler, the same (test_api_v1_auth.py, test_api_v1_compiler.py)
+             ("GET", "/api/v1/compiler"), *(("GET", f"/api/v1/documents/{{doc}}/{p}") for p in ("compilation", "transformations", "objects/{obj}/speech", "objects/{obj}/provenance")),
+             *(("POST", f"/api/v1/documents/{{doc}}/{p}") for p in ("compile", "validate", "lock", "polish", "objects/{obj}/edit", "objects/{obj}/answer", "objects/{obj}/ai",
+                                                                   "transformations/{tid}/decision"))}
     assert all_ - listed == open_
 
 

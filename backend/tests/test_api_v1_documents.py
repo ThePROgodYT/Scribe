@@ -514,7 +514,8 @@ def mark(db, d, **cols) -> None:
 
 VERIFIED = {"validation_state": "'consistent'", "verdict": "'verified'", "checks": "'[{\"checker\": \"cas@1\", \"verdict\": \"verified\", \"detail\": \"d\"}]'", "transform": "'T1'",
             "source": "'[{\"id\": 1, \"span\": [0, 5]}]'", "air": "'{\"type\": \"math.equation\"}'"}
-AI = {**VERIFIED, "transform": "'T4'", "actor": "'ai_proposal'"}
+# since 0003 the database refuses an AI's object that is verified, so an AI's verdict here is another one
+AI = {**VERIFIED, "transform": "'T4'", "actor": "'ai_proposal'", "validation_state": "'inconsistent'", "verdict": "'conflict'"}
 
 
 def test_what_the_server_said_is_shown_and_lost_by_an_edit(ann, db):
@@ -523,11 +524,14 @@ def test_what_the_server_said_is_shown_and_lost_by_an_edit(ann, db):
         o = d["object_id"]
         mark(db, d, **what)
         seen = ann.get(d)["objects"][0]
-        assert seen["validation"] == {"state": "consistent", "verdict": "verified", "checks": [{"checker": "cas@1", "verdict": "verified", "detail": "d"}]}
+        with pytest.raises(psycopg.errors.CheckViolation):
+            mark(db, d, **{**VERIFIED, **AI, "validation_state": "'consistent'", "verdict": "'verified'"})
+        verdict = what["verdict"].strip("'")
+        assert seen["validation"] == {"state": what["validation_state"].strip("'"), "verdict": verdict, "checks": [{"checker": "cas@1", "verdict": "verified", "detail": "d"}]}
         assert seen["provenance"]["sources"] == [{"id": 1, "span": [0, 5]}]
         d = ann.edit(ann.get(d), o, spoken_names=["n"])
         d = ann.add(d, "before it", after=None)  # moved, and not changed
-        assert d["objects"][1]["validation"]["verdict"] == "verified"
+        assert d["objects"][1]["validation"]["verdict"] == verdict
         d = ann.edit(d, o, payload={"text": "b"})
         assert d["objects"][1]["validation"] == {"state": "not-validated", "verdict": "unchecked", "checks": []}
         assert d["objects"][1]["provenance"] == {"transform": kept, "actor": what.get("actor", "'student'").strip("'"), "sources": [{"id": 1, "span": [0, 5]}]}
@@ -635,7 +639,7 @@ def test_history_brings_back_no_verdict_and_no_authorship(ann, db):
     d = ann.add(ann.doc(words="hello"), "a")
     mark(db, d, **AI)
     d = ann.add(ann.get(d), "b")  # its version holds the verdict
-    assert ann.ok("GET", f"/{d['id']}/versions/3")["objects"][0]["validation"]["verdict"] == "verified"
+    assert ann.ok("GET", f"/{d['id']}/versions/3")["objects"][0]["validation"]["verdict"] == "conflict"
     d = ann.add(d, "c")
     copy = ann.post(d, "duplicate")
     for now in (ann.post(d, "undo"), ann.post(ann.get(d), "redo"), ann.post(ann.get(d), "versions/3/restore"), copy):

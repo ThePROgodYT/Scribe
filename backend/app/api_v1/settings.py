@@ -96,6 +96,8 @@ def _check_origin(value: str) -> str:
 class Settings:
     database_url: str | None = field(default=None, repr=False)
     migration_url: str | None = field(default=None, repr=False)
+    compiler_url: str | None = field(default=None, repr=False)
+    ai_key: str | None = field(default=None, repr=False)
     jwt_issuer: str | None = None
     jwt_audience: str = "authenticated"
     jwks_url: str | None = None
@@ -110,7 +112,7 @@ class Settings:
                 raise SettingsError("SCRIBE_DEV_AUTH is refused in production (SCRIBE_ENV is production unless it says development).")
             if self.jwt_secret or self.jwks_url:
                 raise SettingsError("SCRIBE_DEV_AUTH cannot be used together with a real sign-in service.")
-            if self.database_url and not is_local(self.database_url):
+            if any(u and not is_local(u) for u in (self.database_url, self.compiler_url)):
                 raise SettingsError("SCRIBE_DEV_AUTH only works with a database on this machine.")
         if self.jwt_secret is not None and len(self.jwt_secret) < MIN_SECRET:
             raise SettingsError(f"SCRIBE_JWT_SECRET must be at least {MIN_SECRET} bytes.")
@@ -146,6 +148,11 @@ class Settings:
             _check_database_url("SCRIBE_MIGRATION_DATABASE_URL", migration, real)
             if database and role_of(database) == role_of(migration):
                 raise SettingsError("SCRIBE_MIGRATION_DATABASE_URL must use another role than SCRIBE_DATABASE_URL.")
+        compiler = get("SCRIBE_COMPILER_DATABASE_URL")
+        if compiler:
+            _check_database_url("SCRIBE_COMPILER_DATABASE_URL", compiler, real)
+            if role_of(compiler) in {role_of(u) for u in (database, migration) if u}:
+                raise SettingsError("SCRIBE_COMPILER_DATABASE_URL must use a role of its own.")
         issuer, jwks = get("SCRIBE_JWT_ISSUER"), get("SCRIBE_JWKS_URL")
         if supabase := get("SUPABASE_URL"):
             base = _check_web_url("SUPABASE_URL", supabase).rstrip("/") + "/auth/v1"
@@ -154,5 +161,5 @@ class Settings:
             _check_web_url("SCRIBE_JWKS_URL", jwks)
         secret, origins = get("SCRIBE_JWT_SECRET"), get("SCRIBE_API_CORS_ORIGINS")
         extra = {"cors_origins": [_check_origin(o.strip()) for o in origins.split(",") if o.strip()]} if origins else {}
-        return cls(database_url=database, migration_url=migration, jwt_issuer=issuer, jwt_audience=get("SCRIBE_JWT_AUDIENCE") or "authenticated",
+        return cls(database_url=database, migration_url=migration, compiler_url=compiler, ai_key=get("ANTHROPIC_API_KEY"), jwt_issuer=issuer, jwt_audience=get("SCRIBE_JWT_AUDIENCE") or "authenticated",
                    jwks_url=jwks, jwt_secret=secret.encode() if secret else None, dev_auth=dev_auth, production=production, **extra)

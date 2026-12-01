@@ -12,11 +12,15 @@ import logging
 import os
 import threading
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, NoReturn
+
+from dotenv import dotenv_values
 
 from ..errors import ProblemError
 from .tree import OUTPUT_SCHEMA, read_candidates
 
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 DEFAULT_MODEL = "claude-opus-5-5"
 BASE_URL = "https://api.anthropic.com"  # pinned: ANTHROPIC_BASE_URL could send the words somewhere the notice does not name
 MAX_TOKENS = 16_000
@@ -59,7 +63,15 @@ def _unreadable(reason: str, detail: str, **extra: Any) -> ProblemError:
 
 
 def api_key() -> str | None:
-    return (os.environ.get("ANTHROPIC_API_KEY") or "").strip() or None
+    """From the environment, or else from backend/.env, where /api/v1 keeps its settings: one key for both. SCRIBE_ENV_FILE names another file, or none."""
+    if (given := os.environ.get("ANTHROPIC_API_KEY")) is not None:
+        return given.strip() or None
+    named = os.environ.get("SCRIBE_ENV_FILE")
+    file = ENV_FILE if named is None else Path(named) if named else None
+    try:
+        return ((dotenv_values(file, interpolate=False).get("ANTHROPIC_API_KEY") if file and file.is_file() else None) or "").strip() or None
+    except (OSError, ValueError):
+        return None
 
 
 def model() -> str:
@@ -175,9 +187,9 @@ def _bad_stop(reason: Any) -> NoReturn:
     raise _unreadable("stopped_early", "Claude stopped before finishing, so nothing of its answer is used.")
 
 
-async def ask(text: str, lang: str | None) -> Readings:
-    problem = missing()
-    key = api_key()
+async def ask(text: str, lang: str | None, key: str | None = None) -> Readings:
+    problem = missing() if key is None else None
+    key = key or api_key()
     if problem or key is None:
         raise problem or _unavailable("no_api_key", "This service has no ANTHROPIC_API_KEY.")
     with SLOTS:

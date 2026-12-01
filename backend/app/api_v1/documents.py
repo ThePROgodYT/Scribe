@@ -148,17 +148,18 @@ class Documents:
         return True, new, obj
 
     def create(self, doc: UUID, title: str, subject: str, language: str, words: str | None, words_language: str | None) -> None:
-        self._do("insert into scribe.documents (id, user_id, title, subject, language) values (:d, :u, :t, :s, :l)", d=doc, t=title, s=subject, l=language)
+        self._do("insert into scribe.documents (id, user_id, title, subject, language, semantic_lock) values (:d, :u, :t, :s, :l, "
+                 "coalesce((select p.semantic_lock from scribe.user_preferences p where p.user_id = :u), true))", d=doc, t=title, s=subject, l=language)
         if words is not None:
             self._add_words(doc, words, words_language or language)
         self._version(doc, "created")
 
-    def _add_words(self, doc: UUID, words: str, language: str) -> None:
-        self._do("insert into scribe.document_words (user_id, document_id, text, language) values (:u, :d, :w, :l)", d=doc, w=words, l=language)
+    def _add_words(self, doc: UUID, words: str, language: str, kind: str = "dictation") -> None:
+        self._do("insert into scribe.document_words (user_id, document_id, text, language, kind) values (:u, :d, :w, :l, :k)", d=doc, w=words, l=language, k=kind)
 
-    def add_words(self, doc: UUID, base: int, words: str, language: str) -> None:
+    def add_words(self, doc: UUID, base: int, words: str, language: str, kind: str = "dictation") -> None:
         self._lock(doc, base)
-        self._add_words(doc, words, language)
+        self._add_words(doc, words, language, kind)
         self._touch(doc)
 
     def change(self, doc: UUID, base: int, changes: dict[str, Any]) -> None:
@@ -167,9 +168,10 @@ class Documents:
 
     def duplicate(self, source: UUID, base: int, doc: UUID, title: str | None) -> None:
         self._lock(source, base, how="share")  # it can be neither changed nor deleted until this is done
-        self._do("insert into scribe.documents (id, user_id, title, subject, language) select :d, user_id, coalesce(cast(:t as text), left(title, 195) || ' copy'), "
-                 "subject, language from scribe.documents where user_id = :u and id = :from", d=doc, t=title, **{"from": source})
-        self._do("insert into scribe.document_words (user_id, document_id, text, language) select user_id, cast(:d as uuid), text, language from scribe.document_words "
+        self._do("insert into scribe.documents (id, user_id, title, subject, language, semantic_lock, words_read) select :d, user_id, "
+                 "coalesce(cast(:t as text), left(title, 195) || ' copy'), subject, language, semantic_lock, words_read from scribe.documents where user_id = :u and id = :from", d=doc, t=title, **{"from": source})
+        self._do("insert into scribe.document_words (user_id, document_id, text, language, kind, about, given, locked) "
+                 "select user_id, cast(:d as uuid), text, language, kind, about, given, locked from scribe.document_words "
                  "where user_id = :u and document_id = :from order by seq", d=doc, **{"from": source})
         head = self._one("select id from scribe.versions where user_id = :u and document_id = :d order by number desc limit 1", d=source)
         self._copy(doc, head["id"])

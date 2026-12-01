@@ -22,6 +22,8 @@ from tests import pg
 SETUP = Path(__file__).resolve().parents[2] / "supabase" / "setup"
 ROLES = SETUP / "001_scribe_roles.sql"
 UNDO = SETUP / "001_scribe_roles_undo.sql"
+COMPILER = SETUP / "002_scribe_compiler.sql"
+COMPILER_UNDO = SETUP / "002_scribe_compiler_undo.sql"
 
 CLUSTER = """
 create role postgres nosuperuser createdb createrole login replication bypassrls password {pw};
@@ -68,7 +70,7 @@ class Simulation(pg.Server):
     def __init__(self, major: str):
         self.cluster = localpg.temporary(major, "supabase_admin")
         atexit.register(localpg.discard, self.cluster)
-        self.owner_password, self.app_password, self.other_password = (secrets.token_hex(12) for _ in range(3))
+        self.owner_password, self.app_password, self.other_password, self.compiler_password = (secrets.token_hex(12) for _ in range(4))
         self._n = count()
         with self.connect() as c:
             c.execute("alter system set log_line_prefix = '%m [%p] %d '")
@@ -97,10 +99,19 @@ class Simulation(pg.Server):
             return cur.fetchall() if cur.description else []
 
     def set_up(self, db: str) -> list:
-        return self.as_postgres(db, ROLES.read_text(encoding="utf-8"))
+        """Both scripts, in their order. The rows of the first."""
+        rows = self.as_postgres(db, ROLES.read_text(encoding="utf-8"))
+        self.set_up_compiler(db)
+        return rows
+
+    def set_up_compiler(self, db: str) -> list:
+        return self.as_postgres(db, COMPILER.read_text(encoding="utf-8"))
+
+    def undo_compiler(self, db: str) -> list:
+        return self.as_postgres(db, COMPILER_UNDO.read_text(encoding="utf-8"))
 
     def set_passwords(self, db: str) -> None:
-        for role, pw in (("scribe_owner", self.owner_password), ("scribe_app", self.app_password)):
+        for role, pw in (("scribe_owner", self.owner_password), ("scribe_app", self.app_password), ("scribe_compiler", self.compiler_password)):
             self.as_postgres(db, scram.alter_role(role, pw))
 
     def create_empty(self, db: str) -> None:

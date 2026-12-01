@@ -72,6 +72,7 @@ class Duplicate(Based):
 class NewWords(Based):
     text: Words  # type: ignore[valid-type]
     language: Language
+    kind: Literal["dictation", "command"] = "dictation"
 
 
 SpokenNames = Annotated[list[Annotated[str, one_line(100)]], Field(max_length=10)]
@@ -241,7 +242,7 @@ def delete(doc: str, request: Request, api: The, who: Who) -> Json:
 def add_words(doc: str, api: The, who: Who, data: Body, key: Key) -> Json:
     p, at = read(NewWords, data), path_id(doc)
     with mine(api, who) as d:
-        return _created(d, d.once(key, ["words", doc, data], at, lambda *_: d.add_words(at, p.base_version, p.text, p.language)))
+        return _created(d, d.once(key, ["words", doc, data], at, lambda *_: d.add_words(at, p.base_version, p.text, p.language, p.kind)))
 
 
 @router.post("/{doc}/objects")

@@ -96,6 +96,8 @@ class Document(OwnedKey, Versioned, SoftDelete, Base):
     status: Mapped[str] = mapped_column(Text, server_default="draft")
     favourite: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     mode: Mapped[str] = mapped_column(Text, server_default="practice")
+    semantic_lock: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    words_read: Mapped[int] = mapped_column(Integer, server_default=text("0"))
 
 
 class DocumentWords(OwnedKey, Versioned, Base):
@@ -106,6 +108,10 @@ class DocumentWords(OwnedKey, Versioned, Base):
     text: Mapped[str] = mapped_column(Text)
     units: Mapped[int] = mapped_column(Integer)
     language: Mapped[str] = mapped_column(Text, server_default="en")
+    kind: Mapped[str] = mapped_column(Text, server_default="dictation")
+    about: Mapped[str | None] = mapped_column(Text)
+    given: Mapped[str] = mapped_column(Text, server_default="words")
+    locked: Mapped[bool | None] = mapped_column(Boolean)
 
 
 class Object(OwnedKey, Versioned, Base):
@@ -144,6 +150,31 @@ class DocumentVersion(OwnedKey, Versioned, Base):
     state: Mapped[int] = mapped_column(Integer)
     undo_to: Mapped[int | None] = mapped_column(Integer)
     redo: Mapped[list[int]] = mapped_column(ARRAY(Integer))
+    words_used: Mapped[list[int]] = mapped_column(ARRAY(Integer), server_default="{}")
+
+
+class Compilation(OwnedKey, Versioned, Base):
+    __tablename__ = "compilations"
+    __table_args__ = _child(UniqueConstraint("user_id", "document_id", name="compilations_document_id_key"))
+    document_id: Mapped[UUID] = mapped_column(Uuid)
+    state: Mapped[int] = mapped_column(Integer)
+    words: Mapped[int] = mapped_column(Integer)
+    engine: Mapped[str] = mapped_column(Text)
+    result: Mapped[dict] = mapped_column(JSONB)
+
+
+class Reading(OwnedKey, Versioned, Base):
+    __tablename__ = "readings"
+    __table_args__ = (ForeignKeyConstraint(["user_id", "document_id"], ["scribe.documents.user_id", "scribe.documents.id"], ondelete="CASCADE"),
+                      Index("readings_document", "user_id", "document_id"))
+    document_id: Mapped[UUID] = mapped_column(Uuid)
+    object_key: Mapped[str] = mapped_column(Text)
+    words: Mapped[str] = mapped_column(Text)
+    candidates: Mapped[list] = mapped_column(JSONB)
+    shown: Mapped[list] = mapped_column(JSONB)
+    texts: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    model: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default="held")
 
 
 class IdempotencyKey(OwnedKey, Versioned, Base):

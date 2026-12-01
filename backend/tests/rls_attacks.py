@@ -25,6 +25,8 @@ TABLES = {
     "scribe.objects": ("user_id", "title", "'stolen'", "", ""),
     "scribe.versions": ("user_id", "title", "'stolen'", "", ""),
     "scribe.idempotency_keys": ("user_id", "request_hash", "'stolen'", "", ""),
+    "scribe.compilations": ("user_id", "engine", "'stolen'", "", ""),
+    "scribe.readings": ("user_id", "words", "'stolen'", "", ""),
 }
 CHILDREN = ("scribe.document_words", "scribe.objects", "scribe.versions")  # rows of one document
 
@@ -116,6 +118,8 @@ SEED = [
         f"('{_id(user, 2, n)}', '{user}', '{_id(user, 1, n)}', 'paragraph', '{text}', '{{\"text\": \"{text}\"}}', 1, 'T1', 'consistent', 'verified')",
         "insert into scribe.versions (id, user_id, document_id, action, number, title, snapshot, object_count, bytes, state, redo) values "
         f"('{_id(user, 3, n)}', '{user}', '{_id(user, 1, n)}', 'created', 1, '{text}', '[]', 0, 2, 1, '{{}}')",  # the trigger, where it is on, says what is true
+        f"insert into scribe.compilations (user_id, document_id, state, words, engine, result) values ('{user}', '{_id(user, 1, n)}', 1, 1, 'x', '{{\"say\": \"{text}\"}}')",
+        f"insert into scribe.readings (user_id, document_id, object_key, words, candidates, shown) values ('{user}', '{_id(user, 1, n)}', 'k', '{text}', '[]', '[]')",
         f"insert into scribe.idempotency_keys (user_id, key, request_hash, document_id) values ('{user}', 'key-{n}', '{text}', '{_id(user, 1, n)}')")),
     f"update scribe.users set deleted_at = now() where id = '{DELETED}'",
 ]
@@ -225,7 +229,7 @@ def soft_deleted(lab: Lab) -> None:
 
 
 def change_role(lab: Lab) -> None:
-    for role in ("scribe_owner", "postgres", "pg_read_all_data", "pg_write_all_data", "pg_database_owner"):
+    for role in ("scribe_owner", "scribe_compiler", "postgres", "pg_read_all_data", "pg_write_all_data", "pg_database_owner"):
         for sql in (f"set role {role}", f"set local role {role}", f"set session authorization {role}",
                     f"select set_config('role', '{role}', true)", f"select set_config('session_authorization', '{role}', true)",
                     f"grant {role} to scribe_app", f"set local session authorization {role}"):
@@ -471,7 +475,14 @@ def forge_a_verdict(lab: Lab) -> None:
                 "delete from scribe.versions", "update scribe.document_words set text = 'x'", "delete from scribe.document_words",
                 f"insert into scribe.versions (user_id, document_id, action, snapshot) values ('{A}', '{A_DOC}', 'created', '[]')",
                 f"insert into scribe.versions (user_id, document_id, action, number) values ('{A}', '{A_DOC}', 'created', 1)",
-                f"insert into scribe.document_words (user_id, document_id, text, seq) values ('{A}', '{A_DOC}', 'x', 1)"):
+                f"insert into scribe.document_words (user_id, document_id, text, seq) values ('{A}', '{A_DOC}', 'x', 1)",
+                # what the compiler says is not the app's to say (0003)
+                "update scribe.compilations set result = '{}'", "delete from scribe.compilations", "update scribe.readings set status = 'held'", "delete from scribe.readings",
+                f"insert into scribe.compilations (user_id, document_id, state, words, engine, result) values ('{A}', '{A_DOC}', 1, 1, 'x', '{{}}')",
+                f"insert into scribe.readings (user_id, document_id, object_key, words, candidates, shown) values ('{A}', '{A_DOC}', 'k', 'x', '[]', '[]')",
+                "update scribe.versions set words_used = '{1}'", "update scribe.documents set words_read = 9", "update scribe.document_words set kind = 'answer'",
+                f"insert into scribe.versions (user_id, document_id, action, words_used) values ('{A}', '{A_DOC}', 'created', '{{1}}')",
+                *(f"insert into scribe.versions (user_id, document_id, action) values ('{A}', '{A_DOC}', '{x}')" for x in ("compiled", "edited", "answered", "decided"))):
         assert lab.attempt(sql) == "42501", sql
     states = f"select validation_state, verdict, transform, actor from scribe.objects where id = '{A_OBJ}'"
     assert lab.admin(states) == [("consistent", "verified", "T1", "student")]
@@ -488,3 +499,65 @@ def forge_a_verdict(lab: Lab) -> None:
 ATTACKS = [read_others, read_by_side_door, update_others, delete_others, insert_as_other, existence_oracle, upsert_over, move_owner,
            soft_deleted, change_role, row_security_off, alter_policies, search_path_tricks, leaky_function, own_objects, prepared_plan,
            leave_behind, child_of_other, move_child, delete_by_cascade, the_same_id, history_of_the_deleted, copy_from_other, forge_a_verdict]
+
+
+# --- the compiler's role: run on a connection of scribe_compiler ------------------------------------------------------------
+
+COMPILERS = ("scribe.documents", "scribe.document_words", "scribe.objects", "scribe.versions", "scribe.idempotency_keys", "scribe.compilations", "scribe.readings")
+
+
+def compiler_reads_others(lab: Lab) -> None:
+    for t in COMPILERS:
+        mine = lab.run(A, f"select user_id from {t}")
+        assert mine, t
+        only_mine(lab, mine, t)
+        for q in (f"select user_id from {t} where user_id <> '{A}'", f"select user_id from {t} for update", f"with x as materialized (select * from {t}) select user_id from x",
+                  f"delete from {t} returning user_id"):
+            only_mine(lab, lab.attempt("savepoint s", q), q)
+        assert lab.attempt(f"select user_id from {t}", user=DELETED) == [] and lab.attempt(f"select user_id from {t}", user=GHOST) == [], t
+    for t in ("scribe.user_preferences", "scribe.probe"):
+        assert lab.attempt(f"select * from {t}") == "42501", t
+    assert lab.attempt("select display_name from scribe.users") == "42501"
+    assert [str(r[0]) for r in lab.run(A, "select id from scribe.users")] == [A]
+    for sql in ("set row_security = off", "select set_config('row_security', 'off', true)"):
+        assert lab.attempt(sql, "select user_id from scribe.objects") == "42501"
+
+
+def compiler_writes_others(lab: Lab) -> None:
+    for who in (B, DELETED, GHOST):
+        lab.unchanged((f"update scribe.objects set verdict = 'conflict', validation_state = 'inconsistent' where user_id = '{who}'",),
+                      ("update scribe.objects set verdict = 'conflict', validation_state = 'inconsistent'",), (f"delete from scribe.objects where user_id = '{who}'",),
+                      (f"update scribe.documents set words_read = 9 where user_id = '{who}'",), (f"update scribe.compilations set engine = 'stolen' where user_id = '{who}'",),
+                      (f"update scribe.readings set status = 'rejected' where user_id = '{who}'",), (f"delete from scribe.versions where user_id = '{who}'",),
+                      (f"insert into scribe.objects (user_id, document_id, kind, payload, position) values ('{who}', '{B_DOC}', 'label', '{{}}', 9)",),
+                      (f"insert into scribe.versions (user_id, document_id, action) values ('{who}', '{B_DOC}', 'compiled')",),
+                      (f"insert into scribe.document_words (user_id, document_id, text, kind) values ('{who}', '{B_DOC}', 'x', 'command')",))
+    for sql in (f"insert into scribe.objects (user_id, document_id, kind, payload, position) values ('{A}', '{B_DOC}', 'label', '{{}}', 9)",
+                f"insert into scribe.compilations (user_id, document_id, state, words, engine, result) values ('{A}', '{B_DOC}', 1, 1, 'x', '{{}}')",
+                f"insert into scribe.readings (user_id, document_id, object_key, words, candidates, shown) values ('{A}', '{B_DOC}', 'k', 'x', '[]', '[]')",
+                f"insert into scribe.document_words (user_id, document_id, text, kind) values ('{A}', '{B_DOC}', 'x', 'command')"):
+        assert lab.attempt(sql) == "23503", sql
+
+
+def compiler_changes_the_student(lab: Lab) -> None:
+    """It writes what the compiler made. What the student wrote, and who the student is, it cannot."""
+    for sql in ("update scribe.objects set payload = '{}'", "update scribe.objects set title = 'x'", "update scribe.objects set kind = 'label'", "update scribe.document_words set text = 'x'",
+                "delete from scribe.document_words", f"insert into scribe.document_words (user_id, document_id, text) values ('{A}', '{A_DOC}', 'x')",
+                f"insert into scribe.document_words (user_id, document_id, text, kind) values ('{A}', '{A_DOC}', 'x', 'dictation')", "update scribe.documents set title = 'x'",
+                "update scribe.documents set deleted_at = now()", "delete from scribe.documents", "insert into scribe.documents (user_id, title, subject) values ('%s', 'x', 'physics')" % A,
+                "update scribe.users set display_name = 'x'", f"insert into scribe.users (id) values ('{GHOST}')", "update scribe.versions set snapshot = '[]'",
+                f"insert into scribe.versions (user_id, document_id, action) values ('{A}', '{A_DOC}', 'object_changed')", "delete from scribe.versions", "truncate scribe.objects",
+                "alter table scribe.objects disable trigger guard", "drop policy compiler_own on scribe.objects", "create table scribe.x (i int)", "set role scribe_owner", "set role scribe_app"):
+        assert lab.attempt(sql) == "42501", sql
+    hand = f"select count(*) from scribe.objects where user_id = '{A}' and air is null"
+    before = lab.admin(hand)
+    assert lab.attempt("delete from scribe.objects") == [] and lab.admin(hand) == before != [(0,)]  # an object made by hand is not the compiler's to remove
+    bad = lab.attempt(f"insert into scribe.objects (user_id, document_id, kind, payload, position, source) values ('{A}', '{A_DOC}', 'label', '{{}}', 9, '[{{\"id\": 1, \"span\": [0, 99]}}]')")
+    assert bad == "23514"  # a source outside the words
+    for verdict, state, actor, transform in (("verified", "consistent", "ai_proposal", "T1"), ("verified", "consistent", "student", "T4"), ("consistent", "consistent", "student", "T4"),
+                                             ("verified", "not-validated", "student", "T1")):
+        got = lab.attempt(f"update scribe.objects set verdict = '{verdict}', validation_state = '{state}', actor = '{actor}', transform = '{transform}' where id = '{A_OBJ}'")
+        assert got == "23514", (verdict, state, actor, transform)
+
+
+COMPILER_ATTACKS = [compiler_reads_others, compiler_writes_others, compiler_changes_the_student]

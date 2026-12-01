@@ -18,7 +18,7 @@ from app.api_v1.db import Database, UnsafeRole
 from app.api_v1.routes import Api, current_user
 from app.errors import ProblemError
 from tests import pg
-from tests.rls_attacks import (A, ATTACKS, B, CHILDREN, DELETED, GHOST, OPEN, SEED, TABLES, Lab, Refused, Unusable)
+from tests.rls_attacks import (A, ATTACKS, B, CHILDREN, COMPILER_ATTACKS, DELETED, GHOST, OPEN, SEED, TABLES, Lab, Refused, Unusable)
 from tests.tokens_kit import bearer, settings
 
 PROBE = ["create table scribe.probe (id uuid primary key default gen_random_uuid(), user_id uuid not null, body text, "
@@ -185,6 +185,8 @@ BROKEN = {
     **{f"rls disabled on {t}": ([f"alter table {t} disable row level security"], ["read_others", "read_by_side_door", "update_others", "delete_others", "insert_as_other",
                                                                                  "soft_deleted", "leaky_function"])
        for t in (*CHILDREN, "scribe.idempotency_keys")},
+    **{f"rls disabled on {t}": ([f"alter table {t} disable row level security"], ["read_others", "update_others", "delete_others", "leaky_function"])
+       for t in ("scribe.compilations", "scribe.readings")},
     "history open": (["drop policy active_account on scribe.versions", "alter policy owner_select on scribe.versions using (true)"], ["read_others", "history_of_the_deleted"]),
     "children without a key": ([f"alter table {t} drop constraint {t.split('.')[1]}_user_id_fkey" for t in CHILDREN],
                                ["child_of_other", "move_child", "history_of_the_deleted"]),
@@ -545,18 +547,106 @@ def test_exact_privileges(db):
         "select table_name, privilege_type from information_schema.role_table_grants where grantee in ('scribe_app', 'PUBLIC') and table_schema = 'scribe'")}
     assert got == {("users", "SELECT"), ("user_preferences", "SELECT"), ("alembic_version", "SELECT"), ("documents", "SELECT"), ("documents", "DELETE"),
                    ("document_words", "SELECT"), ("objects", "SELECT"), ("objects", "DELETE"), ("versions", "SELECT"), ("versions", "DELETE"),
-                   ("idempotency_keys", "SELECT"), ("idempotency_keys", "DELETE")}
+                   ("idempotency_keys", "SELECT"), ("idempotency_keys", "DELETE"), ("compilations", "SELECT"), ("readings", "SELECT")}
     cols = db.admin("select table_name, privilege_type, string_agg(column_name, ',' order by column_name) from information_schema.column_privileges "
                     "where grantee = 'scribe_app' and table_schema = 'scribe' and privilege_type <> 'SELECT' group by 1, 2 order by 1, 2")
     prefs = "appearance,density,high_contrast,input_language,interface_language,knowledge_graph_visible,larger_text,output_language,reduced_motion,semantic_lock,speech_rate,spoken_feedback"
-    assert cols == [("document_words", "INSERT", "document_id,language,text,user_id"),
-                    ("documents", "INSERT", "id,language,subject,title,user_id"), ("documents", "UPDATE", "deleted_at,favourite,language,status,subject,title"),
+    assert cols == [("document_words", "INSERT", "about,document_id,given,kind,language,locked,text,user_id"),
+                    ("documents", "INSERT", "id,language,semantic_lock,subject,title,user_id,words_read"),
+                    ("documents", "UPDATE", "deleted_at,favourite,language,semantic_lock,status,subject,title"),
                     ("idempotency_keys", "INSERT", "document_id,key,object_id,request_hash,user_id"),
                     ("objects", "INSERT", "description,document_id,from_object,from_version,id,kind,payload,position,spoken_names,title,user_id"),
                     ("objects", "UPDATE", "description,payload,position,spoken_names,title"),
                     ("user_preferences", "INSERT", "user_id"), ("user_preferences", "UPDATE", prefs),
                     ("users", "INSERT", "id"), ("users", "UPDATE", "display_name"),
                     ("versions", "INSERT", "action,document_id,object_id,target,user_id")]
+
+
+def test_exact_privileges_of_the_compiler(db):
+    got = db.admin("select table_name, string_agg(privilege_type, ',' order by privilege_type) from information_schema.role_table_grants where grantee = 'scribe_compiler' "
+                   "and table_schema = 'scribe' group by 1 order by 1")
+    assert got == [("alembic_version", "SELECT"), ("compilations", "SELECT"), ("document_words", "SELECT"), ("documents", "SELECT"), ("idempotency_keys", "DELETE,SELECT"),
+                   ("objects", "DELETE,SELECT"), ("readings", "SELECT"), ("versions", "DELETE,SELECT")]
+    cols = db.admin("select table_name, privilege_type, string_agg(column_name, ',' order by column_name) from information_schema.column_privileges "
+                    "where grantee = 'scribe_compiler' and table_schema = 'scribe' and (privilege_type <> 'SELECT' or table_name = 'users') group by 1, 2 order by 1, 2")
+    made = "actor,air,checks"
+    assert cols == [("compilations", "INSERT", "document_id,engine,result,state,user_id,words"), ("compilations", "UPDATE", "engine,result,state,words"),
+                    ("document_words", "INSERT", "about,document_id,given,kind,language,text,user_id"), ("documents", "UPDATE", "words_read"),
+                    ("idempotency_keys", "INSERT", "document_id,key,object_id,request_hash,user_id"),
+                    ("objects", "INSERT", f"{made},description,document_id,id,kind,payload,position,source,spoken_names,title,transform,user_id,validation_state,verdict"),
+                    ("objects", "UPDATE", f"{made},position,source,transform,validation_state,verdict"),
+                    ("readings", "INSERT", "candidates,document_id,id,model,object_key,shown,texts,user_id,words"), ("readings", "UPDATE", "status"),
+                    ("users", "SELECT", "deleted_at,id"), ("versions", "INSERT", "action,document_id,object_id,user_id,words_used")]
+    assert db.admin("select rolsuper, rolbypassrls, rolcreaterole, rolcreatedb, rolreplication, rolinherit, rolcanlogin from pg_roles where rolname = 'scribe_compiler'") == \
+        [(False,) * 6 + (True,)]
+    assert db.admin("select count(*) from pg_auth_members m join pg_roles r on r.oid in (m.roleid, m.member) where r.rolname = 'scribe_compiler'") == [(0,)]
+
+
+@pytest.mark.parametrize("attack", COMPILER_ATTACKS, ids=lambda f: f.__name__)
+def test_the_compiler_role_reaches_no_one_else(db, attack):
+    seed(db, False)
+    d = Database(db.compiler_url, pool_size=1, role="scribe_compiler")
+    try:
+        attack(Lab(db.admin, direct(d), False))
+    finally:
+        d.close()
+
+
+COMPILER_BROKEN = {
+    "its select open": (["drop policy compiler_active on scribe.objects", "alter policy compiler_select on scribe.objects using (true)"], "compiler_reads_others"),
+    "its update open": (["drop policy compiler_active on scribe.objects", "alter policy compiler_select on scribe.objects using (true)",
+                         "alter policy compiler_update on scribe.objects using (true) with check (true)"], "compiler_writes_others"),
+    "no second lock": (["drop policy compiler_active on scribe.versions"], "compiler_reads_others"),
+    "objects of the student": (["drop policy compiler_own on scribe.objects"], "compiler_changes_the_student"),
+    "dictation": (["drop policy compiler_words on scribe.document_words"], "compiler_changes_the_student"),
+    "payloads": (["grant update (payload) on scribe.objects to scribe_compiler"], "compiler_changes_the_student"),
+    "verified AI": (["alter table scribe.objects drop constraint objects_ai_check"], "compiler_changes_the_student"),
+    "any source": (["alter table scribe.objects disable trigger guard"], "compiler_changes_the_student"),
+}
+
+
+@pytest.mark.parametrize("name", COMPILER_BROKEN)
+def test_the_attacks_on_the_compiler_role_bite(db, name):
+    statements, attack = COMPILER_BROKEN[name]
+    seed(db, False)
+    db.admin(*statements)
+    d = Database(db.compiler_url, pool_size=1)
+    try:
+        with pytest.raises(AssertionError):
+            next(a for a in COMPILER_ATTACKS if a.__name__ == attack)(Lab(db.admin, direct(d), False))
+    finally:
+        d.close()
+
+
+def test_the_compiler_connection_must_be_that_role_and_no_other(db):
+    for url in (db.app_url, db.owner_url, db.admin_url):
+        d = Database(url, pool_size=1, role="scribe_compiler")
+        with pytest.raises(UnsafeRole):
+            d.check_role()
+        d.close()
+
+
+@pytest.mark.parametrize("make,word,undo", [
+    ("grant update (verdict) on scribe.objects to scribe_app", "scribe_app can write verdict", None),
+    ("grant insert (words_used) on scribe.versions to scribe_app", "scribe_app can write words_used", None),
+    ("grant update (result) on scribe.compilations to scribe_app", "scribe_app can write result", None),
+    ("grant scribe_compiler to scribe_app", "scribe_app can act as scribe_compiler", "revoke scribe_compiler from scribe_app"),
+    ("drop policy compiler_active on scribe.objects", "no compiler_active policy", None),
+    ("alter policy compiler_select on scribe.objects using (true)", "does not name the user", None),
+    ("grant truncate on scribe.objects to scribe_compiler", "scribe_compiler has TRUNCATE", None),
+    ("grant select on scribe.user_preferences to scribe_compiler", "scribe.user_preferences: no policy", None),
+    ("alter table scribe.readings owner to scribe_compiler", "owned by scribe_compiler", None),
+    ("grant insert on scribe.alembic_version to scribe_compiler", "scribe_compiler can write it", None),
+    ("create table public.p (x int); grant select on public.p to scribe_compiler; grant usage on schema public to scribe_compiler", "scribe_compiler can use a table outside", None),
+])
+def test_a_gap_of_the_compiler_is_reported(db, make, word, undo):
+    db.admin(*make.split("; "))
+    try:
+        with psycopg.connect(db.admin_url) as c:
+            assert any(word in g for g in rls.gaps(c)), rls.gaps(c)
+    finally:
+        if undo:
+            db.admin(undo)
 
 
 def test_version_and_times_belong_to_the_database(db, one):
@@ -584,7 +674,7 @@ def test_every_table_is_protected(db):
     with psycopg.connect(db.admin_url) as c:
         assert rls.gaps(c) == []
         assert {r[0] for r in c.execute("select relname from pg_class c join pg_namespace n on n.oid = relnamespace where nspname = 'scribe' and relkind in ('r','p')")} \
-            == {"users", "user_preferences", "alembic_version", "documents", "document_words", "objects", "versions", "idempotency_keys"}
+            == {"users", "user_preferences", "alembic_version", "documents", "document_words", "objects", "versions", "idempotency_keys", "compilations", "readings"}
 
 
 T = "create table scribe.future (id uuid primary key, user_id uuid)"

@@ -38,8 +38,10 @@ def sqlalchemy_url(url: str) -> URL:
 
 
 class Database:
-    def __init__(self, url: str, pool_size: int = 5, pool_timeout: float = 5, statement_timeout_ms: int = 10_000, check_role: bool = True):
-        self._timeout = str(statement_timeout_ms)
+    def __init__(self, url: str, pool_size: int = 5, pool_timeout: float = 5, statement_timeout_ms: int = 10_000, check_role: bool = True,
+                 role: str | None = None):
+        """role: the one role this connection may be."""
+        self._timeout, self._role = str(statement_timeout_ms), role
         self.engine = create_engine(
             sqlalchemy_url(url), pool_size=pool_size, max_overflow=0, pool_timeout=pool_timeout, pool_pre_ping=True, pool_recycle=1800,
             pool_reset_on_return=None, hide_parameters=True, isolation_level="READ COMMITTED",
@@ -48,11 +50,11 @@ class Database:
             event.listen(self.engine, "connect", self._on_connect)
         event.listen(self.engine, "reset", self._on_reset)
 
-    @staticmethod
-    def _on_connect(conn: psycopg.Connection, _: Any) -> None:
+    def _on_connect(self, conn: psycopg.Connection, _: Any) -> None:
         row = conn.execute(_ROLE).fetchone()
+        other = self._role and conn.execute("select current_user::text").fetchone() != (self._role,)
         conn.rollback()
-        if row is None or row[0]:
+        if row is None or row[0] or other:
             raise UnsafeRole("the database role is not allowed to serve requests")
         Database._clean(conn)  # a session pooler may hand over a connection that another client used
 
@@ -96,7 +98,7 @@ class Database:
                           {"t": self._timeout})
                 yield s
         except UnsafeRole:
-            log.error("SCRIBE_DATABASE_URL: this role could get around row security (superuser, BYPASSRLS, owner, or member of another role). Refused.")
+            log.error("SCRIBE_DATABASE_URL or SCRIBE_COMPILER_DATABASE_URL: this role could get around row security (superuser, BYPASSRLS, owner, or member of another role). Refused.")
             raise not_configured("database_role") from None
         except exc.TimeoutError:
             raise ApiError("busy", "Too many requests at once; retry shortly.") from None

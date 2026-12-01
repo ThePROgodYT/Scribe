@@ -24,7 +24,7 @@ from app.main import app
 from devtools import hosted_check, localpg, scram
 from tests import pg, supabase_like, tokens_kit
 from tests.pooler import REF, Pooler, make_ca, server_context
-from tests.rls_attacks import A, ATTACKS, B, Lab, TABLES
+from tests.rls_attacks import A, ATTACKS, B, COMPILER_ATTACKS, Lab, TABLES
 from tests.test_api_v1_migrations import OBJECTS
 from tests.test_api_v1_rls import direct, over_http, seed
 from tests.tokens_kit import ISSUER, bearer, settings
@@ -82,9 +82,16 @@ def test_setup_migrate_run_again_and_undo(alone):
         assert c.execute("select current_user::text, session_user::text").fetchone() == ("scribe_app", "scribe_app")
     migrate.downgrade(alone.owner_url(db), "base")
     migrate.upgrade(alone.owner_url(db))
+    compiler = [("scribe_compiler", True, False, False, False, False, False, False)]
+    assert alone.set_up_compiler(db) == compiler
+    with psycopg.connect(alone.compiler_url(db)) as c:
+        assert c.execute("select current_user::text, session_user::text").fetchone() == ("scribe_compiler", "scribe_compiler")
     others = "select nspname::text, nspacl::text from pg_namespace where nspname <> 'scribe' and nspname not like 'pg_%' order by 1"
     with alone.connect(db) as c:
         before = c.execute(others).fetchall(), c.execute("select datacl::text from pg_database where datname = 'project'").fetchall()
+    assert alone.undo_compiler(db) == [(0,)]
+    with alone.connect(db) as c:
+        assert c.execute("select count(*) from pg_policies where 'scribe_compiler' = any(roles)").fetchone() == (0,)
     assert alone.as_postgres(db, supabase_like.UNDO.read_text(encoding="utf-8")) == [(0,)]
     with alone.connect(db) as c:
         assert c.execute("select to_regnamespace('scribe')::text").fetchone() == (None,)
@@ -157,8 +164,51 @@ def test_setup_tightens_what_it_can(alone_once):
     assert alone_once.set_up("project")[1] == ("scribe_app", True, False, False, False, False, False, False, True, False)
 
 
+@pytest.mark.parametrize("make,undo", [
+    ("alter role scribe_compiler bypassrls", "alter role scribe_compiler nobypassrls"), ("grant service_role to scribe_compiler", "revoke service_role from scribe_compiler"),
+    ("grant scribe_compiler to scribe_app", "revoke scribe_compiler from scribe_app"), ("grant scribe_compiler to anon", "revoke scribe_compiler from anon"),
+    ("grant create on database project to scribe_compiler", "revoke create on database project from scribe_compiler"),
+])
+def test_the_setup_of_the_compiler_refuses_what_it_cannot_make_safe(alone_once, make, undo):
+    with alone_once.connect("project") as c:
+        c.execute(make)
+        try:
+            with pytest.raises(psycopg.errors.RaiseException, match="nothing was changed"):
+                alone_once.set_up_compiler("project")
+        finally:
+            c.execute(undo)
+        c.execute("alter role scribe_compiler createdb inherit nologin")
+    assert alone_once.set_up_compiler("project") == [("scribe_compiler", True, False, False, False, False, False, False)]
+
+
+@pytest.mark.parametrize("attack", COMPILER_ATTACKS, ids=lambda f: f.__name__)
+@pytest.mark.parametrize("path", ["direct", "pooler"])
+def test_the_compiler_role_on_the_simulation(db, pooler, attack, path):
+    seed(db, False)
+    url = db.compiler_url if path == "direct" else pooler().url("scribe_compiler", db.srv.compiler_password, db.name)
+    d = Database(url, pool_size=1, role="scribe_compiler")
+    try:
+        attack(Lab(db.admin, direct(d), False, temporary=True))
+    finally:
+        d.close()
+
+
+def test_without_the_setup_of_the_compiler_the_migration_stops_and_says_so(alone):
+    alone.as_postgres("project", supabase_like.ROLES.read_text(encoding="utf-8"))
+    alone.as_postgres("project", scram.alter_role("scribe_owner", alone.owner_password))
+    with pytest.raises(Exception, match="002_scribe_compiler.sql"):
+        migrate.upgrade(alone.owner_url("project"))
+    migrate.upgrade(alone.owner_url("project"), "0002")  # what was there before is not held up
+    with alone.connect("project") as c:
+        assert rls.gaps(c) == []
+    alone.set_up_compiler("project")
+    migrate.upgrade(alone.owner_url("project"))
+    with alone.connect("project") as c:
+        assert rls.gaps(c) == []
+
+
 def test_the_scripts_hold_no_password_and_revoke_nothing():
-    for f in (supabase_like.ROLES, supabase_like.UNDO):
+    for f in (supabase_like.COMPILER, supabase_like.COMPILER_UNDO, supabase_like.ROLES, supabase_like.UNDO):
         code = "\n".join(x for x in f.read_text(encoding="utf-8").splitlines() if not x.lstrip().startswith("--")).lower()
         assert "password" not in code and "revoke" not in code and "from public" not in code
     assert f.parent.name == "setup" and not list((BACKEND.parent / "supabase" / "migrations").glob("*scribe_roles*"))
@@ -187,6 +237,11 @@ def test_the_password_statements(db, sim, capsys, monkeypatch, tmp_path):
     assert scram.main() == 0
     out, kept = capsys.readouterr().out, scram.SAVED.read_text(encoding="ascii")
     passwords = [line.split(":", 2)[2].split("@")[0] for line in kept.splitlines() if line.startswith("SCRIBE")]
+    monkeypatch.setattr(sys, "argv", ["scram", "compiler"])
+    assert scram.compiler() == 0 and scram.compiler() == 1
+    third = scram.SAVED.with_name("hosted-password-compiler").read_text(encoding="ascii").split("scribe_compiler.PROJECT_REF:")[1].split("@")[0]
+    said = capsys.readouterr().out
+    assert len(third) == 48 and third not in said and said.count("alter role scribe_compiler password 'SCRAM-SHA-256$") == 1
     assert len(set(passwords)) == 2 and all(len(p) == 48 and p not in out for p in passwords) and out.count("alter role scribe_") == 2
     assert scram.main() == 1 and scram.SAVED.read_text(encoding="ascii") == kept
 
@@ -556,13 +611,13 @@ def test_attack_fails_through_the_session_pooler(db, pooler, ca, attack):
 
 # --- the checks for the owner (never run on a hosted database by these tests) ------------------------------
 
-def hosted(db, pooler=None, tail="", host="127.0.0.1", **kw):
+def hosted(db, pooler=None, tail="", host="127.0.0.1", compiler=False, **kw):
     if pooler:
         urls = [pooler.url(r, pw, db.name, tail, host) for r, pw in (("scribe_app", db.srv.app_password), ("scribe_owner", db.srv.owner_password))]
     else:
         urls = [db.app_url, db.owner_url]
     said: list[str] = []
-    s = Settings(database_url=urls[0], migration_url=urls[1], jwt_issuer=ISSUER, jwks_url="https://project.example/jwks")
+    s = Settings(database_url=urls[0], migration_url=urls[1], compiler_url=db.compiler_url if compiler else None, jwt_issuer=ISSUER, jwks_url="https://project.example/jwks")
     good = hosted_check.Check(s, said.append, **kw).run()
     out = "\n".join(said)
     secrets = [db.srv.app_password, db.srv.owner_password, *urls, "postgresql", "localhost", "127.0.0.1", REF, str(db.srv.cluster.port), "example.org", kw.get("token") or "//"]
@@ -576,15 +631,16 @@ EVERYTHING = ("select count(*) from scribe.users", "select count(*) from scribe.
 
 
 def untouched(db):
-    assert [db.admin(x)[0][0] for x in EVERYTHING] == [0, 0, 7, 8]
+    assert [db.admin(x)[0][0] for x in EVERYTHING] == [0, 0, 9, 10]
     with psycopg.connect(db.app_url) as c:
         assert rls.gaps(c) == []
 
 
 def test_hosted_checks_pass_on_the_simulation(db):
-    good, out = hosted(db)
+    good, out = hosted(db, compiler=True)
     assert good, out
-    assert out.count("ok    attack ") == len(ATTACKS) and "FAIL" not in out and "NOT a test of Supabase" in out
+    assert out.count("ok    attack ") == len(ATTACKS) + len(COMPILER_ATTACKS) and "the service accepts scribe_compiler" in out
+    assert "FAIL" not in out and "NOT a test of Supabase" in out
     assert "no user id reaches another request" in out and "row security does not hold these roles of the host: " in out and "no real token was checked" in out
     assert "temporary tables" in out and "public.anyone" in out
     untouched(db)
@@ -593,7 +649,7 @@ def test_hosted_checks_pass_on_the_simulation(db):
 def test_hosted_checks_through_tls_and_a_pooler_that_resets_nothing(db, pooler, ca):
     good, out = hosted(db, pooler(tls=ca[1]), f"?sslmode=verify-full&sslrootcert={q(ca[0])}", "localhost")
     assert good, out
-    assert "the pooler hands a server connection on" in out
+    assert "the pooler hands a server connection on" in out and "scribe_compiler was NOT checked" in out
     untouched(db)
 
 

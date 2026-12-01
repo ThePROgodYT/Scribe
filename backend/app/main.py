@@ -19,6 +19,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import tools
 from .api_v1.cors import RoutedCORS
+from .api_v1.compile_routes import router as compile_router
 from .api_v1.document_routes import router as documents_router
 from .api_v1.routes import router as api_v1_router
 from .config import LIMITS, cors_origins
@@ -174,6 +175,7 @@ app.include_router(trust_router)
 app.include_router(parse_router)
 app.include_router(api_v1_router)
 app.include_router(documents_router)
+app.include_router(compile_router)
 
 
 @app.post("/v1/exports")

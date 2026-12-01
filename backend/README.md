@@ -7,10 +7,10 @@ FastAPI service with four parts:
   The exam pages use it for **signed sittings** (M11 part A; main README). An unsigned sitting still runs offline and calls nothing.
 
 - **Claude parse path (M11 part D):** optional, off without a key, practice mode only. **Never run against the real API.**
-- **Accounts and documents (M12, M13):** `/api/v1` on PostgreSQL, off without a database. **Never run on Supabase or any hosted database:** only on a local simulation of Supabase's roles.
+- **Accounts, documents and the compiler (M12-M14):** `/api/v1` on PostgreSQL, off without a database. **Never run on Supabase or any hosted database:** only on a local simulation of Supabase's roles.
 
 Pandoc (bundled by `pypandoc_binary`) builds the DOCX and the Typst source; the `typst` PyPI package
-compiles the PDF. Nothing else is needed on the machine.
+compiles the PDF. Nothing else is needed on the machine, but Node (24 is tested; 22.13 is the oldest with `--permission`) for the compiler of `/api/v1`.
 
 ## Setup
 
@@ -44,14 +44,14 @@ rate limit. Interactive API docs: http://127.0.0.1:8000/docs
 | `SCRIBE_CHECKER_BUDGET_MS` | Checker budget. Can only be lowered from 2000. |
 | `SCRIBE_MAX_API_BYTES` | Body limit of every call but `/v1/exports` (1 MB). |
 | `SCRIBE_CORS_ORIGINS` | Comma list; default only `http://localhost:5173` and `http://localhost:4173`. |
-| `ANTHROPIC_API_KEY` | Turns on `POST /v1/parse`. Unset: it answers 503, and nothing else changes. No other Anthropic credential is used. |
+| `ANTHROPIC_API_KEY` | Turns on `POST /v1/parse`, and the AI reading of `/api/v1`. Also read from `backend/.env`. Unset: they answer 503, and nothing else changes. No other Anthropic credential is used. |
 | `SCRIBE_CLAUDE_MODEL` | Default `claude-opus-5-5`. Another model must support structured outputs and `effort`. |
 | `SCRIBE_CLAUDE_TIMEOUT_S` | The whole wait for Claude, default 30, at most 60. |
 | `SCRIBE_MAX_PARSE_BYTES` | Body limit of `/v1/parse` (8 KB). |
 | `SCRIBE_MAX_*`, `SCRIBE_PANDOC_TIMEOUT`, `SCRIBE_TYPST_TIMEOUT` | Export limits, below. |
 
-The variables of `/api/v1` are in the next section. Only they are also read from `backend/.env`; the ones above (`ANTHROPIC_API_KEY` too) come
-from the environment.
+The variables of `/api/v1` are in the next section. They are also read from `backend/.env`, and so is `ANTHROPIC_API_KEY` (M14): for `/api/v1` and for `/v1/parse`, the environment first (an empty value there turns it off), `SCRIBE_ENV_FILE`
+naming another file or none. The other variables above come from the environment only. Nothing else of `/v1` changed.
 
 ## Accounts and documents (`/api/v1`, M12 and M13)
 
@@ -61,19 +61,21 @@ Code: `app/api_v1/`, migrations in `migrations/`. `/v1`, its SQLite file and its
 
     cd backend
     .venv/Scripts/python -m pip install -r requirements.txt
-    .venv/Scripts/python -m devtools.localpg      # PostgreSQL 16 on 127.0.0.1:54330 until Ctrl+C: roles, database, migrations, and a backend/.env
+    .venv/Scripts/python -m devtools.localpg      # PostgreSQL 16 on 127.0.0.1:54330 until Ctrl+C: three roles, database, migrations, and a backend/.env
 
 It uses the PostgreSQL executables of the pinned `pixeltable-pgserver` wheel, with its data in `backend/.scribe/pg`; no service is installed. (`SCRIBE_LOCAL_PG=18` uses 18 instead; a data
 directory of another version is refused and left alone.) To try the API, remove the `#` from the last two lines of the new `.env` (development sign-in) and start the service. A `backend/.env` that is already there is neither read nor
 changed: the variables to add are printed. With another PostgreSQL on this machine (14 or newer; 16 is tested):
 
-    SCRIBE_DB_ADMIN_URL=postgresql://postgres:...@127.0.0.1/postgres python -m app.api_v1.bootstrap   # once: the two roles and the database
+    SCRIBE_DB_ADMIN_URL=postgresql://postgres:...@127.0.0.1/postgres python -m app.api_v1.bootstrap   # once, and again after an update: the three roles and the database
     python -m app.api_v1.migrate upgrade                                                              # or: downgrade REVISION, revisions
 
 | Variable | Meaning |
 | --- | --- |
 | `SCRIBE_DATABASE_URL` | Role `scribe_app`. **Unset: every `/api/v1` call answers 503 `not_configured`.** Another machine needs `sslmode=verify-full` or `verify-ca` (and `sslrootcert=` with the full path of the CA file, such as the one Supabase offers for download): `require` does not check the server. Port 6543 is refused (below) |
 | `SCRIBE_MIGRATION_DATABASE_URL` | Role `scribe_owner`. Only the migrations use it |
+| `SCRIBE_COMPILER_DATABASE_URL` | Role `scribe_compiler`, the same database. **Unset: no compiling, checking or editing by command (503); all else works** |
+| `SCRIBE_NODE` | The `node` program, when it is not on the `PATH`. Not read from the file |
 | `SUPABASE_URL` | Gives the issuer (`.../auth/v1`) and the JWKS address |
 | `SCRIBE_JWT_SECRET` | The HS256 secret of an older project, 32 bytes or more. Whoever has it can sign in as anyone |
 | `SCRIBE_JWT_ISSUER`, `SCRIBE_JWT_AUDIENCE`, `SCRIBE_JWKS_URL` | Override the above. Audience: `authenticated` |
@@ -111,6 +113,14 @@ Supabase's published scripts (`tests/supabase_like.py`) and a small stand-in for
    URL, password or token; read the top of the file for how it reads the truth and what cannot run. To check one real access token too, set `SCRIBE_HOSTED_TOKEN` for that run only. **Send back the
    output.** If it was killed midway: it says what it could not remove; otherwise run the undo of step 5 and step 5 again, while there are no real accounts.
 7. **Start the service** and open `/api/v1/ready`: 200 with five `ok`.
+
+**For the compiler (M14), also when steps 1 to 5 were done before.** Migration `0003` needs a third role, and stops with "run ... 002_scribe_compiler.sql" until it is there; nothing of what exists is changed by that.
+
+- **a.** Read `supabase/setup/002_scribe_compiler.sql`, then run it in the SQL editor, like 001 (which is **not** run again). One row: `may_sign_in` true, the other six false. *Undo:* `002_scribe_compiler_undo.sql`, after
+  `... migrate downgrade 0002`; before `001_scribe_roles_undo.sql` when everything is to go.
+- **b.** `.venv/Scripts/python -m devtools.scram compiler`: one `alter role` statement to run there, and one line in `backend/.scribe/hosted-password-compiler` for `backend/.env` (`SCRIBE_COMPILER_DATABASE_URL`, filled in like the other two). Then delete that file.
+- **c.** `.venv/Scripts/python -m app.api_v1.migrate upgrade`, as in step 5; then step 6 (only while there are no rows), which checks the third role too when its line is there.
+- **d.** `GET /api/v1/compiler` with a token: `available` true.
 
 **Which connection.** The session pooler (5432) or a direct connection (`db.<ref>.supabase.co:5432`, user name without a reference; IPv6 only, unless the project has the IPv4 add-on). **Port 6543 is refused**
 by the settings: a transaction pooler may give every transaction another server connection, so the `DISCARD ALL` that follows a request cleans some other connection, and what the request left on its own
@@ -215,11 +225,11 @@ compares titles only (not content), ignoring case; `%`, `_` and `\` are ordinary
 **Words** are what the student gave, kept exactly and in order (`seq`). Nothing edits or deletes one, short of deleting the document: no endpoint, no privilege, and a trigger that refuses even a superuser who has not switched it off. `sources` of an object point into them:
 `id` is `seq`, `span` counts UTF-16 code units (JavaScript's `slice`), and the database checks that it lies inside.
 
-**Verdicts, transform classes, makers and sources belong to the server.** A new object has `validation {state: "not-validated", verdict: "unchecked", checks: []}`, `transform` null ("not classified"), `actor` `student`, no sources. `scribe_app`, the role
+**Verdicts, transform classes, makers and sources belong to the server** (M14 writes them, below). A new object has `validation {state: "not-validated", verdict: "unchecked", checks: []}`, `transform` null ("not classified"), `actor` `student`, no sources. `scribe_app`, the role
 all requests run as, has **no privilege to insert or update** the columns `validation_state`, `verdict`, `checks`, `transform`, `actor`, `source` and `air` (column grants of migration 0002), and a trigger puts the old values back should
-one ever be granted. M14 writes them as another role. Changing `payload`, `title` or `description` sets the validation back and drops a `T0` or `T1`; a `T2`, `T3` or `T4` and the maker stay, also through undo, restore and
+one ever be granted. `scribe_compiler` writes them. Changing `payload`, `title` or `description` sets the validation back and drops a `T0` or `T1`; a `T2`, `T3` or `T4` and the maker stay, also through undo, restore and
 duplicate, which bring back **no verdict** for any object of the document: they are to be checked again. `state` is one of `consistent needs-review inconsistent not-validated`, `verdict` one of `verified consistent unchecked conflict invalid`, and the database
-refuses a pair that disagrees. In M13 nothing sets them.
+refuses a pair that disagrees.
 
 **History.** Every change of the objects (add, change, remove, reorder) makes one version: an immutable picture of all objects, taken by the database itself from the rows (the app supplies only the reason). Undo, redo and restore add a version
 too; none is ever rewritten. Undo goes back to the state before the one shown, redo goes forward again, with the same object ids; a new edit or a restore ends the redo (what was undone stays in the history and can be
@@ -232,6 +242,88 @@ whether an id exists, and deleting a document can only reach its owner's rows. D
 **Exams.** Documents are practice work: the column `mode` takes nothing but `practice` and the app cannot write it, and exam credentials are refused, so no exam answer lands here. `/api/v1` **cannot know that its user is sitting an
 exam** (a `/v1` sitting has no account), so it does not stop a candidate from opening their own documents on another screen. M15 must (docs/m12-plan.md).
 
+### Compiler (M14)
+
+Code: `compiler/` (the worker, TypeScript), `app/api_v1/compiler.py` (runs it), `compiled.py`, `compile_routes.py`, `ai.py`, migration `0003`. **Off (503 `compiler_unavailable`, `not_configured`) without
+`SCRIBE_COMPILER_DATABASE_URL`; `no_node` without Node.** Everything else of `/api/v1` then works as before, and the words are kept.
+
+**What it is.** The engine of `web/src` (the store, the Speak-to-Edit commands, the five subject modules and their checkers), bundled **unchanged** by `node compiler/build.mjs` into `compiler.generated.mjs`. A document is its words, given
+again to a new engine in practice mode, in order, each as what it was: dictation, command or answer. So the same words give the same objects, and provenance, grounding, refusals, confirmations and verdicts are the engine's own.
+`compiler/{nodes,replay,objects}.ts` add only: names for nodes that stay the same between runs; one object for each top-level node; the rule that a command to one object changes that object only; and the Semantic Lock below.
+`manifest.json` has the hash of the sources; a test fails when the bundle is stale, and the service refuses a bundle that is not the one of the manifest. `golden.json` is what the same engine says of every seeded demo script when driven directly, without the worker.
+
+| Subject | Read by | Objects | Not read |
+| --- | --- | --- | --- |
+| `mathematics` | maths module | one `equation` per problem, step, equation; `paragraph` for unread sentences and for one with an open question | sentences that are not maths: kept word for word, `needs-review`, with the reason |
+| `physics` | incline module (Tamil too) | `list` (sentences), `equation`, `diagram`, `graph`, `list` (variables and units) | a sentence without a claim stays in the list, named in the check. **It knows blocks on inclines only**: other physics gives empty projections and "no claim was found" |
+| `computer-science` | code module | `list` (the steps as said), `code` (pseudocode), `code` (Python), `diagram` (flowchart) | an unread step stays a step, marked; without any algorithm one unread `paragraph` |
+| `music` | music module | `music` (swaras), `music` (grid), `music` (staff) | as above. **One raga (Mayamalavagowla) and one tala (Adi) are known** |
+| `humanities` | writing module | `heading`, `paragraph`, `list` | a self-correction that cannot be placed with certainty: the sentence as typed. **No fact is ever checked** |
+| the other four | nobody | one `paragraph` per piece of words | all of it: "no reader for this subject yet" |
+
+| Method and path (after `/api/v1`) | Request | Answer |
+| --- | --- | --- |
+| `GET /compiler` | | `{available, reason, engine, subjects, stages: [], limits, ai: {available, reason}}` |
+| `POST /documents/{id}/compile` | `base_version` | Done, and `took_ms`. Synchronous: **there are no stages to show** |
+| `POST /documents/{id}/validate` | `base_version` | Done. Every compiled object is checked again; nothing else changes and no version is made |
+| `GET /documents/{id}/compilation` | | Compilation |
+| `POST /documents/{id}/lock` | `base_version`, `on` (boolean) | Done |
+| `POST /documents/{id}/objects/{oid}/edit` *key* | `base_version`, `text` (1-1000: a command, as said), optional `confirm` (boolean) | Done |
+| `POST /documents/{id}/objects/{oid}/answer` *key* | `base_version` and either `reading` (1 or 2) or `text` (1-200: the answer as said) | Done |
+| `GET /documents/{id}/objects/{oid}/speech?level=` | `brief` (default), `detailed`, `structural` | `{object_id, level, text, from: "compiler" or "payload", validation: {state, verdict}}` |
+| `GET /documents/{id}/objects/{oid}/provenance` | | `{object_id, transform, actor, made_by_hand, sources: [{seq, span, text, kind, given, language}], derived_from: [{object_id}]}` |
+| `GET /documents/{id}/transformations` | | `{items: [Transformation]}` |
+| `POST /documents/{id}/polish` *key* | `base_version`; `humanities` only | Done |
+| `POST /documents/{id}/transformations/{tid}/decision` *key* | `base_version`, `decision`: `accept reject restore`; `reading` (1-3) to accept an AI's | Done |
+| `POST /documents/{id}/objects/{oid}/ai` *key* | `base_version`, `send_to_ai: true` (the student's yes, this time) | Done |
+| `POST /documents/{id}/words` | (M13) also takes `kind`: `dictation` (default) or `command` | Document |
+
+    Done           = {document: Document, compilation: Compilation, changed: [object id], rechecked: [object id]}
+    Compilation    = {compiled, current, same_engine, reader, semantic_lock, words: [Word], questions: [Question], stale: [{object_id, why}], kept_as_edited: [object id]}
+    Word           = {seq, kind, given: "words" or "button", read_as, state: "read" "unread" "refused" "set-aside" "not-compiled", reason, say}
+    Question       = {object_id, kind: "reading" or "conflict", text, why, readings: [{number, label, latex, speech}], where?: [{object_id, part?} or {text}]}
+    Transformation = {id, object_id, what: "object" "wording" "cut" "reading", class: T0-T4 or null, status: "applied" "held" "accepted" "rejected" "stale", actor, before, after,
+                      reasons, decisions: what may be decided now, by, name?, readings?, picked?}
+
+`current`: the answer belongs to the state shown and to all words; when false, `questions`, `stale` and `kept_as_edited` are empty: compile (new words) or validate (after undo, redo, restore, duplicate). `same_engine`: false after an update of
+the engine. `say` is what the engine said (read it aloud); `reason` is why words were not read or not carried out. A check of an object may have `where: [{object_id, part?} or {text}]` and `question`.
+
+**Errors** besides those of M13 (409 `stale_base` and `in_bin`, the same 404 for everything that is not mine): 422 `command_refused` with `detail` in words to read aloud and `reason` (`unparseable ambiguous_reference more_than_one no_change by_hand
+compile_first no_reader not_open not_unread already_held too_long stale_base failed` and the engine's own); 409 `confirmation_needed` with `say`: ask, and repeat the call **with a new key** and `confirm: true`; 503 `compiler_unavailable` with
+`reason` (`not_configured no_node bundle timeout crashed bad_output too_much_output limits stopped`); 503 `busy`; 503 `ai_unavailable`; 422 `limit_reached` (`objects words bytes object_bytes object_text result_bytes compiler_input`). **After any of them
+nothing was stored or changed**, the text of a refused command or answer included: keep it in the box.
+
+- **States.** `verified` and `consistent` are `consistent`; `conflict` and `invalid` `inconsistent`; `unchecked` `not-validated`; `needs-review`: an open question, unread words, a stale upstream object, or a warning. Show the verdict's word beside
+  it. A checker that runs out of its 2 s is `unchecked`. Nothing an AI wrote (T4, or maker `ai_proposal` for Verified) can be verified: a `CHECK` in the database.
+- **Compile** makes what all the words say now. An object changed by hand is the student's: kept, not overwritten, listed in `kept_as_edited`, unchecked. One **removed by hand comes back**, because the words still say it: to remove it for good, say so
+  (`edit`, "delete it"). The student's order, and their spoken names, stay. An undone command or answer is not carried out again (`set-aside`) until redo; dictation always counts.
+- **An open question** shows the student's words, not one of the readings. `why` is where the readings give different numbers. The answer is recorded as words (`answer`), and the object cites it.
+- **One object.** A command may change its object and what is derived from it. In physics, music and code the objects are views of one thing, so all of them follow. Anything else: `more_than_one`. "It" means the object. A command that takes effect is recorded as words
+  and cited. There must be no uncompiled words.
+- **Cascade.** When an object is changed or removed by hand, the verdicts of what was derived from it are dropped at once, by the database. `stale` says what and why, also for the engine's own ("doesn't include the new force F").
+- **Semantic Lock** (per document, the preference's value at first, copied by duplicate). Off: `polish` applies T2 (edits from a closed list that keep the meaning), holds T3. On: T2 is held too, and nothing is changed before it is accepted. The lock of the moment the
+  words were given counts. Cuts are T3 proposals, one decision each. `restore` goes back to the student's words. **The polish is simulated** (fixed rules, no AI, one unsafe rule on purpose): show `by`.
+- **Buttons.** Where a button stands for words (`answer` with `reading`, `confirm`, `polish`, decisions) SCRIBE writes a short command or answer as words, marked `given: "button"`. They count towards the 100 pieces of words of a document.
+- **AI** (`ai.py`). One interface, `Provider.read`. Without `ANTHROPIC_API_KEY` there is none. Only unread words of mathematics, only when the student asks for that object with `send_to_ai: true`, never while a sitting is live or paused on this service or with an
+  exam credential. What comes back is checked by the worker, stored as **held**, and is part of the document only when picked: T4, `ai_proposal`, never checked. Everything was tested with a stand-in that sends nothing; **never run against the real API.**
+- **Typing an AI's words in by hand** makes the object the AI's (T4, `needs-review`), by a trigger, in any document of that student, also when they are dictated and compiled: the same text (LaTeX, plain, or as spoken) but for spaces and capitals, or 8 characters or more of it inside a
+  longer text. **Not seen:** the same thing in other words or notation, shorter texts, text of an AI outside SCRIBE, and what the student's own words already said. Writing the same formula independently is marked too. The simulated polish's words are not watched for.
+
+**Limits.** 10 s for a run (an `edit` does the work twice, with a confirmation four times), 2 at once, 5 s of waiting; 2 MB in, 6 MB out; 192 MB of heap; one object at most 20000 characters; the whole result 1 MB. The words of a document can be too much for one run: 503 `timeout`, and they stay.
+
+**What holds the worker.** A new `node` process for each request, so nothing is left for the next; words only on standard input, nothing in arguments, environment, files or logs; standard error is thrown away. Node 24's `--permission` was tried here: no file but the
+bundle can be read, none written, no child process, worker thread, addon, WASI or inspector. **It does not close the network** (there is no `--allow-net` in Node 24.15): the bundle has no import and no network call (a test looks), `fetch`, `WebSocket`,
+`process.getBuiltinModule` and the like are removed before a word is read, and no code can be made from a string. That holds as long as the engine has no bug that runs an attacker's code; nothing outside the process holds it. On Windows a job object
+limits the process to 768 MB, forbids a second process, and kills it with the service. **On other systems there is only the heap limit; Linux was not run.**
+
+**The third role.** `scribe_compiler` signs in by itself, with its own password and pool. Not `NOLOGIN` with `SET ROLE`: then `scribe_app` would have to be its member, and an SQL injection there could take it up; a login role needs no membership, which is also what Supabase allows. Only it
+can write `validation_state verdict checks transform actor source air`, `versions.words_used`, `compilations` and `readings`. It is under the same forced row security, with policies and column grants of its own, and **cannot** change or delete words, add dictation, change a
+payload, title, document, account or history, or remove an object made by hand. `rls.gaps` reports a grant of its columns to `scribe_app`, any membership, and any missing policy.
+
+**What proves that a result came from the worker?** Nothing but this process. The service starts the worker, checks the shape of the answer and writes it as `scribe_compiler`. **Whoever takes over the API process has both passwords, and can write any verdict for any user.** The role keeps that from SQL
+injection in the app's queries and from mistakes in them; it does not keep it from the process. What helps afterwards: a result can be worked out again (`validate` replays the words and puts a made-up verdict right), and `compilations.engine` says which engine it was. A separate
+compiler service that alone has the password would be stronger: the owner's decision.
+
 ### What holds one user's rows away from another
 
 1. **Tokens** (`tokens.py`, `jwks.py`): HS256 only with the secret, ES256 and RS256 (2048 bits or more) only with a key of the JWKS, chosen by key id and checked for type,
@@ -241,11 +333,11 @@ exam** (a `/v1` sitting has no account), so it does not stop a candidate from op
    a superuser, owner, `BYPASSRLS` role or member of any role. Each request is one transaction with `scribe.user_id` set for that transaction only, a fixed `search_path` and timeouts;
    a connection is rolled back and `DISCARD ALL`ed before its first use and whenever it goes back to the pool.
 3. **Row level security**, enabled and forced, `USING` and `WITH CHECK`, on every table of the schema `scribe`; column grants (the app cannot change ids, owners, versions or times,
-   or close an account; it may delete documents in the bin, objects, idempotency keys and versions out of the window); a trigger that keeps ids fixed and counts versions. No `SECURITY DEFINER` function.
+   or close an account; it may delete documents in the bin, objects, idempotency keys and versions out of the window; what the compiler writes it cannot write at all); a trigger that keeps ids fixed and counts versions. No `SECURITY DEFINER` function.
 4. **A catalog check** (`rls.gaps`), in the tests and in `/ready`, that reports a table without this, anything in the schema granted to anyone but the two roles, and any table outside it
-   that the app can reach. New tables use `rls.owned_table`.
+   that the app can reach. The same for `scribe_compiler`. New tables use `rls.owned_table` and, where the compiler needs them, `rls.compiler_table`.
 
-Schema: `users` (id = the token's `sub`, display name, times, version, `deleted_at`), `user_preferences` (one row per user), and from M13 `documents`, `document_words`, `objects`, `versions`, `idempotency_keys`. It is not in `public`, which Supabase's own API exposes.
+Schema: `users` (id = the token's `sub`, display name, times, version, `deleted_at`), `user_preferences` (one row per user), and from M13 `documents`, `document_words`, `objects`, `versions`, `idempotency_keys`, and from M14 `compilations`, `readings`. It is not in `public`, which Supabase's own API exposes.
 
 ### Limits
 
@@ -266,8 +358,8 @@ Schema: `users` (id = the token's `sub`, display name, times, version, `deleted_
 **PostgreSQL 18 only runs with `SCRIBE_TEST_PG18=1`;** every run without it ends by saying that 18 was not tested. Windows Smart App Control blocks the unsigned executables of 18.6 in the wheel (`WinError 4551`): asked for and blocked,
 those tests end in errors, not skips. A computer that sleeps during the run can make tests fail. `test_api_v1_supabase.py` runs the setup script, the migrations, `rls.gaps`, the attack list and `hosted_check` on the simulation of Supabase's roles, with attempts by `anon`,
 `authenticated` and `service_role`. `SCRIBE_TEST_PG16_BIN` and `SCRIBE_TEST_PG18_BIN` point them at other binaries. The attack list is `tests/rls_attacks.py`: it runs directly and through HTTP with a token,
-on the privileges as migrated and with every privilege opened so that only the policies stand, and once more on databases broken on purpose, where it must fail. `test_api_v1_documents.py` is the document API on one shared
-database, a new user per test. The whole suite took 12 to 14 minutes here.
+on the privileges as migrated and with every privilege opened so that only the policies stand, and once more on databases broken on purpose, where it must fail; its part for `scribe_compiler` runs as that role, on the simulation and through the pooler too. `test_api_v1_documents.py` is the document API on one shared
+database, a new user per test. `test_api_v1_compiler.py` is the worker (parity with `golden.json`, kills, hostile words, made-up answers) and its API; without Node it is skipped, with the reason. The whole suite took 11 to 14 minutes here.
 
 ## Claude parse path (optional)
 

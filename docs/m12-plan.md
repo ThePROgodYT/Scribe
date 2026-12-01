@@ -68,7 +68,7 @@ inspect first; this file is that audit. Nothing below is built unless it says so
 | --- | --- | --- | --- |
 | M12 | Postgres schema, Alembic, RLS, auth, users, preferences | core-architect | RLS attack tests pass on real Postgres |
 | M13 | Documents, versions, objects API; API client; sign-in; dashboard, library, settings connected | core-architect, then demo-builder | Create, edit, reload and find it again in a browser |
-| M14 | Compiler worker, object editing, Semantic Lock, ambiguity, validation, provenance; create workspace connected | core-architect | Every seeded example compiles and checks; unread words kept |
+| M14 | Compiler worker, object editing, Semantic Lock, ambiguity, validation, provenance; create workspace connected | core-architect | Every seeded example compiles and checks; unread words kept (backend: built) |
 | M15 | Oral defence, knowledge graph, exam, exports, voice; pages connected | core-architect (exam), demo-builder | Mode separation tests; a real DOCX and PDF downloaded |
 | M16 | Guided demo (after M15) | demo-builder | Keyboard, screen-reader structure, reduced motion, backend stopped |
 | M17 | Accessibility audit, full run, deployment docs, status table | demo-builder, test-runner | Prompt Part 20 checked item by item |
@@ -90,6 +90,12 @@ The frontend part of M13 is not in this.
 candidate in a signed sitting can open their own documents elsewhere, because a `/v1` sitting has no account. **M15 must** bind a sitting to an account in this database; hide documents, words, objects and versions by a restrictive policy
 while that account sits an exam (so that it holds for every endpoint, old tokens included); decide what a sitting reads of a user's own work, if anything; and keep exam answers in their own tables with the T3/T4 rule in the
 database (`blueprint.md`), never in `documents`.
+
+**M14, backend, is built** (2026-11-30; `backend/compiler`, `compiler.py`, `compiled.py`, `compile_routes.py`, `ai.py`, migration `0003`, `supabase/setup/002`; contract in `backend/README.md`, "Compiler"): the TypeScript engine, unchanged, in a Node process per request; compile,
+edit by command, answers, checks and cascades, Semantic Lock, provenance, speech, and an AI behind one interface (off without a key). Every practice step of every seeded demo script (84, in 27 documents, five subjects) gives the same nodes and verdicts as the engine driven directly; the 12 steps
+in exam modes have no place in `/api/v1`. Tested on PostgreSQL 16.15 and Node 24.15 on Windows only. **PostgreSQL 17 and 18, Supabase, Linux, the real Claude API, and any browser: not tested.** The frontend part (create workspace) is not in this. What the two paragraphs below ask for is
+settled: a login role `scribe_compiler` (no membership), versions made in the same transaction, `validate` after undo, restore and duplicate, an AI's words noticed when typed in again (with the limits in the README), and `ANTHROPIC_API_KEY` read from the environment or `backend/.env` by both
+`/api/v1` and `/v1/parse`. Left for later: physics beyond the incline, readers for four subjects, a polish that is not simulated, a compiler service apart from the API process, jobs with progress, whether a student may compile while sitting an exam (M15).
 
 **M14 must also:** write verdicts, classes, makers, sources and `air` as a role of its own (say `scribe_compiler`) with policies and column grants of its own, because `scribe_app` has none of these and a `SECURITY DEFINER` function is not allowed
 (`rls.gaps` then has to know that role); make a version in the same transaction as it changes objects (duplicate and undo copy versions, not rows); check again after undo, restore and duplicate, which drop all verdicts; and notice when a student re-types an AI's

@@ -13,7 +13,8 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationEr
 from sqlalchemy import exc, text
 
 from ..trust.api import Json, body
-from . import accounts, jwks, migrate, rls
+from . import accounts, ai, jwks, migrate, rls
+from .compiler import Compiler, unavailable
 from .db import Database, UnsafeRole
 from .devauth import DevSignIn
 from .errors import ApiError, not_configured, unauthenticated
@@ -39,12 +40,17 @@ class Api:
     """What the endpoints need, made once per process. Without a database, or with bad settings, it only refuses."""
 
     def __init__(self, settings: Settings | None, problem: str | None = None, pool_size: int = 5,
-                 jwks_fetch: Callable[[str], bytes] = jwks.fetch):
+                 jwks_fetch: Callable[[str], bytes] = jwks.fetch, provider: ai.Provider | None = None, compiler: Compiler | None = None):
+        """provider and compiler: only tests pass their own. No setting can choose another provider than the real one."""
         self.problem = problem or (None if settings and settings.database_url else "database")
-        self.dev = self.verifier = self._db = None
+        self.dev = self.verifier = self._db = self._compiler_db = None
+        self.compiler = compiler or Compiler()
+        self.provider = provider or (ai.Claude(settings.ai_key) if settings and settings.ai_key else None)
         if not settings or self.problem:
             return
         self._db = Database(settings.database_url, pool_size=pool_size)
+        if settings.compiler_url:
+            self._compiler_db = Database(settings.compiler_url, pool_size=max(2, pool_size // 2), role=rls.COMPILER)
         if settings.dev_auth:
             self.dev = DevSignIn(settings.jwt_audience)
             self.verifier = self.dev.verifier
@@ -67,9 +73,21 @@ class Api:
             raise not_configured(self.problem or "database")
         return self._db
 
+    @property
+    def compiler_db(self) -> Database:
+        self.db  # not configured at all comes first
+        if self._compiler_db is None:
+            raise unavailable("not_configured")
+        return self._compiler_db
+
+    def compiler_problem(self) -> str | None:
+        return "not_configured" if self._compiler_db is None else self.compiler.problem()
+
     def close(self) -> None:
-        if self._db is not None:
-            self._db.close()
+        self.compiler.close()
+        for d in (self._db, self._compiler_db):
+            if d is not None:
+                d.close()
 
 
 def get_api(request: Request) -> Api:
