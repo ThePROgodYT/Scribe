@@ -1,0 +1,123 @@
+# ======================================================================================================================
+# NEVER BUILT OR RUN.  NEVER BUILT OR RUN.  NEVER BUILT OR RUN.
+#
+# This file was written by reading the repository, on a machine where it could not be tried. It is an example for a
+# person who knows Docker to read, correct and test. Nothing in it is known to work. Expect to change it.
+# Not verified: that these image names and tags exist; that the wheels of pypandoc_binary, typst, cryptography and
+# psycopg[binary] exist for the chosen CPU; that the Node binary copied below runs on this base; that a read-only root
+# works with Pandoc, Typst and the Node worker; that the Noto package covers Tamil and Devanagari for PDFs.
+# ======================================================================================================================
+#
+# What the container holds: the API (Python 3.12), Node 24 for the compiler worker, Pandoc and Typst (inside the pinned
+# Python packages: pypandoc_binary and typst), the migrations (only so that /api/v1/ready can name the newest revision),
+# and the Supabase CA certificate. It does NOT hold: a .env file, any secret, the tests, the Postgres test binaries
+# (pixeltable-pgserver), the web/ or frontend/ folders. Secrets come from the host's environment at run time.
+#
+# Build (from backend/; first put the CA certificate you downloaded from Supabase at backend/deploy/supabase-ca.crt, and
+# create backend/.dockerignore listing: .env  .env.*  .venv  .scribe  tests  deploy/*.key  __pycache__ ):
+#     docker build -f Dockerfile.example -t scribe-api:test .
+#
+# Run (one copy only: see docs/deployment.md, "Why exactly one process"). Every flag below is a suggestion:
+#     docker run --rm --name scribe-api \
+#       -p 127.0.0.1:8000:8000 \
+#       --read-only \
+#       --tmpfs /tmp:rw,nosuid,nodev,size=512m \
+#       --mount type=volume,src=scribe-v1-data,dst=/app/.scribe \
+#       --memory 2g --memory-swap 2g --cpus 2 --pids-limit 256 \
+#       --cap-drop ALL --security-opt no-new-privileges \
+#       -e SCRIBE_ENV_FILE= \
+#       -e SUPABASE_URL=... \
+#       -e SCRIBE_API_CORS_ORIGINS=https://your-site.example \
+#       -e SCRIBE_SIGNING_KEY=... \
+#       -e SCRIBE_DATABASE_URL=... -e SCRIBE_COMPILER_DATABASE_URL=... -e SCRIBE_ERASER_DATABASE_URL=... -e SCRIBE_EXAM_DATABASE_URL=... \
+#       scribe-api:test
+#   (the two numbers --memory 2g and --cpus 2 are placeholders, NOT measured. See "Memory" below.)
+#   Database addresses must end ...?sslmode=verify-full&sslrootcert=/etc/scribe/supabase-ca.crt (the path inside the container).
+#   Do not pass SCRIBE_MIGRATION_DATABASE_URL here; run migrations from your own computer (docs/deployment.md, step 5.5).
+#   Do not pass SCRIBE_DEV_AUTH (the program refuses it in production anyway).
+#   Do not pass ANTHROPIC_API_KEY until docs/deployment.md, section 11, has been read.
+#
+# Read-only root: the program writes in two places only, as far as the repository shows:
+#   - the temporary directory (Pandoc/Typst working files, deleted before each answer): /tmp, a tmpfs above.
+#   - the older /v1 part's SQLite file and development key: /app/.scribe (a volume above). With SCRIBE_SIGNING_KEY set
+#     the key file is not needed. Whether the volume is needed at all if /v1 is blocked at the front door: not verified;
+#     the older part may create its folder when it starts.
+#   If something else tries to write (Typst or Pandoc caches, Python bytecode), the log will say so: not verified.
+#
+# Memory. NOT measured on Linux, so no number is claimed. What counts toward the limit, from backend/README.md:
+#   - the Python process itself, and the SymPy check workers (each memory-limited, 2 s budget);
+#   - up to 2 compiler workers at once, each a Node process with --max-old-space-size=192 (that caps Node's heap, not
+#     its whole memory; on Windows a job object caps the whole process at 768 MB, and on other systems "there is only the
+#     heap limit", so on Linux one worker could use more than 192 MB);
+#   - up to 4 exports at once (Pandoc 20 s, Typst 30 s), a request body up to 12 MB, images up to 25 megapixels each.
+#   Decide the container limit from a measurement taken with all of these running together. When the limit is hit the kernel
+#   kills a process: tell the host not to hide that (look for "OOM" in its events).
+#
+# One process: do NOT add --workers, do NOT let the host start a second copy (docs/deployment.md, sections 4 and 17).
+# ======================================================================================================================
+
+# Pin both images by digest before use. The placeholder makes the build fail on purpose until it is replaced:
+#     docker pull python:3.12-slim-bookworm   then read its digest, and the same for node:24-bookworm-slim.
+FROM node:24-bookworm-slim@sha256:REPLACE_WITH_DIGEST AS node
+
+FROM python:3.12-slim-bookworm@sha256:REPLACE_WITH_DIGEST AS builder
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
+WORKDIR /build
+COPY requirements.txt .
+# requirements.txt ends with "# Tests only" and the test tools, including pixeltable-pgserver (PostgreSQL binaries, large).
+# The running service needs none of them: drop everything from that line on. Versions stay exactly as pinned in the file.
+# (anthropic stays: the optional Claude path imports it. Whether the service starts without it was not checked.)
+RUN python -m venv /opt/venv \
+ && sed '/^# Tests only/,$d' requirements.txt > runtime-requirements.txt \
+ && /opt/venv/bin/pip install -r runtime-requirements.txt
+# Not done, and worth doing: a hash-locked requirements file (pip install --require-hashes) so that a changed package on
+# the index cannot get in.
+
+FROM python:3.12-slim-bookworm@sha256:REPLACE_WITH_DIGEST AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH=/opt/venv/bin:$PATH \
+    HOME=/tmp \
+    TMPDIR=/tmp \
+    SCRIBE_ENV_FILE=
+
+# Root-only setup: a few system packages, no recommended extras, lists removed. The package versions are the distribution's
+# (not pinned here; pin them for a real build if the host's policy needs it).
+#   ca-certificates : Python's own trust store (the Supabase CA is separate, below)
+#   libstdc++6      : the Node binary below needs it (it is probably already there: not verified)
+#   fonts-noto-core : fonts for Tamil and Hindi in PDFs (backend/README.md says "install fonts-noto"; whether this package
+#                     name covers Tamil and Devanagari was NOT verified; check with a Tamil export before relying on it)
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates libstdc++6 fonts-noto-core \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --system --gid 10001 scribe \
+ && useradd --system --uid 10001 --gid scribe --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin scribe
+
+# Node 24 (24 is the version the compiler was tested with; 22.13 is the oldest with --permission). Only the program, not npm.
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+
+COPY --from=builder /opt/venv /opt/venv
+
+# The code, copied by name (never "COPY . ."), so a stray .env or .scribe folder cannot get in even without a .dockerignore.
+# Owned by root and not writable by the service.
+WORKDIR /app
+COPY app ./app
+COPY compiler ./compiler
+COPY migrations ./migrations
+COPY deploy/supabase-ca.crt /etc/scribe/supabase-ca.crt
+
+# The one writable folder for the older /v1 part (mount a volume here; see the run notes). Empty on purpose.
+RUN mkdir -p /app/.scribe && chown scribe:scribe /app/.scribe && chmod 0700 /app/.scribe \
+ && chmod 0444 /etc/scribe/supabase-ca.crt
+
+USER 10001:10001
+EXPOSE 8000
+
+# Liveness only: /v1/health does not touch the database. Readiness, with its five checks, is /api/v1/ready (call it from outside).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/health', timeout=4)"]
+
+# One process (no --workers). 0.0.0.0 is for inside the container only: publish the port to the host's own network or to
+# 127.0.0.1, never straight to the internet, because the API itself speaks plain HTTP. --no-access-log: the request line
+# holds the query string, and a title search is sent as ?q=<part of a title> (docs/deployment.md, section 12).
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]
