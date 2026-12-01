@@ -145,7 +145,8 @@ describe("dashboard", () => {
   it("says what is not available yet instead of showing examples as the person's", async () => {
     mountApp(<Dashboard />)
     expect((await screen.findAllByText("You have no documents yet")).length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/Not available yet\./).length).toBe(3)
+    expect(screen.getAllByText(/Not available yet\./).length).toBe(2) // changed in M15A: knowledge continuity is real now (the knowledge graph page), so three became two
+    expect(document.querySelector("[data-graph-card]")!.textContent).toMatch(/Off until you turn it on.*Not for students under 18 yet/)
     expect(screen.getByRole("link", { name: /start examination/i }).textContent).toMatch(/not connected yet/i)
   })
 
@@ -164,17 +165,17 @@ describe("the shell", () => {
     mountApp(<AppShell><p>page</p></AppShell>)
     await screen.findByText("page")
     expect(document.body.textContent).not.toMatch(/Sample data/i)
-    const exportButton = screen.getByRole("button", { name: /export \(not available yet\)/i })
+    const exportButton = screen.getByRole("button", { name: /export \(open a document first\)/i }) // changed in M15A: export exists, on a document page, and the shell says so here
     expect(exportButton.getAttribute("aria-disabled")).toBe("true")
-    expect(exportButton.getAttribute("title")).toMatch(/not available yet/i) // changed: "arrives with compiling" is gone, compiling exists and export still does not
+    expect(exportButton.getAttribute("title")).toMatch(/open a document to export it/i)
     fireEvent.click(exportButton)
-    expect((await screen.findAllByText(/export is not available yet/i)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText("Open a document to export it.")).length).toBeGreaterThan(0)
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull() // the document page has its own, real ones
     expect(screen.queryByRole("button", { name: "History" })).toBeNull()
   })
 
   it("keeps the Sample data strip on a page that is still examples", async () => {
-    resetNav("/app/knowledge")
+    resetNav("/app/exam") // changed in M15A: the knowledge graph is real now; only the examination page is still an example
     mountApp(<AppShell><p>page</p></AppShell>)
     await screen.findByText("page")
     expect(screen.getAllByText(/Sample data/i).length).toBeGreaterThan(0)

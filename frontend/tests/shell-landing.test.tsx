@@ -23,8 +23,8 @@ Element.prototype.scrollIntoView ??= () => {}
 beforeEach(() => resetNav("/app"))
 
 describe("the shell shows only what is true", () => {
-  const stillExamples = ["/app/knowledge", "/app/oral-defence", "/app/exam"]
-  const real = ["/app", "/app/create", "/app/documents", "/app/settings", "/app/templates", "/app/document/abc", ...subjects.map((s) => `/app/subjects/${s.id}`)]
+  const stillExamples = ["/app/exam"] // changed in M15A: the knowledge graph and oral defence are connected now
+  const real = ["/app", "/app/create", "/app/documents", "/app/settings", "/app/templates", "/app/knowledge", "/app/oral-defence", "/app/document/abc", ...subjects.map((s) => `/app/subjects/${s.id}`)]
 
   it("keeps the sample strip on exactly the pages that are still examples", () => {
     for (const p of stillExamples) expect(isConnectedPath(p), p).toBe(false)
@@ -36,24 +36,24 @@ describe("the shell shows only what is true", () => {
     await screen.findByText("page")
     expect(document.body.textContent).toMatch(/Sample data\. This page is an example: what it shows is not yours/)
   })
-  it.each(["/app/subjects/physics", "/app/templates", "/app/subjects/chemistry"])("shows no strip on %s", async (path) => {
+  it.each(["/app/subjects/physics", "/app/templates", "/app/subjects/chemistry", "/app/knowledge", "/app/oral-defence"])("shows no strip on %s", async (path) => { // M15A: the knowledge graph and oral defence are in this list now, where they were in the one above
     resetNav(path)
     mountApp(<AppShell><p>page</p></AppShell>)
     await screen.findByText("page")
     expect(document.body.textContent).not.toMatch(/Sample data/)
   })
 
-  it.each([...stillExamples, "/app/subjects/music", "/app/documents"])("has no fake undo, redo, history, export preview or notifications on %s, and says why Share and Export are off", async (path) => {
+  it.each([...stillExamples, "/app/knowledge", "/app/oral-defence", "/app/subjects/music", "/app/documents"])("has no fake undo, redo, history, export preview or notifications on %s, says why Share is off, and says to open a document for Export", async (path) => {
     resetNav(path)
     mountApp(<AppShell><p>page</p></AppShell>)
     await screen.findByText("page")
     for (const name of ["Undo", "Redo", "History", "Notifications"]) expect(screen.queryByRole("button", { name })).toBeNull()
     const share = screen.getByRole("button", { name: /Share \(not available yet\)/ })
-    const exportButton = screen.getByRole("button", { name: /Export \(not available yet\)/ })
+    const exportButton = screen.getByRole("button", { name: /Export \(open a document first\)/ }) // changed in M15A: Export exists, for the open document
     for (const b of [share, exportButton]) expect(b.getAttribute("aria-disabled")).toBe("true")
-    expect(exportButton.getAttribute("title")).not.toMatch(/compiling/i)
+    expect(exportButton.getAttribute("title")).toBe("Open a document to export it")
     fireEvent.click(exportButton)
-    expect((await screen.findAllByText(/Export is not available yet: SCRIBE cannot download documents yet/)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText("Open a document to export it.")).length).toBeGreaterThan(0)
     expect(screen.queryByRole("dialog")).toBeNull()
     expect(document.body.textContent).not.toMatch(/Version history|Restore version|Prepare PDF|Preview ready|Projectile Motion/)
   })
@@ -93,9 +93,9 @@ describe("the old mocks are gone", () => {
     for (const f of files) expect(readFileSync(f, "utf8"), f).not.toMatch(/mock-data|mock-services|voice-input-simulator|academic-panels/)
     for (const gone of ["lib/mock-data", "lib/mock-services", "components/scribe/voice-input-simulator.tsx", "components/scribe/academic-panels.tsx"]) expect(() => statSync(resolve(process.cwd(), gone)), gone).toThrow()
   })
-  it("the samples that remain are in one file, and the only pages that use it are the three examples", () => {
+  it("the samples that remain are in one file, and the only page that uses it is the examination example", () => {
     const users = files.filter((f) => /lib[\\/]sample-data/.test(readFileSync(f, "utf8")))
-    expect(users.map((f) => f.replace(/\\/g, "/").split("/").at(-1)).sort()).toEqual(["exam-workspace.tsx", "knowledge-graph.tsx", "oral-defence.tsx"])
+    expect(users.map((f) => f.replace(/\\/g, "/").split("/").at(-1)).sort()).toEqual(["exam-workspace.tsx"])
   })
   it("the demo video is not linked: there is none in public/", () => {
     expect(readdirSync(resolve(process.cwd(), "public")).filter((f) => /\.(mp4|webm|mov)$/i.test(f))).toEqual([])
@@ -135,14 +135,18 @@ describe("the landing page", () => {
     expect(document.body.textContent).toContain(EXAMPLES.mathematics!.recorded)
   })
 
-  it("says for each feature whether it works today, and marks oral defence and the knowledge graph as examples only", () => {
+  it("says for each feature whether it works today, and marks oral defence as experimental (no card says Example only any more)", () => {
     view()
     const cards = Array.from(document.querySelectorAll("article"))
     expect(cards.length).toBe(8)
     for (const c of cards) expect(c.querySelector("[data-status]"), c.textContent ?? "").toBeTruthy()
     const status = (title: string) => cards.find((c) => c.querySelector("h3")!.textContent === title)!.querySelector("[data-status]")!.textContent
-    expect(status("Oral defence")).toBe("Example only")
-    expect(status("Knowledge graph")).toBe("Example only")
+    expect(status("Oral defence")).toBe("Experimental")
+    expect(status("Knowledge graph")).toBe("Works today")
+    expect(document.body.textContent).not.toMatch(/Example only|An example page/)
+    const text = (title: string) => cards.find((c) => c.querySelector("h3")!.textContent === title)!.textContent!
+    expect(text("Oral defence")).toMatch(/no score and no pass or fail/)
+    expect(text("Knowledge graph")).toMatch(/Off until you say yes.*never how well you know it.*not for students under 18 yet/)
     expect(status("Compiler")).toBe("Works today")
     expect(status("Languages")).toBe("Works today")
   })

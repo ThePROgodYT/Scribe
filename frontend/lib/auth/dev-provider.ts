@@ -60,6 +60,7 @@ export function createDevProvider(
           if (e.kind === "network" || e.kind === "timeout") throw new SignInError("network")
           if (e.kind === "not_found" || e.kind === "forbidden") throw new SignInError("rejected")
           if (e.kind === "aborted") throw e
+          if (e.kind === "rate_limited") throw new SignInError("rate_limited", e.retryAfter)
           throw new SignInError("unavailable")
         }
         throw e

@@ -1,3 +1,4 @@
+import { waitWords } from "@/lib/api/errors"
 /** One interface for signing in, with two implementations: development sign-in and Supabase email sign-in. */
 export type AuthSession = {
   userId: string
@@ -8,12 +9,12 @@ export type AuthSession = {
 
 export type Credentials = { email: string; password?: string }
 
-export type SignInFailure = "invalid" | "email" | "network" | "unavailable" | "rejected"
+export type SignInFailure = "invalid" | "email" | "network" | "unavailable" | "rejected" | "rate_limited"
 
 /** Never carries a token, a password or a server message. */
 export class SignInError extends Error {
   readonly kind: SignInFailure
-  constructor(kind: SignInFailure) {
+  constructor(kind: SignInFailure, retryAfter?: number) {
     super(
       {
         invalid: "That email and password were not accepted.",
@@ -21,6 +22,7 @@ export class SignInError extends Error {
         network: "The sign-in service could not be reached. Check your connection and try again.",
         unavailable: "Sign-in is not available right now. Try again shortly.",
         rejected: "Sign-in was refused.",
+        rate_limited: `Too many sign-in attempts in a short time. Wait ${waitWords(retryAfter)}, then try again. What you typed is kept.`,
       }[kind],
     )
     this.name = "SignInError"

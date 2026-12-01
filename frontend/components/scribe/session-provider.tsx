@@ -9,8 +9,8 @@ import { clearAllDrafts } from "@/lib/draft-store"
 import type { AuthProvider, AuthSession, Credentials } from "@/lib/auth/types"
 
 export type SessionStatus = "loading" | "signed-out" | "signed-in"
-/** Why there is no session: never signed in here, signed out on purpose, or the session ran out. */
-export type SignedOutReason = "none" | "signed-out" | "expired"
+/** Why there is no session: never signed in here, signed out on purpose, the session ran out, or the account was closed. */
+export type SignedOutReason = "none" | "signed-out" | "expired" | "closed"
 
 type SessionValue = {
   status: SessionStatus
@@ -19,7 +19,8 @@ type SessionValue = {
   providers: AuthProvider[]
   api: ApiClient
   signIn: (providerId: AuthProvider["id"], credentials: Credentials, signal?: AbortSignal) => Promise<AuthSession>
-  signOut: () => Promise<void>
+  /** `closed` is for the one sign-out that follows closing the account: it sends the person to the closed page, not to sign in. */
+  signOut: (options?: { closed?: boolean }) => Promise<void>
   /** Settings that were given but are not safe or valid, in plain words. */
   configProblems: string[]
 }
@@ -132,12 +133,12 @@ export function SessionProvider({ children, config = appConfig, providers: injec
     [providers],
   )
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (options?: { closed?: boolean }) => {
     const provider = active.current
     generation.current++
     active.current = null
     clearAllDrafts() // an explicit sign-out leaves nothing of the user's behind in this tab
-    setReason("signed-out")
+    setReason(options?.closed === true ? "closed" : "signed-out")
     setSession(null)
     setStatus("signed-out")
     await provider?.signOut()

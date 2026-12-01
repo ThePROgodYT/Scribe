@@ -3,13 +3,16 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowDown, ArrowUp, Clock3, Loader2, Pencil, Plus, Redo2, ScanSearch, Star, Trash2, Undo2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Clock3, Download, Loader2, Pencil, Plus, Redo2, ScanSearch, Star, Trash2, Undo2 } from "lucide-react"
 import { ConfirmDialog } from "@/components/scribe/confirm-dialog"
 import { LeaveGuard } from "@/components/scribe/leave-guard"
 import { AiReadingBox, ChangesPanel } from "@/components/scribe/changes-panel"
 import { CompileSection } from "@/components/scribe/compile-section"
 import { CommandBox, ProvenanceView, SpeechView } from "@/components/scribe/object-tools"
 import { PageNav } from "@/components/scribe/page-nav"
+import { ExportForm } from "@/components/scribe/export-panel"
+import { KeepEvidence } from "@/components/scribe/keep-evidence"
+import { useRegisterExportTarget } from "@/components/scribe/export-target"
 import { QuestionsPanel } from "@/components/scribe/questions-panel"
 import { ObjectChecks, VerdictBadge } from "@/components/scribe/verdict"
 import { ObjectBody } from "@/components/scribe/object-view"
@@ -75,6 +78,9 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
   const [dirtyForms, setDirtyForms] = useState<Record<string, boolean>>({})
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [versionsOpen, setVersionsOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const exportHeading = useRef<HTMLHeadingElement>(null)
+  useRegisterExportTarget(id, doc.title, () => { setExportOpen(true); window.setTimeout(() => { exportHeading.current?.scrollIntoView?.({ block: "start" }); exportHeading.current?.focus() }, 0) })
   const heading = useRef<HTMLHeadingElement>(null)
   const objectsHeading = useRef<HTMLHeadingElement>(null)
   const focusPlan = useRef<(() => void) | null>(null)
@@ -233,6 +239,7 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
             <select value={doc.status} disabled={inBin} aria-describedby={idStatus} onChange={(e) => void change("Change the status", { status: e.target.value })} className={`${FIELD} scribe-select min-h-11 w-auto`}>{STATUSES.map((s) => <option key={s} value={s}>{statusName(s)}</option>)}</select></label>
           <label className="text-xs text-muted-foreground"><span className="sr-only">Language of the document</span>
             <select value={doc.language} disabled={inBin} onChange={(e) => void change("Change the language", { language: e.target.value })} className={`${FIELD} scribe-select min-h-11 w-auto`}>{DOC_LANGUAGES.map((l) => <option key={l} value={l}>{languageOption(l, doc.subject)}</option>)}</select></label>
+          <button type="button" aria-expanded={exportOpen} aria-controls="export-region" onClick={() => setExportOpen((o) => !o)} className={BTN}><Download className="size-3.5" />Export</button>
           {!inBin && <button type="button" onClick={() => void toBin()} className={BTN}><Trash2 className="size-3.5" />Move to the bin</button>}
         </div>
         <p id={idStatus} className="mt-1 text-[11px] text-muted-foreground">The status is your own label. It says nothing about whether anything was checked.</p>
@@ -241,6 +248,8 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{ctl.message}</div>
       {ctl.message && <p aria-hidden="true" className="mt-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">{ctl.message.replace(/​/g, "")}</p>}
       {busy && <p className="mt-2 text-[11px] text-muted-foreground">Saving…</p>}
+
+      <div id="export-region" className="mt-3">{exportOpen && <ExportForm id={id} title={doc.title} version={doc.version} inBin={inBin} onStale={() => void ctl.refresh()} headingRef={exportHeading} />}</div>
 
       {inBin && (
         <section aria-label="This document is in the bin" className="mt-4 rounded-xl border border-[#e5d79c] bg-[#faf6e8] p-4 text-sm dark:bg-[#393526]">
@@ -346,6 +355,11 @@ function Loaded({ ctl, doc, id, userId }: { ctl: Ctl; doc: DocumentFull; id: str
                 <div className="mt-3 flex flex-col gap-3 border-t border-border/70 pt-3">
                   <ProvenanceView doc={doc} object={o} objects={objects} />
                   <SpeechView doc={doc} object={o} />
+                  <KeepEvidence
+                    source={{ documentId: id, objectId: o.id }} scope={o.id} subject={doc.subject} defaultLabel={o.title || ""}
+                    buttonLabel="Keep as evidence…" buttonName={`Keep ${objectLabel(o)} as evidence in your knowledge graph`} confirmLabel="Keep this object"
+                    intro={`This keeps this object’s words, with its verdict (${verdict.word}) and the time, under a concept in your knowledge graph. It is kept only because you press the button. A concept counts as demonstrated only when an object that is Verified is kept, together with something from another document or session: it is not a mark of how well you know the concept.`}
+                    onDone={ctl.announce} />
                   {!inBin && <CommandBox doc={doc} object={o} disabled={busy || compiler.working !== null} canUndo={doc.history.can_undo} onUndo={() => void undo(false)} onSend={(text, confirm) => compiler.edit(o.id, text, confirm)} />}
                   <AiReadingBox doc={doc} object={o} status={compiler.status} busy={busy || compiler.working !== null || inBin} held={heldAi} onAsk={compiler.askAi} />
                 </div>

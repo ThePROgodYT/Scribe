@@ -4,6 +4,10 @@ import {
   type Compilation, type CompilerStatus, type DecisionKind, type Done, type ObjectProvenance, type Speech, type SpeechLevel, type Transformation,
 } from "./compiler"
 import {
+  readClosed, readConsent, readConsentChanged, readDefenceList, readDefenceSession, readDefenceStatus, readDeletedAll, readGraph, readMade,
+  type Closed, type Consent, type Deleted, type DefenceListItem, type DefenceSession, type DefenceStatus, type Graph, type Deleted as DeletedCounts,
+} from "./practice"
+import {
   listQueryString, readDocument, readPage, readSummary, readVersionFull, readVersionPage,
   type DocumentChanges, type DocumentFull, type DocumentPage, type DocumentSummary, type ListQuery, type NewDocument, type NewObject, type ObjectChanges,
   type VersionFull, type VersionPage,
@@ -14,6 +18,10 @@ export const DEFAULT_TIMEOUT_MS = 15_000
 /** The engine may take up to 10 s, and waiting for a turn up to 5 s: the page waits a little longer than that. */
 export const COMPILE_TIMEOUT_MS = 30_000
 export const AI_TIMEOUT_MS = 60_000
+/** The server makes a file in 50 seconds at the most (Pandoc 20, Typst 30, text formats 10), so the page waits a little longer than that. */
+export const EXPORT_TIMEOUT_MS = 65_000
+/** A part of one's data is packed from many documents and may be large. */
+export const DATA_TIMEOUT_MS = 180_000
 
 export type ApiClientOptions = {
   baseUrl?: string
@@ -35,7 +43,13 @@ export type RequestOptions = {
   headers?: Record<string, string>
   /** One per thing the user wants made; the same on a retry of it (see lib/api/intent.ts). 1 to 128 printable ASCII characters. */
   idempotencyKey?: string
+  /** The answer is a file: its bytes and the few headers the browser may read, instead of JSON. Errors are still read as problem+json. */
+  file?: boolean
 }
+
+/** A file from the API. Held in memory only, until the page saves it; never in a URL, storage or a cookie. */
+export type FileAnswer = { bytes: Uint8Array; contentType: string; disposition: string | null; sha256: string | null; typedEquations: number | null }
+export type ExportFormat = "docx" | "pdf" | "latex" | "html" | "markdown"
 
 const KEY_PATTERN = /^[ -~]{1,128}$/
 const RESERVED = new Set(["authorization", "content-type", "idempotency-key", "accept"])
@@ -134,6 +148,18 @@ export function createApiClient(options: ApiClientOptions) {
       } catch {
         throw stopped() ?? new ApiError("network", null)
       }
+      if (o.file && response.ok) {
+        try {
+          const typed = Number(response.headers.get("X-Scribe-Typed-Equations"))
+          const answer: FileAnswer = {
+            bytes: new Uint8Array(await response.arrayBuffer()), contentType: response.headers.get("Content-Type") ?? "", disposition: response.headers.get("Content-Disposition"),
+            sha256: response.headers.get("X-Content-SHA256"), typedEquations: response.headers.get("X-Scribe-Typed-Equations") !== null && Number.isInteger(typed) && typed >= 0 ? typed : null,
+          }
+          return answer as T
+        } catch {
+          throw stopped() ?? new ApiError("network", null)
+        }
+      }
       let parsed: unknown = null
       let readable = true
       try {
@@ -145,7 +171,7 @@ export function createApiClient(options: ApiClientOptions) {
         readable = false
       }
       if (!response.ok) {
-        const error = errorFromResponse(response.status, parsed)
+        const error = errorFromResponse(response.status, parsed, response.headers)
         if (error.kind === "unauthenticated") options.onUnauthenticated?.(error, usedToken)
         throw error
       }
@@ -229,10 +255,75 @@ export function createApiClient(options: ApiClientOptions) {
       readDone(await request("POST", `${doc(id)}/objects/${enc(objectId)}/ai`, { body: based(base, { send_to_ai: true }), idempotencyKey: key, signal, timeoutMs: AI_TIMEOUT_MS })),
   }
 
+  const enc2 = encodeURIComponent
+  const K = "/api/v1/me/knowledge"
+  const km = (id: string) => `${K}/nodes/${enc2(id)}`
+  /** One document as a file (M15A). The file is made while the request waits and is stored nowhere. */
+  const exports = {
+    document: (id: string, base: number, format: ExportFormat, appendix: boolean, { signal }: Call = {}): Promise<FileAnswer> =>
+      request<FileAnswer>("POST", `${doc(id)}/export`, { body: based(base, { format, appendix }), signal, timeoutMs: EXPORT_TIMEOUT_MS, file: true }),
+  }
+  /** Oral defence (M15A): practice only, experimental. Every call that makes something takes a key, and is repeated with the same one only while its answer is unknown. */
+  const defence = {
+    status: async (signal?: AbortSignal): Promise<DefenceStatus> => readDefenceStatus(await request("GET", "/api/v1/defence", { signal })),
+    start: async (id: string, base: number, key: string, { signal }: Call = {}): Promise<DefenceSession> =>
+      readDefenceSession(await request("POST", `${doc(id)}/defence`, { body: based(base), idempotencyKey: key, signal, timeoutMs: COMPILE_TIMEOUT_MS })),
+    list: async (id: string, signal?: AbortSignal): Promise<DefenceListItem[]> => readDefenceList(await request("GET", `${doc(id)}/defence`, { signal })),
+    get: async (sid: string, signal?: AbortSignal): Promise<DefenceSession> => readDefenceSession(await request("GET", `/api/v1/defence/${enc2(sid)}`, { signal })),
+    answer: async (sid: string, question: string, text: string, language: string, key: string, { signal }: Call = {}): Promise<DefenceSession> =>
+      readDefenceSession(await request("POST", `/api/v1/defence/${enc2(sid)}/answers`, { body: { question, text, language }, idempotencyKey: key, signal, timeoutMs: COMPILE_TIMEOUT_MS })),
+    remove: async (sid: string, { signal }: Call = {}): Promise<{ deleted: string }> => {
+      const r = await request<{ deleted?: unknown }>("DELETE", `/api/v1/defence/${enc2(sid)}`, { signal })
+      if (typeof r?.deleted !== "string") throw new ApiError("protocol", null)
+      return { deleted: r.deleted }
+    },
+  }
+  type NewEvidence = { document_id: string; node_id?: string; label?: string; subject?: string; object_id?: string; session_id?: string; answer_id?: string }
+  type NewEdge = { from_node: string; to_node: string; kind: "related" | "prerequisite" | "same_as"; note?: string; document_id?: string; object_id?: string }
+  /** The knowledge graph (M15A). Off until a yes to the notice. `knowledge_graph_visible` of the preferences is not consent and is not used here. */
+  const knowledge = {
+    consent: async (signal?: AbortSignal): Promise<Consent> => readConsent(await request("GET", `${K}/consent`, { signal })),
+    /** Yes: only with the version of the notice that was shown. A 409 stale_notice carries the new notice and decides nothing. */
+    turnOn: async (noticeVersion: string, { signal }: Call = {}): Promise<Consent> =>
+      readConsentChanged(await request("POST", `${K}/consent`, { body: { granted: true, notice_version: noticeVersion }, signal })).consent,
+    /** No: takes effect at once. `remove` says whether what is there is deleted; the person is asked each time. */
+    turnOff: async (remove: boolean, { signal }: Call = {}): Promise<{ consent: Consent; deleted: Deleted | null }> =>
+      readConsentChanged(await request("POST", `${K}/consent`, { body: { granted: false, delete: remove }, signal })),
+    get: async (signal?: AbortSignal): Promise<Graph> => readGraph(await request("GET", K, { signal })),
+    addNode: async (body: { label: string; subject?: string; note?: string }, key: string, { signal }: Call = {}) => readMade(await request("POST", `${K}/nodes`, { body, idempotencyKey: key, signal })),
+    patchNode: async (id: string, base: number, changes: { label?: string; subject?: string | null; note?: string }, { signal }: Call = {}): Promise<Graph> =>
+      readGraph(await request("PATCH", km(id), { body: based(base, changes), signal })),
+    removeNode: async (id: string, base: number, { signal }: Call = {}): Promise<void> => {
+      await request("DELETE", `${km(id)}?base_version=${base}`, { signal })
+    },
+    merge: async (id: string, base: number, other: string, otherVersion: number, { signal }: Call = {}): Promise<Graph> =>
+      readGraph(await request("POST", `${km(id)}/merge`, { body: based(base, { other, other_version: otherVersion }), signal })),
+    addEdge: async (body: NewEdge, key: string, { signal }: Call = {}) => readMade(await request("POST", `${K}/edges`, { body, idempotencyKey: key, signal })),
+    removeEdge: async (id: string, { signal }: Call = {}): Promise<void> => { await request("DELETE", `${K}/edges/${enc2(id)}`, { signal }) },
+    keep: async (body: NewEvidence, key: string, { signal }: Call = {}) => readMade(await request("POST", `${K}/evidence`, { body, idempotencyKey: key, signal })),
+    removeEvidence: async (id: string, { signal }: Call = {}): Promise<void> => { await request("DELETE", `${K}/evidence/${enc2(id)}`, { signal }) },
+    /** The graph with whole words, as a file. */
+    export: (signal?: AbortSignal): Promise<FileAnswer> => request<FileAnswer>("GET", `${K}/export`, { signal, file: true }),
+    deleteAll: async ({ signal }: Call = {}): Promise<DeletedCounts> => readDeletedAll(await request("DELETE", K, { signal })),
+  }
+  /** Leaving (M15A): all of one's data, in parts, and closing the account. */
+  const account = {
+    /** One ZIP part. `after` is the `next` of the part before (from its about.json). */
+    data: (after?: string, signal?: AbortSignal): Promise<FileAnswer> =>
+      request<FileAnswer>("GET", `/api/v1/me/data${after ? `?after=${enc2(after)}` : ""}`, { signal, timeoutMs: DATA_TIMEOUT_MS, file: true }),
+    /** Immediate and final. `dataExported` is true only after the person said they have their data or do not want it. */
+    close: async (base: number, dataExported: boolean, { signal }: Call = {}): Promise<Closed> =>
+      readClosed(await request("POST", "/api/v1/me/close", { body: based(base, { confirm: "erase my account", data_exported: dataExported }), signal })),
+  }
+
   return {
     request,
     documents,
     compiler,
+    exports,
+    defence,
+    knowledge,
+    account,
     getMe: (signal?: AbortSignal) => request<Me>("GET", "/api/v1/me", { signal }),
     patchMe: (baseVersion: number, changes: { display_name: string }, signal?: AbortSignal) =>
       request<Me>("PATCH", "/api/v1/me", { body: { base_version: baseVersion, ...changes }, signal }),

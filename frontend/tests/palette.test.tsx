@@ -51,7 +51,9 @@ describe("the command palette is a combobox with real things in it", () => {
     await open()
     const names = optionNames().join(" | ")
     for (const real of ["Home", "New document", "Documents", "Templates", "Settings", "Sign out", "Mathematics", "Languages and humanities"]) expect(names).toContain(real)
-    for (const example of ["Knowledge graph (example)", "Oral defence (example)", "Examination (example)"]) expect(names).toContain(example)
+    // changed in M15A: the knowledge graph and oral defence are real pages now (oral defence says it is experimental); only the examination is still an example
+    for (const label of ["Knowledge graph", "Oral defence (experimental)", "Examination (example)"]) expect(names).toContain(label)
+    expect(names).not.toMatch(/Knowledge graph \(example\)|Oral defence \(example\)/)
     expect(optionNames().length).toBe(8 + 9 + 1)
     expect(document.body.textContent).not.toMatch(/Toggle|Undo|Export|Notifications|Share|dark mode/i)
   })

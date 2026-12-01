@@ -134,12 +134,21 @@ export function Dashboard() {
           </div>
         </section>
 
+        <div className="flex flex-col gap-6">
+        <section aria-labelledby="graph-title" className="flex flex-col gap-3">
+          <div><MiniLabel>Practice</MiniLabel><h3 id="graph-title" className="mt-1.5 text-[17px] font-semibold tracking-[-.02em]">Knowledge graph</h3></div>
+          <div data-graph-card className="rounded-[14px] border border-border bg-card p-4">
+            <p className="text-xs leading-5 text-muted-foreground">Off until you turn it on. It holds only the concepts you add and the evidence you choose to keep, and it never says how well you know something. Not for students under 18 yet.</p>
+            <Link href="/app/knowledge" className="mt-2 inline-flex min-h-11 items-center text-xs font-medium text-[#4e61d4] hover:underline dark:text-[#aeb8ff]">Open the knowledge graph</Link>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">Oral defence (experimental) lets you practise explaining a document: <Link href="/app/oral-defence" className="inline-flex min-h-11 items-center font-medium text-[#4e61d4] hover:underline dark:text-[#aeb8ff]">open it</Link>.</p>
+          </div>
+        </section>
         <section aria-labelledby="not-yet-title" className="flex flex-col gap-3">
           <div><MiniLabel>Coming later</MiniLabel><h3 id="not-yet-title" className="mt-1.5 text-[17px] font-semibold tracking-[-.02em]">Not connected to your account</h3></div>
-          <NotAvailable title="Knowledge continuity">Concepts and connections between your documents will appear here once the knowledge graph is connected.</NotAvailable>
           <NotAvailable title="Learning insights">Suggestions from your own work will appear here. None are made yet.</NotAvailable>
           <NotAvailable title="Recent activity">A record of what you did will appear here. For now, the history of each document is on its page.</NotAvailable>
         </section>
+        </div>
       </div>
 
       <section className="mt-10 border-t border-border pt-7" aria-labelledby="by-subject-title">

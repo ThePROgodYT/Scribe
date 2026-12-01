@@ -5,6 +5,7 @@
  */
 import http from "node:http"
 import { createStub } from "./documents-stub.ts"
+import { attachPractice } from "./practice-stub.ts"
 
 const port = Number(process.argv[2])
 const origin = process.argv[3]
@@ -13,6 +14,8 @@ const delay = Number((process.argv.find((a) => a.startsWith("--delay=")) ?? "--d
 if (!Number.isInteger(port) || port < 3300 || port > 3399 || !origin) { console.error("usage: stub-server.mjs <port 3300-3399> <origin>"); process.exit(2) }
 
 const stub = createStub()
+const practice = attachPractice(stub)
+if (process.argv.includes("--no-pandoc")) practice.exportOff.docx = practice.exportOff.pdf = "no_pandoc"
 stub.hooks.delay = delay
 stub.compiler.ai = ai ? { available: true, reason: null } : { available: false, reason: "no_api_key" }
 stub.compiler.aiReadings = [{ number: 1, label: "a over b", latex: "\\frac{a}{b}", speech: "a over b" }, { number: 2, label: "a times 1 over b", latex: "a \\cdot \\frac{1}{b}", speech: "a times one over b" }]
@@ -53,14 +56,23 @@ stub.compiler.commands.push(
 )
 stub.compiler.polish = () => [{ id: "w-1", key: "s", what: "wording", class: "T2", status: "applied", before: "very big", after: "big", reasons: ["a closed rule that keeps the meaning"], by: "Simulated polish (fixed rules, no AI model)" }]
 
-const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "Authorization, Content-Type, Idempotency-Key, Accept", "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS", "Vary": "Origin" }
+const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "Authorization, Content-Type, Idempotency-Key, Accept", "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS", "Access-Control-Expose-Headers": "Content-Disposition, Retry-After, X-Content-SHA256", "Vary": "Origin" }
 http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204, cors); res.end(); return }
+  // Not part of the API: lets the browser pass ask the stub to refuse the next matching call with 429 (the stub does not count calls, see practice-stub.ts B7).
+  if (req.method === "POST" && req.url === "/__stub/limit") {
+    let raw = ""
+    for await (const chunk of req) raw += chunk
+    const { match, kind, seconds } = JSON.parse(raw)
+    practice.limitNext(new RegExp(match), kind, seconds)
+    res.writeHead(204); res.end(); return
+  }
   let body = ""
   for await (const chunk of req) body += chunk
   const headers = {}
   for (const [k, v] of Object.entries(req.headers)) headers[k.toLowerCase()] = String(v)
   const r = await stub.handle({ method: req.method, url: req.url, headers, body: body || null })
-  res.writeHead(r.status, { ...cors, "Content-Type": r.status >= 400 ? "application/problem+json" : "application/json" })
+  if (r.file) { res.writeHead(r.status, { ...cors, "Content-Type": r.file.type, ...r.headers }); res.end(typeof r.file.data === "string" ? r.file.data : Buffer.from(r.file.data)); return }
+  res.writeHead(r.status, { ...cors, "Content-Type": r.status >= 400 ? "application/problem+json" : "application/json", ...r.headers })
   res.end(JSON.stringify(r.body))
 }).listen(port, "127.0.0.1", () => console.log(`stub api on ${port}`))

@@ -1,40 +1,222 @@
 "use client"
 
-import { useState } from "react"
-import { AudioLines, Check, ChevronLeft, ChevronRight, CircleHelp, Lightbulb, MessageSquareText, RotateCcw, Sparkles, X } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Dictation } from "@/components/scribe/dictation"
-import { MiniLabel, SubjectMark } from "@/components/scribe/primitives"
-import { oralQuestions, sampleDocuments as documents } from "@/lib/sample-data"
+import { useCallback, useEffect, useId, useRef, useState } from "react"
+import Link from "next/link"
+import { AudioLines, Loader2, Trash2 } from "lucide-react"
+import { ConfirmDialog } from "@/components/scribe/confirm-dialog"
+import { SessionView } from "@/components/scribe/defence-session"
+import { MiniLabel } from "@/components/scribe/primitives"
+import { Problem } from "@/components/scribe/problem"
+import { useSession } from "@/components/scribe/session-provider"
+import type { DocumentSummary } from "@/lib/api/documents"
+import { ApiError } from "@/lib/api/errors"
+import { intentFor, outcomeUnknown, settleIntent } from "@/lib/api/intent"
+import type { DefenceListItem, DefenceSession, DefenceStatus } from "@/lib/api/practice"
+import { subjectName } from "@/lib/documents/labels"
+import { defenceWhy, engineReason, isAborted } from "@/lib/documents/messages"
+import { timeWords } from "@/lib/documents/objects"
 
-const responseFor = (answer: string) => {
-  const normalized = answer.toLowerCase()
-  if (!answer.trim()) return { title: "Your turn to explain", detail: "Answer in your own words. A short response is enough to continue.", tone: "neutral" }
-  if (normalized.includes("mass") && (normalized.includes("force") || normalized.includes("acceleration"))) return { title: "You connected the key quantities", detail: "Your response links force, mass and acceleration. Try making the constant-mass assumption explicit in your next sentence.", tone: "good" }
-  if (normalized.includes("force") || normalized.includes("mass") || normalized.includes("gravity")) return { title: "A relevant idea is present", detail: "You named a related concept. Go one step further: explain how it supports your conclusion.", tone: "review" }
-  return { title: "Keep building your explanation", detail: "This sample feedback is based on a few predefined keywords. Consider naming the quantities and describing their relationship.", tone: "review" }
+const BTN = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-border px-3 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
+const PRIMARY = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-[#4458d6] px-4 text-xs text-white hover:bg-[#384bbf] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
+const FIELD = "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-1"
+
+type Load<T> = { phase: "loading" } | { phase: "ready"; value: T } | { phase: "error"; error: ApiError | null }
+
+/**
+ * Oral defence (M15A): practice only, experimental, and rule-based. The service asks questions about what SCRIBE read in one of the person's own compiled
+ * documents, and compares an answer with the points of a rule. There is no score, no percentage and no pass or fail on this page, because there is none
+ * in the contract. Nothing is kept in the knowledge graph unless the person chooses to keep one answer.
+ */
+export function OralDefence() {
+  const { api, session: auth } = useSession()
+  const uid = useId()
+  const [status, setStatus] = useState<Load<DefenceStatus>>({ phase: "loading" })
+  const [docs, setDocs] = useState<Load<DocumentSummary[]>>({ phase: "loading" })
+  const [docId, setDocId] = useState("")
+  const [sessions, setSessions] = useState<Load<DefenceListItem[]>>({ phase: "ready", value: [] })
+  const [active, setActive] = useState<DefenceSession | null>(null)
+  const [starting, setStarting] = useState(false)
+  const [startError, setStartError] = useState<ApiError | null>(null)
+  const [opening, setOpening] = useState<string | null>(null)
+  const [openError, setOpenError] = useState<ApiError | null>(null)
+  const [deleting, setDeleting] = useState<DefenceListItem | null>(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState<ApiError | null>(null)
+  const [message, setMessage] = useState("")
+  const [attempt, setAttempt] = useState(0)
+  const listHeading = useRef<HTMLHeadingElement>(null)
+  const sessionsFor = useRef(0)
+
+  useEffect(() => {
+    const c = new AbortController()
+    setStatus({ phase: "loading" })
+    setDocs({ phase: "loading" })
+    api.defence.status(c.signal).then((value) => setStatus({ phase: "ready", value }), (e: unknown) => { if (!isAborted(e)) setStatus({ phase: "error", error: e instanceof ApiError ? e : null }) })
+    api.documents.list({ limit: 100, sort: "updated" }, c.signal).then((page) => setDocs({ phase: "ready", value: page.items }), (e: unknown) => { if (!isAborted(e)) setDocs({ phase: "error", error: e instanceof ApiError ? e : null }) })
+    return () => c.abort()
+  }, [api, attempt])
+
+  const refreshSessions = useCallback(async (id: string) => {
+    const mine = ++sessionsFor.current
+    if (!id) { setSessions({ phase: "ready", value: [] }); return }
+    setSessions({ phase: "loading" })
+    try {
+      const value = await api.defence.list(id)
+      if (sessionsFor.current === mine) setSessions({ phase: "ready", value })
+    } catch (e) {
+      if (sessionsFor.current === mine && !isAborted(e)) setSessions({ phase: "error", error: e instanceof ApiError ? e : null })
+    }
+  }, [api])
+  useEffect(() => { void refreshSessions(docId) }, [docId, refreshSessions])
+
+  const doc = docs.phase === "ready" ? docs.value.find((d) => d.id === docId) : undefined
+  const subjects = status.phase === "ready" ? status.value.subjects : []
+  const unsupported = !!doc && status.phase === "ready" && !subjects.includes(doc.subject)
+  const available = status.phase === "ready" && status.value.available
+
+  const start = async () => {
+    if (!doc || starting) return
+    const scope = `${auth?.userId ?? "none"}:defence-start:${doc.id}`
+    const intent = intentFor(scope, `${doc.id}`)
+    const base = intent.base ?? doc.version
+    intent.base = base
+    setStarting(true)
+    setStartError(null)
+    try {
+      const made = await api.defence.start(doc.id, base, intent.key)
+      settleIntent(scope)
+      setActive(made)
+      setMessage(`A practice session started with ${made.questions.length} ${made.questions.length === 1 ? "question" : "questions"}.`)
+      void refreshSessions(doc.id)
+    } catch (e) {
+      if (isAborted(e)) return
+      const err = e instanceof ApiError ? e : new ApiError("protocol", null)
+      if (!outcomeUnknown(err) && err.kind !== "rate_limited") settleIntent(scope)
+      setStartError(err)
+    } finally { setStarting(false) }
+  }
+
+  const resume = async (item: DefenceListItem) => {
+    setOpening(item.id)
+    setOpenError(null)
+    try { setActive(await api.defence.get(item.id)) } catch (e) { if (!isAborted(e)) setOpenError(e instanceof ApiError ? e : new ApiError("protocol", null)) } finally { setOpening(null) }
+  }
+
+  const remove = async () => {
+    if (!deleting) return
+    setDeleteBusy(true)
+    setDeleteError(null)
+    try {
+      await api.defence.remove(deleting.id)
+      setDeleting(null)
+      setMessage("The practice session was deleted, with its answers and anything kept from them.")
+      await refreshSessions(docId)
+    } catch (e) {
+      if (isAborted(e)) return
+      const err = e instanceof ApiError ? e : new ApiError("protocol", null)
+      if (err.kind === "not_found") { setDeleting(null); await refreshSessions(docId); return }
+      setDeleteError(err)
+    } finally { setDeleteBusy(false) }
+  }
+
+  const header = (
+    <div className="mb-6">
+      <div className="flex flex-wrap items-center gap-2"><MiniLabel>Explain, reflect, deepen</MiniLabel><span data-experimental className="inline-flex items-center rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold">Experimental</span></div>
+      <h2 className="mt-2 text-[26px] font-semibold tracking-[-.04em]">Oral defence</h2>
+      <p className="mt-1.5 max-w-[640px] text-sm leading-6 text-muted-foreground">Practise explaining your own work. SCRIBE asks questions about what it has read in one of your documents, and you answer in your own words, typed or dictated. It then says which points of a rule it found in your words, and quotes you. There is no score and no pass or fail, and it is not an examination.</p>
+      {!active && <p data-service-label className="mt-2 max-w-[640px] rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">{status.phase === "ready" ? status.value.label : "Experimental and rule-based: patterns of English words are compared with your answer. It is not a grade, and a point it does not find may still be there."}</p>}
+      <p className="mt-2 max-w-[640px] text-xs text-muted-foreground">Nothing from a session goes into your knowledge graph unless you choose to keep one answer.</p>
+      <Link href="/app/knowledge" className="inline-flex min-h-11 items-center underline underline-offset-2 text-xs">About the knowledge graph</Link>
+    </div>
+  )
+
+  if (active) {
+    return (
+      <div className="mx-auto max-w-[900px]">
+        {header}
+        <SessionView session={active} onSession={setActive} onBack={() => { setActive(null); void refreshSessions(docId); window.setTimeout(() => listHeading.current?.focus(), 0) }} />
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto max-w-[900px]">
+      {header}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{message}</div>
+      {message && <p aria-hidden="true" className="mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">{message}</p>}
+
+      {status.phase === "loading" && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Checking whether oral defence is available…</p>}
+      {status.phase === "error" && <Problem error={status.error ?? new ApiError("protocol", null)} onRetry={() => setAttempt((n) => n + 1)} />}
+      {status.phase === "ready" && !status.value.available && (
+        <p role="status" data-unavailable className="rounded-lg border border-border p-3 text-sm">Oral defence is not available on this server right now. {engineReason(status.value.reason ?? undefined)} Your documents are not affected.</p>
+      )}
+
+      {available && (
+        <section aria-labelledby={`${uid}-choose`} className="scribe-panel p-4 sm:p-5">
+          <div className="flex items-center gap-2"><AudioLines className="size-4 text-[#6777d8]" aria-hidden="true" /><h3 id={`${uid}-choose`} className="text-sm font-semibold">Choose one of your documents</h3></div>
+          <p className="mt-1 text-xs text-muted-foreground">Oral defence asks only about a document that SCRIBE has compiled, in a subject it has questions for ({subjects.length ? subjects.map(subjectName).join(", ") : "none yet"}).</p>
+          {docs.phase === "loading" && <p role="status" className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading your documents…</p>}
+          {docs.phase === "error" && <Problem error={docs.error ?? new ApiError("protocol", null)} onRetry={() => setAttempt((n) => n + 1)} className="mt-3" />}
+          {docs.phase === "ready" && docs.value.length === 0 && <div className="mt-3 text-xs text-muted-foreground"><p>You have no documents yet. Write one, and compile it.</p><Link href="/app/create" className="inline-flex min-h-11 items-center underline underline-offset-2">Write your first document</Link></div>}
+          {docs.phase === "ready" && docs.value.length > 0 && (
+            <div className="mt-3">
+              <label htmlFor={`${uid}-doc`} className="text-xs font-medium">Document</label>
+              <select id={`${uid}-doc`} value={docId} onChange={(e) => { setDocId(e.target.value); setStartError(null); setOpenError(null) }} className={`${FIELD} scribe-select mt-1 min-h-11`}>
+                <option value="">Choose a document</option>
+                {docs.value.map((d) => <option key={d.id} value={d.id}>{d.title} · {subjectName(d.subject)}</option>)}
+              </select>
+              {unsupported && <p data-no-rules className="mt-2 text-xs text-muted-foreground">Oral defence has no questions for {subjectName(doc!.subject)} yet, so it cannot ask any about this document.</p>}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => void start()} disabled={!doc || unsupported || starting} className={PRIMARY}>{starting ? <><Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />Starting…</> : "Start a practice session"}</button>
+                {!doc && <span className="text-xs text-muted-foreground">Choose a document first.</span>}
+              </div>
+              {startError?.kind === "defence_refused" && (
+                <div role="alert" data-refused={startError.reasonCode} className="mt-3 rounded-lg border border-border bg-muted/30 p-3 text-xs leading-5">
+                  <p className="font-medium">No practice session was started.</p>
+                  <p className="mt-1"><ReasonWords error={startError} /></p>
+                  {startError.leftOut && startError.leftOut.length > 0 && (
+                    <><p className="mt-2 font-medium">Not asked, and why</p><ul className="mt-1 list-disc pl-5">{startError.leftOut.map((l, i) => <li key={i} className="break-words">{l.question}{l.why ? ` — ${l.why}` : ""}</li>)}</ul></>
+                  )}
+                  {startError.reasonCode === "compile_first" && doc && <Link href={`/app/document/${doc.id}`} className="inline-flex min-h-11 items-center underline underline-offset-2">Open the document and compile it</Link>}
+                </div>
+              )}
+              {startError && startError.kind !== "defence_refused" && (
+                <Problem error={startError} onRetry={startError.kind === "stale_base" ? () => setAttempt((n) => n + 1) : () => void start()} retryLabel={startError.kind === "stale_base" ? "Reload my documents" : "Try again"} className="mt-3" />
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {available && docId && (
+        <section aria-labelledby={`${uid}-sessions`} className="mt-4 scribe-panel p-4 sm:p-5">
+          <h3 id={`${uid}-sessions`} ref={listHeading} tabIndex={-1} className="text-sm font-semibold outline-none">Your sessions on this document</h3>
+          {sessions.phase === "loading" && <p role="status" className="mt-2 text-xs text-muted-foreground">Loading your sessions…</p>}
+          {sessions.phase === "error" && <Problem error={sessions.error ?? new ApiError("protocol", null)} onRetry={() => void refreshSessions(docId)} className="mt-2" />}
+          {sessions.phase === "ready" && sessions.value.length === 0 && <p className="mt-2 text-xs text-muted-foreground">There are no sessions on this document yet.</p>}
+          {openError && <Problem error={openError} className="mt-2" />}
+          {sessions.phase === "ready" && sessions.value.length > 0 && (
+            <ul className="mt-2 flex flex-col gap-2">
+              {sessions.value.map((s) => (
+                <li key={s.id} data-session-row={s.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 px-3 py-2 text-xs">
+                  <span className="min-w-0 flex-1">Started <time dateTime={s.created_at}>{timeWords(s.created_at)}</time> · {s.answered_count} of {s.question_count} {s.question_count === 1 ? "question" : "questions"} answered · version {s.document_version} of the document</span>
+                  <button type="button" onClick={() => void resume(s)} disabled={opening !== null} aria-label={`Resume the session started ${timeWords(s.created_at)}`} className={BTN}>{opening === s.id ? "Opening…" : "Resume"}</button>
+                  <button type="button" onClick={() => { setDeleteError(null); setDeleting(s) }} aria-label={`Delete the session started ${timeWords(s.created_at)}`} className={BTN}><Trash2 className="size-3.5" aria-hidden="true" />Delete</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      <ConfirmDialog open={deleting !== null} tone="danger" title="Delete this practice session?" confirmLabel="Delete the session" busy={deleteBusy} onCancel={() => setDeleting(null)} onConfirm={() => void remove()} onFocusLost={() => listHeading.current?.focus()}>
+        <p>This deletes the session and every answer you gave in it, with the feedback. It also deletes anything you kept from it in your knowledge graph. It cannot be undone. Your document is not touched.</p>
+        {deleteError && <Problem error={deleteError} className="mt-2" />}
+      </ConfirmDialog>
+    </div>
+  )
 }
 
-export function OralDefence() {
-  const [started, setStarted] = useState(false)
-  const [complete, setComplete] = useState(false)
-  const [documentId, setDocumentId] = useState("projectile-motion")
-  const [difficulty, setDifficulty] = useState("Standard")
-  const [questionIndex, setQuestionIndex] = useState(0)
-  const [answers, setAnswers] = useState<string[]>(["", "", ""])
-  const [notice, setNotice] = useState("")
-  const selectedDocument = documents.find((document) => document.id === documentId) ?? documents[0]
-  const feedback = responseFor(answers[questionIndex] ?? "")
-  const goTo = (index: number) => { if (index < 0 || index >= oralQuestions.length) return; setQuestionIndex(index) }
-  const finish = () => setComplete(true)
-  const restart = () => { setStarted(false); setComplete(false); setQuestionIndex(0); setAnswers(["", "", ""]) }
-
-  return <div className="mx-auto max-w-[1080px]"><div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><MiniLabel>Explain, reflect, deepen</MiniLabel><h2 className="mt-2 text-[26px] font-semibold tracking-[-.04em]">Oral defence</h2><p className="mt-1.5 max-w-[560px] text-sm leading-6 text-muted-foreground">Practise explaining the reasoning behind your work. This is a separate learning mode, not an examination.</p></div><span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#e4e5f1] bg-[#f5f5fb] px-3 py-1.5 text-[10px] text-[#5e67bd] dark:border-[#393b51] dark:bg-[#242538] dark:text-[#bdc4ff]"><Sparkles className="size-3.5"/>Frontend demonstration</span></div>
-    {!started ? <div className="grid gap-4 lg:grid-cols-[1.1fr_.9fr]"><section className="scribe-panel p-5 sm:p-6"><div className="grid size-11 place-items-center rounded-[14px] bg-[#f1effa] text-[#7869b5] dark:bg-[#302b42]"><AudioLines className="size-5"/></div><h3 className="mt-4 text-lg font-semibold tracking-[-.025em]">Set up a practice session</h3><p className="mt-1.5 text-xs leading-5 text-muted-foreground">Choose a document and a level of guidance. You can move between questions and revisit your responses.</p><div className="mt-5"><label htmlFor="oral-document" className="mb-2 block text-[10px] font-semibold uppercase tracking-[.12em] text-muted-foreground">Document</label><select id="oral-document" value={documentId} onChange={(event) => setDocumentId(event.target.value)} className="scribe-select h-10 w-full text-xs">{documents.map((document) => <option key={document.id} value={document.id}>{document.title}</option>)}</select></div><fieldset className="mt-5"><legend className="mb-2 text-[10px] font-semibold uppercase tracking-[.12em] text-muted-foreground">Difficulty</legend><div className="grid grid-cols-3 gap-2">{["Guided", "Standard", "Advanced"].map((option) => <button type="button" key={option} aria-pressed={difficulty === option} onClick={() => setDifficulty(option)} className={`rounded-xl border p-3 text-left ${difficulty === option ? "border-[#aaaee2] bg-[#f6f5fc] dark:bg-[#2b293e]" : "border-border hover:bg-muted/50"}`}><span className="block text-[11px] font-medium">{option}</span><span className="mt-1 block text-[9px] leading-4 text-muted-foreground">{option === "Guided" ? "Hints available" : option === "Standard" ? "Balanced prompts" : "More open-ended"}</span></button>)}</div></fieldset><Button onClick={() => setStarted(true)} className="mt-6 h-10 w-full rounded-xl bg-[#4458d6] text-xs text-white hover:bg-[#384bbf]">Start oral defence <ChevronRight className="size-4"/></Button><p className="mt-3 text-center text-[9px] text-muted-foreground">Responses stay in this browser session only.</p></section><section className="scribe-panel p-5"><MiniLabel>What to expect</MiniLabel><h3 className="mt-1.5 text-sm font-semibold">A focused conversation with your ideas</h3><div className="mt-4 flex flex-col gap-3">{[["One question at a time", "Move at your pace; use the navigator to revisit a prompt."], ["Explain in your own words", "Type a response or use the sample voice-input simulation."], ["Feedback is illustrative", "The response panel uses predefined examples, not an AI evaluator."]].map(([title, detail], index) => <div key={title} className="flex gap-3 rounded-xl bg-muted/40 p-3"><span className="grid size-7 shrink-0 place-items-center rounded-lg bg-card text-[10px] font-semibold text-muted-foreground">0{index + 1}</span><span><span className="block text-[11px] font-medium">{title}</span><span className="mt-1 block text-[10px] leading-4 text-muted-foreground">{detail}</span></span></div>)}</div><div className="mt-4 flex items-center gap-2 rounded-xl border border-border p-3"><SubjectMark subject={selectedDocument.subject} size="sm"/><span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-medium">{selectedDocument.title}</span><span className="block text-[9px] text-muted-foreground">3 sample questions</span></span></div></section></div>
-    : complete ? <section className="scribe-panel mx-auto max-w-[720px] p-6 sm:p-8"><div className="grid size-12 place-items-center rounded-2xl bg-[#eaf4ee] text-[#4d936f] dark:bg-[#2b3d33]"><Check className="size-6"/></div><MiniLabel className="mt-5">Session complete</MiniLabel><h3 className="mt-2 text-[23px] font-semibold tracking-[-.04em]">You made space to explain.</h3><p className="mt-2 max-w-[540px] text-sm leading-6 text-muted-foreground">This sample summary reflects your participation, not an assessment of your ability.</p><div className="mt-6 grid gap-3 sm:grid-cols-3">{[["Questions visited", "3 / 3"], ["Responses added", `${answers.filter(Boolean).length} / 3`], ["Concepts revisited", "Force · mass · acceleration"]].map(([label, value]) => <div key={label} className="rounded-xl border border-border p-3.5"><span className="block text-[10px] text-muted-foreground">{label}</span><span className="mt-2 block text-[12px] font-medium">{value}</span></div>)}</div><div className="mt-5 rounded-xl bg-[#f3f3fa] p-4 dark:bg-[#28283b]"><div className="flex items-center gap-2 text-xs font-semibold"><Lightbulb className="size-4 text-[#7a72bd]"/>Reflection prompt</div><p className="mt-2 text-xs leading-5 text-muted-foreground">Which connection became clearer when you explained it aloud?</p></div><div className="mt-5 flex flex-wrap gap-2"><Button onClick={restart} variant="outline" className="h-9 rounded-lg text-xs"><RotateCcw className="size-3.5"/>Start another session</Button><Button onClick={() => setNotice("Session summary copied to the local demo clipboard area.")} className="h-9 rounded-lg bg-[#4458d6] text-xs text-white">Save reflection</Button></div>{notice && <p role="status" className="mt-3 text-[10px] text-muted-foreground">{notice}</p>}</section>
-    : <div className="grid gap-4 xl:grid-cols-[220px_minmax(0,1fr)_275px]"><aside className="scribe-panel p-3.5"><div className="flex items-center gap-2"><SubjectMark subject={selectedDocument.subject} size="sm"/><span className="min-w-0"><span className="block truncate text-[11px] font-medium">{selectedDocument.title}</span><span className="block text-[9px] text-muted-foreground">{difficulty} practice</span></span></div><div className="mt-4 flex flex-col gap-1.5" aria-label="Question navigation">{oralQuestions.map((question, index) => <button key={question} onClick={() => goTo(index)} className={`flex items-center gap-2 rounded-lg p-2.5 text-left ${questionIndex === index ? "bg-[#eff0ff] text-[#4d5fc6] dark:bg-[#2c3047] dark:text-[#bdc5ff]" : "text-muted-foreground hover:bg-muted"}`}><span className="grid size-6 place-items-center rounded-md bg-card text-[9px] font-semibold">{index + 1}</span><span className="line-clamp-2 text-[10px] leading-4">Question {index + 1}</span>{answers[index] && <Check className="ml-auto size-3 text-[#5a9a78]"/>}</button>)}</div><div className="mt-4 border-t border-border pt-3"><span className="text-[9px] text-muted-foreground">Progress</span><div className="mt-2 flex gap-1">{oralQuestions.map((_, index) => <span key={index} className={`h-1 flex-1 rounded-full ${index <= questionIndex ? "bg-[#6373d6]" : "bg-muted"}`}/>)}</div></div><button onClick={finish} className="mt-4 w-full rounded-lg border border-border py-2 text-[10px] font-medium hover:bg-muted">Finish session</button></aside>
-    <section className="scribe-panel p-4 sm:p-6"><div className="flex items-center justify-between"><MiniLabel>Question {questionIndex + 1} of {oralQuestions.length}</MiniLabel><span className="rounded-full bg-muted px-2.5 py-1 text-[9px] text-muted-foreground">{difficulty}</span></div><h3 className="mt-5 max-w-[700px] text-[22px] font-semibold leading-[1.35] tracking-[-.03em]">{oralQuestions[questionIndex]}</h3><p className="mt-3 text-xs leading-5 text-muted-foreground">Take a moment to reason it through. There is no timer.</p><div className="mt-6"><label htmlFor="oral-answer" className="mb-2 block text-[10px] font-semibold uppercase tracking-[.12em] text-muted-foreground">Your response</label><textarea id="oral-answer" value={answers[questionIndex] ?? ""} onChange={(event) => setAnswers((current) => current.map((value, index) => index === questionIndex ? event.target.value : value))} placeholder="Explain the connection in your own words…" className="min-h-[170px] w-full resize-y rounded-xl border border-border bg-background p-4 text-[13px] leading-6 outline-none focus:border-[#8792e5]"/><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><Dictation lang="en-US" what="your response" closing="Nothing is kept: this example page saves nothing." onText={(t) => setAnswers((current) => current.map((value, index) => index === questionIndex ? `${value}${value ? " " : ""}${t}` : value))} /><span className="text-[9px] text-muted-foreground">{(answers[questionIndex] ?? "").length} characters</span></div></div><div className="mt-5 flex items-center justify-between border-t border-border pt-4"><Button variant="outline" size="sm" onClick={() => goTo(questionIndex - 1)} disabled={questionIndex === 0} className="h-9 rounded-lg text-[10px]"><ChevronLeft className="size-3.5"/>Previous</Button><div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => setNotice("This question is marked to revisit.")} className="h-9 rounded-lg text-[10px]">Mark to revisit</Button>{questionIndex === oralQuestions.length - 1 ? <Button size="sm" onClick={finish} className="h-9 rounded-lg bg-[#4458d6] text-[10px] text-white">Finish session</Button> : <Button size="sm" onClick={() => goTo(questionIndex + 1)} className="h-9 rounded-lg bg-[#4458d6] text-[10px] text-white">Next question <ChevronRight className="size-3.5"/></Button>}</div></div></section>
-    <aside className="scribe-panel p-4"><div className="flex items-center justify-between"><div className="flex items-center gap-2"><MessageSquareText className="size-4 text-[#6170cd]"/><h3 className="text-xs font-semibold">Reflection</h3></div><CircleHelp className="size-4 text-muted-foreground"/></div><p className="mt-2 text-[9px] leading-4 text-muted-foreground">Predefined demo feedback · not AI grading</p><div className={`mt-4 rounded-xl p-3 ${feedback.tone === "good" ? "bg-[#edf5ef] dark:bg-[#29382f]" : feedback.tone === "review" ? "bg-[#faf4e9] dark:bg-[#3a3223]" : "bg-muted/50"}`}><span className="text-[11px] font-semibold">{feedback.title}</span><p className="mt-1.5 text-[10px] leading-5 text-muted-foreground">{feedback.detail}</p></div><div className="mt-5"><MiniLabel>Understanding indicators</MiniLabel><div className="mt-3 flex flex-col gap-3">{[["Names a relevant quantity", feedback.tone !== "neutral"], ["Explains the relationship", feedback.tone === "good"], ["States an assumption", false]].map(([label, checked]) => <div key={String(label)} className="flex items-center gap-2 text-[10px] text-muted-foreground"><span className={`grid size-4 place-items-center rounded-full ${checked ? "bg-[#5c9b77] text-white" : "border border-border"}`}>{checked ? <Check className="size-2.5"/> : null}</span>{label}</div>)}</div></div><div className="mt-5 border-t border-border pt-4"><MiniLabel>Session note</MiniLabel><p className="mt-2 text-[10px] leading-5 text-muted-foreground">No score is assigned. Use the feedback to decide what you want to revisit.</p></div></aside></div>}
-    {notice && <div role="status" className="fixed bottom-20 left-1/2 z-40 -translate-x-1/2 rounded-full border border-border bg-card px-4 py-2.5 text-[11px] shadow-lg lg:bottom-5">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss notice" className="ml-2"><X className="inline size-3"/></button></div>}
-  </div>
+function ReasonWords({ error }: { error: ApiError }) {
+  return <>{defenceWhy(error.reasonCode)}{error.detail ? <span className="text-muted-foreground"> {error.detail}</span> : null}</>
 }

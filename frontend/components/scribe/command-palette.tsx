@@ -27,8 +27,8 @@ const pages = [
   { label: "Documents", description: "Your library: search, filter, favourites and the bin", href: "/app/documents", icon: Files, keywords: "library files" },
   { label: "Templates", description: "Starting points with questions to think about", href: "/app/templates", icon: Sparkles, keywords: "starting points" },
   { label: "Settings", description: "Your account and preferences", href: "/app/settings", icon: Settings2, keywords: "preferences account profile" },
-  { label: "Knowledge graph (example)", description: "An example page, not connected yet", href: "/app/knowledge", icon: GitBranch, keywords: "concepts map sample" },
-  { label: "Oral defence (example)", description: "An example page, not connected yet", href: "/app/oral-defence", icon: AudioLines, keywords: "practice speaking sample" },
+  { label: "Knowledge graph", description: "Off until you turn it on. Concepts and evidence you keep", href: "/app/knowledge", icon: GitBranch, keywords: "concepts map evidence consent" },
+  { label: "Oral defence (experimental)", description: "Practise explaining your own documents. No score", href: "/app/oral-defence", icon: AudioLines, keywords: "practice speaking explain" },
   { label: "Examination (example)", description: "An example page, not connected yet", href: "/app/exam", icon: GraduationCap, keywords: "exam assessment sample" },
 ]
 

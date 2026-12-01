@@ -191,12 +191,12 @@ async function main() {
     ok("cancelling the notice returns focus to the microphone button", await js(`document.activeElement && document.activeElement.getAttribute("aria-label") === "Dictate your words with the microphone"`))
   } else ok("without speech recognition the form says so", await js(`/no speech recognition, so you type your words/.test(document.body.textContent)`))
   ok("no voice simulation anywhere in the app", await js(`!/simulation/i.test(document.body.textContent)`))
-  for (const p of ["/app/oral-defence", "/app/exam"]) { await go(p); await until(`document.querySelector("main")`, p); ok(`${p} is labelled as an example and has no simulated voice`, await js(`/Sample data/.test(document.body.textContent) && !/Voice (input|dictation) simulation/.test(document.body.textContent)`)) }
+  for (const p of ["/app/exam"]) { await go(p); await until(`document.querySelector("main")`, p); ok(`${p} is labelled as an example and has no simulated voice`, await js(`/Sample data/.test(document.body.textContent) && !/Voice (input|dictation) simulation/.test(document.body.textContent)`)) }
 
   // --- shell ---
   await go("/app/exam")
   await until(`document.querySelector("header")`, "shell")
-  ok("exam page: sample strip, no undo/redo/history, share and export are off", await js(`/Sample data/.test(document.body.textContent) && !document.querySelector("button[aria-label='Undo'], button[aria-label='Redo']") && !Array.from(document.querySelectorAll("button")).find((b) => b.textContent.trim() === "History") && document.querySelector("button[aria-label='Export (not available yet)']").getAttribute("aria-disabled") === "true"`))
+  ok("exam page: sample strip, no undo/redo/history, share and export are off", await js(`/Sample data/.test(document.body.textContent) && !document.querySelector("button[aria-label='Undo'], button[aria-label='Redo']") && !Array.from(document.querySelectorAll("button")).find((b) => b.textContent.trim() === "History") && document.querySelector("button[aria-label='Export (open a document first)']").getAttribute("aria-disabled") === "true"`))
   await go("/app/subjects/physics")
   await until(`document.querySelector("[data-subject]")`, "physics")
   ok("a subject page has no sample strip", await js(`!/Sample data/.test(document.body.textContent)`))

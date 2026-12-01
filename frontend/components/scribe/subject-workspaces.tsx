@@ -11,7 +11,7 @@ import { ApiError } from "@/lib/api/errors"
 import { statusName, subjectName } from "@/lib/documents/labels"
 import { engineReason, errorWords, isAborted } from "@/lib/documents/messages"
 import { timeWords } from "@/lib/documents/objects"
-import { EXAMPLES, SUBJECT_INFO } from "@/lib/subjects"
+import { DEFENCE_SUBJECTS, EXAMPLES, SUBJECT_INFO } from "@/lib/subjects"
 import type { SubjectKey } from "@/lib/types"
 
 const LINK = "inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -81,6 +81,17 @@ export function SubjectWorkspace({ subject }: { subject: SubjectKey }) {
           <dt className="font-medium">What it does not read</dt><dd data-not-read className="text-muted-foreground">{info.notRead}</dd>
         </dl>
         <p role="status" data-server-line className="mt-3 text-xs text-muted-foreground">{serverLine}</p>
+      </section>
+
+      <section aria-labelledby={`${id}-more`} data-more className="scribe-panel mt-4 p-4 sm:p-5">
+        <h3 id={`${id}-more`} className="text-sm font-semibold">What else works for {name} documents</h3>
+        <ul className="mt-2 flex flex-col gap-2 text-[13px] leading-5 text-muted-foreground">
+          <li data-export-note><span className="font-medium text-foreground">Export. </span>Any {name} document can be exported from its page as Word, PDF, LaTeX, HTML or Markdown. The file says what was checked and what was not.</li>
+          <li data-defence-note>{DEFENCE_SUBJECTS.includes(subject as never)
+            ? <><span className="font-medium text-foreground">Oral defence (experimental). </span>Practise explaining a compiled {name} document in your own words. It compares your answer with a rule by patterns of English words, quotes you, and gives no score. <Link href="/app/oral-defence" className="inline-flex min-h-11 items-center underline underline-offset-2">Open oral defence</Link></>
+            : <><span className="font-medium text-foreground">Oral defence (experimental). </span>It has no questions for {name} yet.</>}</li>
+          <li><span className="font-medium text-foreground">Knowledge graph. </span>Off until you turn it on: concepts you add and evidence you choose to keep, never a measure of how well you know them. <Link href="/app/knowledge" className="inline-flex min-h-11 items-center underline underline-offset-2">Open the knowledge graph</Link></li>
+        </ul>
       </section>
 
       <section aria-labelledby={`${id}-ex`} className="scribe-panel mt-4 p-4 sm:p-5">

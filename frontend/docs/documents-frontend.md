@@ -14,7 +14,7 @@ What the signed-in pages do with `/api/v1/documents` (contract: `backend/README.
   (rolled back to the last confirmed value). Permanent delete exists only in the bin, behind a dialog that names the document.
 - **Unsaved words** are kept in memory under the user's id (`lib/documents/use-stored-state.ts`, `lib/draft-store.ts`) and survive a session that ends;
   closing the tab or following an in-app link asks first (`components/scribe/leave-guard.tsx`).
-- **Not available yet, and said so**: export, sharing, knowledge graph, insights, activity. Pages that still show examples keep the
+- **Not available yet, and said so**: sharing, insights, activity (M15A made export, oral defence and the knowledge graph real: see the last section). The one page that still shows an example, the examination, keeps the
   "Sample data" notice (`isConnectedPath` in `components/scribe/app-shell.tsx`).
 
 ## HTTP 404 for an unknown document
@@ -72,6 +72,27 @@ Only the existing API is used. What each page says comes from one place, `lib/su
   cmdk gives the combobox/listbox/option roles with its own filter off; a small observer keeps `aria-activedescendant` on the selected option from the start (cmdk names it only after the first arrow key). The pages that are still examples say so in their names.
 - **Voice** (`dictation.tsx`): the browser's own speech recognition, after a click and the notice, text into the box, never sent or saved by the control; where the browser has none it says so. Used in create, and on the example oral defence and examination pages.
   The old simulator is gone (it was never used by `/demo`).
-- **Shell**: no sample undo, redo, history, sharing or export preview; Share and Export are shown as not available. The "Sample data" strip is only on the knowledge graph, oral defence and examination pages. Samples that remain are in `lib/sample-data.ts`.
+- **Shell**: no sample undo, redo, history, sharing or export preview; Share is shown as not available. (M15A: Export exports the open document, and says to open one on other pages; the "Sample data" strip is now only on the examination page, and the samples that remain are in `lib/sample-data.ts`.)
 - **Languages**: the six the API stores. Each option says whether the chosen subject reads it (`languageOption`); `LANGUAGE_SUPPORT` is unchanged.
 - **Headless pass**: `node tests/support/browser-pass-pages.mjs <stub port> <app port> <chrome port> <out dir>` (starts and stops the stub and the app; the build needs `NEXT_PUBLIC_SCRIBE_API_URL` and `NEXT_PUBLIC_SCRIBE_DEV_AUTH=1`).
+
+# Export, oral defence, the knowledge graph and leaving (M15A)
+
+Contract: `backend/README.md`, "Exports, oral defence, knowledge graph, leaving (M15A)". Types and answer checks: `lib/api/practice.ts` (one file); calls: `api.exports`, `api.defence`, `api.knowledge`, `api.account` in `lib/api/client.ts`.
+The stand-in for tests and the headless pass is `tests/support/practice-stub.ts`, in its own part (assumptions B1 to B7 in its header).
+
+- **Files** (`api.request(..., { file: true })`): bytes and the readable headers only. The token goes in the `Authorization` header, never in an address. `lib/files.ts` saves through one replaceable `saver` (a Blob of type
+  `application/octet-stream`, `<a download>`, URL revoked after 10 s), gives the file a safe name (`safeFilename`), and checks `X-Content-SHA256` when the header can be read. Nothing is kept in the browser.
+- **Export** (`components/scribe/export-panel.tsx`): on the document page, and the shell's Export button opens it for the open document (the page registers the document with `export-target.tsx`). It says what the
+  file states and leaves out before it is made, shows progress in words (a spoken update every 10 seconds, the server stops at 50), can be cancelled (the server may still finish; nothing is stored), and says
+  each refusal in words (unparseable equations name how many objects, unavailable tools, timeouts, limits).
+- **429** (`ApiError.kind === "rate_limited"`): `retryAfter` is read from `Retry-After`, else the body, clamped to 1 to 86400 seconds. Every message made by `errorWords` and by `ApiError.message` says the wait in words and that
+  nothing was changed. Nothing retries by itself (the client has no automatic retry for any status). `components/scribe/problem.tsx` counts the wait down for the eye, keeps its Try again button off until it is over, and announces
+  the end once. Forms keep what was typed.
+- **Oral defence** (`oral-defence.tsx`, `defence-session.tsx`): Experimental, with the service's own label. No score, percentage or pass or fail, and no colour of a grade (found and not found differ by words and an icon).
+  Feedback is shown as the service gives it, quoting the student. Answers are sent exactly as typed, by a button only; the microphone only fills the box. Unsent words are kept in this tab's memory under the person's id and
+  the session's (a session that ended loses nothing; an explicit sign-out drops them). Keeping an answer as evidence is an explicit choice, per answer.
+- **Knowledge graph** (`knowledge-graph.tsx`, `graph-concept.tsx`, `graph-map.tsx`, `lib/graph.ts`): off until a yes to the notice (shown exactly, with its version; a changed notice decides nothing). `knowledge_graph_visible`
+  is not consent and is not used. The map (React Flow) and the list are equals; the list has every action and works from the keyboard. States are words, a mark and a shape (circle, square, diamond), with what each does not mean.
+- **Your data** (`your-data.tsx`): the ZIP in parts (named by the page, `scribe-my-data-part-N.zip`; `about.json` is read with `readAbout` in `lib/files.ts` to know whether there is a next part). Closing the account needs a
+  tick and the typed words, sends `data_exported: true` only after the tick, then signs out with reason `closed`; the page after it, `/account-closed`, is outside `/app`.

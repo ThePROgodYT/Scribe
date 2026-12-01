@@ -29,11 +29,12 @@ export function RequireSession({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (status !== "signed-out") return
-    if (reason === "signed-out") router.replace("/sign-in")
+    if (reason === "closed") router.replace("/account-closed")
+    else if (reason === "signed-out") router.replace("/sign-in")
     else router.replace(signInHref(`${pathname}${window.location.search}`, reason === "expired"))
   }, [status, reason, pathname, router])
 
   if (status === "loading") return <Waiting>Checking your session…</Waiting>
-  if (status === "signed-out") return <Waiting>Taking you to sign in…</Waiting>
+  if (status === "signed-out") return <Waiting>{reason === "closed" ? "Your account is closed. Taking you to the last page…" : "Taking you to sign in…"}</Waiting>
   return <AccountProvider>{children}</AccountProvider>
 }

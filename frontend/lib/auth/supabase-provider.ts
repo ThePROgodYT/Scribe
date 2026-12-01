@@ -44,6 +44,7 @@ export function createSupabaseProvider(settings: Settings, load: () => Promise<t
       if (error) {
         const status = (error as { status?: number }).status
         if (error.name === "AuthRetryableFetchError") throw new SignInError("network")
+        if (status === 429) throw new SignInError("rate_limited")
         if (status === 400 || status === 401 || status === 422) throw new SignInError("invalid")
         throw new SignInError("unavailable")
       }

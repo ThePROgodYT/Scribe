@@ -4,7 +4,10 @@
  * imports, so vitest and `node` (for the headless browser pass) can both run it.
  */
 export type Req = { method: string; url: string; headers: Record<string, string>; body: string | null }
-export type Res = { status: number; body: unknown }
+/** `headers` are added to the answer (Retry-After ...); `file` makes it a file (bytes and type) instead of JSON. Added with M15A, see practice-stub.ts. */
+export type Res = { status: number; body: unknown; headers?: Record<string, string>; file?: { data: Uint8Array | string; type: string } }
+/** A route that another part of the stub (practice-stub.ts) adds. It sees every authenticated request first and answers with a Res, or null to pass. */
+export type Route = (req: { method: string; path: string; url: URL; headers: Record<string, string>; body: any; user: string; key: string | undefined }) => Res | null | Promise<Res | null>
 type Json = Record<string, any>
 
 const SUBJECTS = ["mathematics", "physics", "chemistry", "biology", "computer-science", "engineering", "music", "humanities", "geography"]
@@ -382,7 +385,7 @@ export function createStub(opts: { now?: () => number } = {}) {
   const docs = new Map<string, Doc>()
   const keys = new Map<string, { fp: string; doc: string; kind: string; obj?: string }>()
   const users = new Map<string, string>() // token -> user id
-  const hooks = { delay: 0, slow: [] as { match: RegExp; ms: number }[], failNext: [] as { match: RegExp; status: number; body?: unknown }[], log: [] as Req[] }
+  const hooks = { delay: 0, slow: [] as { match: RegExp; ms: number }[], failNext: [] as { match: RegExp; status: number; body?: unknown; headers?: Record<string, string> }[], log: [] as Req[], routes: [] as Route[] }
 
   const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v))
   // (the compiler is created below, once `full`, `touch` and `snap` exist)
@@ -435,7 +438,7 @@ export function createStub(opts: { now?: () => number } = {}) {
     if (slow) { hooks.slow.splice(hooks.slow.indexOf(slow), 1); await new Promise((r) => setTimeout(r, slow.ms)) }
     if (hooks.delay) await new Promise((r) => setTimeout(r, hooks.delay))
     const fail = hooks.failNext.findIndex((f) => f.match.test(`${req.method} ${req.url}`))
-    if (fail >= 0) { const f = hooks.failNext.splice(fail, 1)[0]; return { status: f.status, body: f.body ?? { code: "database_unavailable" } } }
+    if (fail >= 0) { const f = hooks.failNext.splice(fail, 1)[0]; return { status: f.status, body: f.body ?? { code: "database_unavailable" }, headers: f.headers } }
     const url = new URL(req.url, "http://stub")
     const path = url.pathname
     const m = req.method
@@ -451,6 +454,10 @@ export function createStub(opts: { now?: () => number } = {}) {
     const auth = req.headers["authorization"] ?? ""
     const user = auth.startsWith("Bearer ") ? users.get(auth.slice(7)) : undefined
     if (!user) return problem(401, "unauthenticated", { reason: auth ? "invalid" : "missing" })
+    for (const route of hooks.routes) {
+      const out = await route({ method: m, path, url, headers: req.headers, body: req.body ? JSON.parse(req.body) : null, user, key: req.headers["idempotency-key"] })
+      if (out) return out
+    }
     if (path === "/api/v1/compiler" && m === "GET") return { status: 200, body: compiler.status() }
     if (path === "/api/v1/me") return { status: 200, body: { id: user, email: "ada@example.test", display_name: "Ada", version: 1, created_at: iso(0), updated_at: iso(0) } }
     if (path === "/api/v1/me/preferences") {
@@ -676,5 +683,5 @@ export function createStub(opts: { now?: () => number } = {}) {
   /** What another browser would do: changes a document behind the page's back. */
   const external = (id: string, change: (d: Doc) => void) => { const d = docs.get(id)!; change(d); touch(d); snap(d, "object_changed") }
   const token = (userId = "11111111-1111-4111-8111-000000000001") => { const t = `tok-seed-${users.size}`; users.set(t, userId); return t }
-  return { handle, docs, seed, external, token, hooks, users, keys, compiler: Object.assign(compiler.control, { plan: compiler.plan, view: compiler.view, cs: compiler.cs, current: compiler.current }) }
+  return { handle, docs, seed, external, token, hooks, users, keys, util: { problem, invalid, iso, uuid, clone, full }, compiler: Object.assign(compiler.control, { plan: compiler.plan, view: compiler.view, cs: compiler.cs, current: compiler.current }) }
 }

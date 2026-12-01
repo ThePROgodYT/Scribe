@@ -7,9 +7,9 @@ import { fakeProvider, futureSession } from "../helpers"
 import { installStub } from "./stub-fetch"
 
 /** Mounts a screen as a signed-in person against the documents stub. */
-export function mountApp(ui: React.ReactNode, o: { userId?: string; token?: string; setup?: (stub: ReturnType<typeof installStub>["stub"]) => void } = {}) {
+export function mountApp(ui: React.ReactNode, o: { userId?: string; token?: string; setup?: (stub: ReturnType<typeof installStub>["stub"], practice: ReturnType<typeof installStub>["practice"]) => void } = {}) {
   const env = installStub()
-  o.setup?.(env.stub)
+  o.setup?.(env.stub, env.practice)
   const session = { ...futureSession(), userId: o.userId ?? "u1" }
   const { provider } = fakeProvider({ session, token: o.token ?? env.token })
   const view = render(

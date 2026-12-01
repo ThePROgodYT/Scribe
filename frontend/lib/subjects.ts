@@ -20,6 +20,9 @@ export type SubjectInfo = {
 
 const NO_READER_NOTE = "All of it. Compiling keeps each piece of your words, word for word, as one paragraph: nothing is read, made into anything else, or checked."
 
+/** The subjects oral defence has questions for, as backend/app/api_v1/practice.py (DEFENCE_SUBJECTS) says. The oral defence page uses the list the service gives; this is only for words on the subject pages. */
+export const DEFENCE_SUBJECTS: readonly SubjectId[] = ["mathematics", "physics", "computer-science", "music"]
+
 export const SUBJECT_INFO: Record<SubjectId, SubjectInfo> = {
   mathematics: {
     reader: true,
