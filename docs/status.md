@@ -33,7 +33,7 @@ Everything below is stated in the repository's own documents. Items marked (my s
 | **Blind or low-vision users** | Never |
 | **Other browsers** | Browser checks were done in headless Chrome and headless Edge only (commit messages; `frontend/tests/support/browser-pass-*.mjs`). Firefox and Safari: never |
 | **Phones and tablets** | Never (no real device, no emulator run mentioned) |
-| **Vercel, and a container** | The frontend has never been built on Vercel; the Dockerfile has never been built (`backend/Dockerfile.example`) |
+| **A container host** | The container (`backend/Dockerfile`) was built and run on this computer with Docker; never yet on Render or any host |
 | **A load test, an outside security test, a restore from backup** | Never |
 | **Tamil reviewed by a teacher** | Never. The Tamil physics words are marked "needs teacher review" and no reviewer has seen them |
 | **Tamil PDF output** | "Tamil export was not exercised" (README) |

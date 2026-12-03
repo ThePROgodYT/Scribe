@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.venv
+.scribe
+tests
+deploy
+**/__pycache__
+**/*.pyc
+*.log

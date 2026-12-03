@@ -1,0 +1,33 @@
+# Render blueprint for the SCRIBE API (backend/). The website stays on Vercel.
+# In Render: New > Blueprint > pick this repository. Render asks for every value marked sync: false.
+# After it is created, add the Supabase CA certificate as a Secret File named prod-ca-2021.crt
+# (Environment > Secret Files); Render puts it at /etc/secrets/prod-ca-2021.crt.
+# docs/deployment.md, "Render", has the steps and what to fill in.
+services:
+  - type: web
+    name: scribe-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    # 1 CPU, 2 GB ($25/month, render.com/pricing). The free plan sleeps when idle, which would interrupt an exam.
+    plan: 1c-2g
+    # Exactly one copy: the exam clock and the rate limits live in the process's memory.
+    numInstances: 1
+    healthCheckPath: /v1/health
+    # Deploy only when you press Deploy (no surprise deploys during an exam).
+    autoDeployTrigger: "off"
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SCRIBE_DATABASE_URL
+        sync: false
+      - key: SCRIBE_COMPILER_DATABASE_URL
+        sync: false
+      - key: SCRIBE_ERASER_DATABASE_URL
+        sync: false
+      - key: SCRIBE_EXAM_DATABASE_URL
+        sync: false
+      - key: SCRIBE_SIGNING_KEY
+        sync: false
+      - key: SCRIBE_API_CORS_ORIGINS
+        value: https://scribe-compiler.vercel.app

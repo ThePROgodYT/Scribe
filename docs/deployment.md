@@ -8,7 +8,7 @@ How to read it: each step says what to do, what it does, how to check it, and ho
 do not go on; the step after it assumes the one before worked.
 
 Related files: `backend/README.md` (the exact contract and the limits of every part), `docs/status.md` (what works and what was never run),
-`backend/Dockerfile.example` (a container recipe that was never built), `docs/accessibility-audit-plan.md`.
+`backend/Dockerfile` and `render.yaml` (the container and its Render service), `docs/accessibility-audit-plan.md`.
 
 ---
 
@@ -186,22 +186,31 @@ In the dashboard under Authentication (menu names change: check the page):
 
 ---
 
-## 6. The API container
+## 6. The API container, on Render
 
-Recipe: `backend/Dockerfile.example`. **It has never been built or run.** Expect to fix it. A person who knows Docker should read it first. Steps:
+Recipe: `backend/Dockerfile`. Built and run on 2026-12-03 with Docker 29.8 on this computer (Linux container on Windows): Node 24.23,
+Pandoc 3.9 and Typst 0.15.1 work inside it, and it runs as a user that cannot change its own code. **Not yet built on Render itself.**
+The certificate is not in the image: Render gives it to the container as a Secret File.
 
-1. Install Docker on your computer (or use the host's own builder).
-2. Make a folder `backend/deploy/` (git-ignore it) and put the CA certificate in it as `supabase-ca.crt`. The Dockerfile copies it to
-   `/etc/scribe/supabase-ca.crt`. In the database addresses, set `sslrootcert=/etc/scribe/supabase-ca.crt` (a Linux path, not the Windows one).
-3. Build: from the repository's `backend/` folder, `docker build -f Dockerfile.example -t scribe-api:test .`. Check: it finishes, then
-   `docker run --rm scribe-api:test node --version` prints a Node 24 version and `python --version` a 3.12 one.
-4. Try it on your own computer **first**, with the five database addresses as environment variables (not a file), a memory limit
-   (`--memory`), the read-only setting from the example, and `-p 127.0.0.1:8000:8000`. Open `http://127.0.0.1:8000/v1/health`: it should list Pandoc and
-   Typst versions. Open `/api/v1/ready`: 200 with five `ok`. Check a Word and a PDF export, with Tamil text too (fonts: see the end of section 22).
-5. Push the image to the host's registry, create the service with **one** copy (section 4), the environment of section 7, the memory limit, the
-   health check path `/v1/health`, and the host's HTTPS and your domain.
-6. Check: `https://api.yourname.example/api/v1/ready` answers 200 with `"status": "ready"` and five `ok`. A 503 lists which check failed, one word
-   each: `database`, `role`, `migrations`, `row_security`, `auth`.
+1. Render: sign in with GitHub and allow it to read the repository `ThePROgodYT/Scribe`.
+2. **New > Blueprint**, pick the repository. Render reads `render.yaml` (repository root): one web service `scribe-api`, Docker, folder
+   `backend/`, plan `1c-2g` (1 CPU, 2 GB, paid; the free plan sleeps when idle, which would interrupt an exam), **one** instance,
+   health check `/v1/health`, deploys only when you press the button.
+3. It asks for the values marked `sync: false`. Fill them in from your `backend/.env`, with one change in the four database addresses:
+   the end becomes `sslrootcert=/etc/secrets/prod-ca-2021.crt` (the Linux path inside Render) instead of `C:/certs/...`.
+
+   | Name | Value |
+   | --- | --- |
+   | `SUPABASE_URL` | as in `backend/.env` |
+   | `SCRIBE_DATABASE_URL`, `SCRIBE_COMPILER_DATABASE_URL`, `SCRIBE_ERASER_DATABASE_URL`, `SCRIBE_EXAM_DATABASE_URL` | as in `backend/.env`, certificate path changed |
+   | `SCRIBE_SIGNING_KEY` | a new key (section 7); keep a copy in a password manager |
+
+   **Not** `SCRIBE_MIGRATION_DATABASE_URL`: that one stays on your computer.
+4. Before the first deploy finishes: the service's **Environment > Secret Files > Add**, name `prod-ca-2021.crt`, contents: open
+   `C:\certs\prod-ca-2021.crt` in Notepad and paste all of it (it is a public certificate, not a secret). Then **Manual Deploy**.
+5. Check: `https://<the service>.onrender.com/v1/health` lists Pandoc and Typst; `/api/v1/ready` answers 200 with five `ok`. A 503 names
+   the check that failed: `database`, `role`, `migrations`, `row_security`, `auth`.
+6. Tell the site where the API is: in Vercel, `NEXT_PUBLIC_SCRIBE_API_URL=https://<the service>.onrender.com`, then redeploy (section 9).
 7. Check the log (section 12): it should hold no student words.
 
 Undo: stop and delete the service. Nothing else holds state (the database is at Supabase).
