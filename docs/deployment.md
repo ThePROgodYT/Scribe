@@ -190,7 +190,9 @@ In the dashboard under Authentication (menu names change: check the page):
 
 Recipe: `backend/Dockerfile`. Built and run on 2026-12-03 with Docker 29.8 on this computer (Linux container on Windows): Node 24.23,
 Pandoc 3.9 and Typst 0.15.1 work inside it, and it runs as a user that cannot change its own code. **Not yet built on Render itself.**
-The certificate is not in the image: Render gives it to the container as a Secret File.
+Supabase's public root certificate (`backend/certs/supabase-root-2021.crt`, CN=Supabase Root 2021 CA, the same for every Supabase
+project, valid until 2031-04-26) is inside the image at `/etc/scribe/supabase-root-2021.crt`. A Render Secret File was tried first:
+the service, which runs as a user without rights, could not read it.
 
 1. Render: sign in with GitHub and allow it to read the repository `ThePROgodYT/Scribe`.
 2. **New > Blueprint**, pick the repository. Render reads `render.yaml` (repository root): one web service `scribe-api`, Docker, folder
@@ -201,7 +203,7 @@ The certificate is not in the image: Render gives it to the container as a Secre
    `SCRIBE_COMPILER_WORKERS=1` and `SCRIBE_COMPILER_WAIT=6`. **For real exams use a paid size** (`0.5c-512mb` measured under
    1 s for everything) and remove those three settings.
 3. It asks for the values marked `sync: false`. Fill them in from your `backend/.env`, with one change in the four database addresses:
-   the end becomes `sslrootcert=/etc/secrets/prod-ca-2021.crt` (the Linux path inside Render) instead of `C:/certs/...`.
+   the end becomes `sslrootcert=/etc/scribe/supabase-root-2021.crt` (the path inside the container) instead of `C:/certs/...`.
 
    | Name | Value |
    | --- | --- |
@@ -210,8 +212,7 @@ The certificate is not in the image: Render gives it to the container as a Secre
    | `SCRIBE_SIGNING_KEY` | a new key (section 7); keep a copy in a password manager |
 
    **Not** `SCRIBE_MIGRATION_DATABASE_URL`: that one stays on your computer.
-4. Before the first deploy finishes: the service's **Environment > Secret Files > Add**, name `prod-ca-2021.crt`, contents: open
-   `C:\certs\prod-ca-2021.crt` in Notepad and paste all of it (it is a public certificate, not a secret). Then **Manual Deploy**.
+4. Press **Manual Deploy** when the values are in.
 5. Check: `https://<the service>.onrender.com/v1/health` lists Pandoc and Typst; `/api/v1/ready` answers 200 with five `ok`. A 503 names
    the check that failed: `database`, `role`, `migrations`, `row_security`, `auth`.
 6. Tell the site where the API is: in Vercel, `NEXT_PUBLIC_SCRIBE_API_URL=https://<the service>.onrender.com`, then redeploy (section 9).

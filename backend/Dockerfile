@@ -3,12 +3,11 @@
 #
 # Build (from backend/):   docker build -t scribe-api .
 # Run locally, for a test:
-#   docker run --rm -p 127.0.0.1:8000:8000 --env-file <file with the variables below> -v C:/certs:/etc/secrets:ro scribe-api
-# On Render: Docker runtime, root directory backend/, ONE instance, the certificate as a Secret File (it appears in
-# /etc/secrets/), health check path /v1/health. See docs/deployment.md.
+#   docker run --rm -p 127.0.0.1:8000:8000 --env-file <file with the variables below> scribe-api
+# On Render: Docker runtime, root directory backend/, ONE instance, health check path /v1/health. See docs/deployment.md.
 #
 # Variables (docs/deployment.md, section 7): SUPABASE_URL, SCRIBE_DATABASE_URL, SCRIBE_COMPILER_DATABASE_URL,
-# SCRIBE_ERASER_DATABASE_URL, SCRIBE_EXAM_DATABASE_URL (each ending ?sslmode=verify-full&sslrootcert=/etc/secrets/<the .crt>),
+# SCRIBE_ERASER_DATABASE_URL, SCRIBE_EXAM_DATABASE_URL (each ending ?sslmode=verify-full&sslrootcert=/etc/scribe/supabase-root-2021.crt),
 # SCRIBE_API_CORS_ORIGINS, SCRIBE_SIGNING_KEY. Never SCRIBE_MIGRATION_DATABASE_URL (run migrations from your own computer),
 # never SCRIBE_DEV_AUTH. ANTHROPIC_API_KEY only after docs/deployment.md, section 11.
 #
@@ -62,9 +61,12 @@ WORKDIR /app
 COPY app ./app
 COPY compiler ./compiler
 COPY migrations ./migrations
+# Supabase's public root certificate (CN=Supabase Root 2021 CA, shared by every Supabase project, valid until 2031-04-26). In the
+# database addresses: sslrootcert=/etc/scribe/supabase-root-2021.crt. Readable by the service's user, unlike a host's secret file may be.
+COPY certs/supabase-root-2021.crt /etc/scribe/supabase-root-2021.crt
 
 # The one writable folder for the older /v1 part (its data is lost on a restart unless a disk is mounted here). Empty on purpose.
-RUN mkdir -p /app/.scribe && chown scribe:scribe /app/.scribe && chmod 0700 /app/.scribe
+RUN mkdir -p /app/.scribe && chown scribe:scribe /app/.scribe && chmod 0700 /app/.scribe && chmod 0444 /etc/scribe/supabase-root-2021.crt
 
 USER 10001:10001
 EXPOSE 8000

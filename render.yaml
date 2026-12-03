@@ -1,8 +1,8 @@
 # Render blueprint for the SCRIBE API (backend/). The website stays on Vercel.
 # In Render: New > Blueprint > pick this repository. Render asks for every value marked sync: false.
-# After it is created, add the Supabase CA certificate as a Secret File named prod-ca-2021.crt
-# (Environment > Secret Files); Render puts it at /etc/secrets/prod-ca-2021.crt.
-# docs/deployment.md, "Render", has the steps and what to fill in.
+# The database addresses end with ?sslmode=verify-full&sslrootcert=/etc/scribe/supabase-root-2021.crt: Supabase's public root
+# certificate is inside the image (backend/certs/), so no Secret File is needed.
+# docs/deployment.md, section 6, has the steps and what to fill in.
 services:
   - type: web
     name: scribe-api
