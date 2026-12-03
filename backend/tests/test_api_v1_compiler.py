@@ -797,6 +797,28 @@ def test_what_an_ai_read_is_held_until_the_student_picks_it_and_is_never_verifie
         db.admin(f"update scribe.objects set actor = 'ai_proposal', verdict = 'verified', validation_state = 'consistent' where document_id = '{d['id']}'")
 
 
+def test_the_real_claude_provider_hands_the_compiler_readings_it_can_use(ann, api, monkeypatch):
+    """The stand-in above answers as the compiler wants; this goes through ai.Claude and claude.ask, with only the network replaced."""
+    from app.parse import claude
+    sent = []
+
+    async def answer(text, lang, key=None):
+        sent.append((text, lang, key))
+        return claude.Readings([TREES[0], TREES[1]], {}, "claude-test")
+    monkeypatch.setattr(claude, "ask", answer)
+    monkeypatch.setattr(claude, "sdk_installed", lambda: True)
+    stand_in, api.provider = api.provider, ai.Claude("test-key")
+    try:
+        d = ann.new("mathematics", f"Integrate x dx. {UNREAD}")
+        r = send(ann, d, 1)
+        assert r.status_code == 201, r.text
+        assert sent == [(UNREAD, "en", "test-key")]
+        held = next(x for x in ann.see(r.json()["document"], "transformations")["items"] if x["what"] == "reading")
+        assert (held["class"], held["status"], held["actor"], held["by"]) == ("T4", "held", "ai_proposal", "claude-test") and len(held["readings"]) == 2
+    finally:
+        api.provider = stand_in
+
+
 def test_an_ais_words_typed_in_by_the_student_stay_the_ais(ann, api):
     d = ann.new("mathematics", UNREAD)
     api.provider.answer = [{"ast": {"k": "div", "num": {"k": "sym", "name": "x"}, "den": {"k": "add", "args": [{"k": "sym", "name": v} for v in "yzw"]}}}]

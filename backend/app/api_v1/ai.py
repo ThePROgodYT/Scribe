@@ -27,7 +27,7 @@ class Provider(Protocol):
 
 
 class Claude:
-    """The call of /v1/parse, with its limits. Never run against the real API."""
+    """The call of /v1/parse, with its limits. First run against the real API on 2026-12-03 (Render, through the site)."""
 
     def __init__(self, key: str):
         self._key = key
@@ -39,4 +39,6 @@ class Claude:
             got = asyncio.run(claude.ask(words, language, self._key))
         except ProblemError as e:
             raise ApiError("ai_unavailable", e.detail, reason=e.extra.get("reason") or e.code) from None
-        return Proposal(got.candidates, got.model)
+        # the compiler takes readings as {"ast": tree} (web/src/core/reading.ts); claude.ask gives the trees themselves. Without this
+        # wrapping every real answer was refused as "no reading SCRIBE can use" (found on 2026-12-03, the first call to the real API).
+        return Proposal([{"ast": c} for c in got.candidates], got.model)
