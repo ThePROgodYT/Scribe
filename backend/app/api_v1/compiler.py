@@ -24,15 +24,36 @@ log = logging.getLogger("scribe.api_v1")
 
 HOME = Path(__file__).resolve().parents[2] / "compiler"
 SUBJECTS = ("mathematics", "physics", "computer-science", "music", "humanities")  # the ones it has a reader for
-SECONDS = 10.0
-WAIT = 5.0
-WORKERS = 2
+
+
+def _tuned(name: str, default: float, low: float, high: float) -> float:
+    """A setting of the host, within bounds; anything else is the default. For a small machine (Render's free plan: 0.1 CPU) a run
+    takes longer, and two at once take longer still: SCRIBE_COMPILER_SECONDS=18, SCRIBE_COMPILER_WORKERS=1, SCRIBE_COMPILER_WAIT=6
+    keep a call inside the site's 30 s for a compile."""
+    try:
+        v = float(os.environ.get(name, ""))
+    except ValueError:
+        return default
+    return v if low <= v <= high else default
+
+
+SECONDS = _tuned("SCRIBE_COMPILER_SECONDS", 10.0, 1.0, 25.0)
+WAIT = _tuned("SCRIBE_COMPILER_WAIT", 5.0, 0.5, 20.0)
+WORKERS = int(_tuned("SCRIBE_COMPILER_WORKERS", 2, 1, 2))
 MAX_INPUT, MAX_OUTPUT = 2 * 1024 * 1024, 6 * 1024 * 1024
 HEAP_MB, PROCESS_MB = 192, 768
 # --permission closes the file system (but the bundle), child processes, workers, native addons, WASI and the inspector. In Node 24 it
 # does not close the network: entry.ts removes the ways to it, and the bundle imports nothing. No code can be made from a string.
 FLAGS = ("--permission", "--disallow-code-generation-from-strings", "--no-addons", "--disable-proto=delete", "--no-warnings",
          f"--max-old-space-size={HEAP_MB}")
+
+
+def _posix_limits() -> None:
+    """On Linux and macOS, in the child before Node starts: its writable memory, heap or not (a Buffer is outside the heap), is
+    capped like the job object caps the whole process on Windows. Over it, an allocation fails and the worker dies: "crashed"."""
+    import resource
+    cap = PROCESS_MB * 1024 * 1024
+    resource.setrlimit(resource.RLIMIT_DATA, (cap, cap))
 
 
 def unavailable(reason: str) -> ApiError:
@@ -94,7 +115,8 @@ class Compiler:
         env = {k: os.environ[k] for k in ("SYSTEMROOT", "SystemRoot") if k in os.environ}  # Windows needs it to start a program
         try:
             p = subprocess.Popen([self._node, *FLAGS, str(self._bundle)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                 env=env, cwd=self._bundle.parent, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                                 env=env, cwd=self._bundle.parent, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                                 preexec_fn=_posix_limits if os.name == "posix" else None)
         except OSError:
             raise unavailable("no_node") from None
         self._live.add(p)

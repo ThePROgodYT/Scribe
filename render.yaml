@@ -9,8 +9,12 @@ services:
     runtime: docker
     rootDir: backend
     dockerfilePath: ./Dockerfile
-    # 1 CPU, 2 GB ($25/month, render.com/pricing). The free plan sleeps when idle, which would interrupt an exam.
-    plan: 1c-2g
+    # Free: 0.1 CPU, 512 MB, sleeps after 15 minutes without visitors (about a minute to wake). Measured in a container with
+    # those limits (2026-12-03): a compile 4-9 s, a Word or PDF file about 8 s, at most 395 MB. For real exams use a paid size
+    # (0.5c-512mb: everything under 1 s) and drop the three SCRIBE_COMPILER_ settings below.
+    plan: free
+    # Near the Supabase project (Tokyo): every request makes several trips to the database.
+    region: singapore
     # Exactly one copy: the exam clock and the rate limits live in the process's memory.
     numInstances: 1
     healthCheckPath: /v1/health
@@ -31,3 +35,10 @@ services:
         sync: false
       - key: SCRIBE_API_CORS_ORIGINS
         value: https://scribe-compiler.vercel.app
+      # For 0.1 CPU: one compile at a time, up to 18 s, up to 6 s in line; inside the site's 30 s for a compile.
+      - key: SCRIBE_COMPILER_SECONDS
+        value: "18"
+      - key: SCRIBE_COMPILER_WORKERS
+        value: "1"
+      - key: SCRIBE_COMPILER_WAIT
+        value: "6"

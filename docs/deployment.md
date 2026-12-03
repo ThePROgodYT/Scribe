@@ -194,8 +194,12 @@ The certificate is not in the image: Render gives it to the container as a Secre
 
 1. Render: sign in with GitHub and allow it to read the repository `ThePROgodYT/Scribe`.
 2. **New > Blueprint**, pick the repository. Render reads `render.yaml` (repository root): one web service `scribe-api`, Docker, folder
-   `backend/`, plan `1c-2g` (1 CPU, 2 GB, paid; the free plan sleeps when idle, which would interrupt an exam), **one** instance,
-   health check `/v1/health`, deploys only when you press the button.
+   `backend/`, region Singapore, plan **free**, **one** instance, health check `/v1/health`, deploys only when you press the button.
+   The free plan has 0.1 CPU and 512 MB and sleeps after 15 minutes without visitors (about a minute to wake: a free uptime
+   pinger that opens `/v1/health` every 5 minutes keeps it awake). Measured in a container with those limits on 2026-12-03:
+   a compile 4-9 s, a Word or PDF file about 8 s, at most 395 MB. So the blueprint also sets `SCRIBE_COMPILER_SECONDS=18`,
+   `SCRIBE_COMPILER_WORKERS=1` and `SCRIBE_COMPILER_WAIT=6`. **For real exams use a paid size** (`0.5c-512mb` measured under
+   1 s for everything) and remove those three settings.
 3. It asks for the values marked `sync: false`. Fill them in from your `backend/.env`, with one change in the four database addresses:
    the end becomes `sslrootcert=/etc/secrets/prod-ca-2021.crt` (the Linux path inside Render) instead of `C:/certs/...`.
 
