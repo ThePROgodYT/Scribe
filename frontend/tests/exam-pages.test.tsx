@@ -104,6 +104,9 @@ describe("joining, and what is recorded", () => {
     const made = await ex.create({ title: "Mine", mode: "scribe", base_minutes: 30 }, "k1")
     const inv = await ex.invite(made.id, 24)
     await open(env, examiner)
+    // an examiner with exams opens on the Examiner tab; joining is one click away
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Examiner" }).getAttribute("aria-selected")).toBe("true"))
+    fireEvent.click(screen.getByRole("tab", { name: "Sit an exam" }))
     type(await screen.findByLabelText("Exam code"), inv.code)
     fireEvent.click(button("Join"))
     expect(await screen.findByText(/This is your own exam/)).toBeTruthy()

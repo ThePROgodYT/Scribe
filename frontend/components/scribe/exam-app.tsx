@@ -70,6 +70,7 @@ export function ExamApp() {
   const [loading, setLoading] = useState(true)
   const [view, setView] = useState<View>({ kind: "home" })
   const [tab, setTab] = useState<"sit" | "examine">("sit")
+  const chose = useRef(false)  // once the person picks a tab, the page does not pick for them
   const req = useRef(0)
   const user = session?.userId ?? null
 
@@ -83,6 +84,8 @@ export function ExamApp() {
       if (n !== req.current) return
       setStatus(s)
       setError(null)
+      // an examiner who has exams and sits none opens on what is theirs; everyone else on joining with a code
+      if (!chose.current && s.examiner && s.exams.some((x) => x.role === "examiner") && !s.exams.some((x) => x.role === "candidate")) setTab("examine")
     } catch (e) {
       if (n === req.current) setError(e)
     } finally {
@@ -116,8 +119,8 @@ export function ExamApp() {
             <h1 className="text-xl font-semibold">Examination</h1>
             <div role="tablist" aria-label="Examination" className="flex gap-2">
               {([["sit", "Sit an exam"], ["examine", "Examiner"]] as const).map(([k, label]) => (
-                <button key={k} role="tab" type="button" id={`tab-${k}`} aria-selected={tab === k} aria-controls={`panel-${k}`} tabIndex={tab === k ? 0 : -1} onClick={() => setTab(k)}
-                  onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); setTab(k === "sit" ? "examine" : "sit") } }}
+                <button key={k} role="tab" type="button" id={`tab-${k}`} aria-selected={tab === k} aria-controls={`panel-${k}`} tabIndex={tab === k ? 0 : -1} onClick={() => { chose.current = true; setTab(k) }}
+                  onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); chose.current = true; setTab(k === "sit" ? "examine" : "sit") } }}
                   className={`${BTN} ${tab === k ? "border-[#4458d6] bg-[#eef0fc] dark:bg-[#252a45]" : ""}`}>{label}</button>
               ))}
             </div>
