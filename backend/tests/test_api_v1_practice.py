@@ -829,6 +829,15 @@ def test_closing_erases_everything_but_the_id_and_the_times(ann, bea, db):
     refused(ann.at("GET", "/me"), 403, "account_closed")
 
 
+def test_the_shared_demo_account_cannot_be_closed(ann, bea, db, monkeypatch):
+    monkeypatch.setenv("SCRIBE_PROTECTED_ACCOUNTS", f" {str(ann.id).upper()} , not-an-id")
+    ann.doc()
+    refused(ann.at("POST", "/me/close", BYE, key=None), 403, "policy_forbidden", reason="demo_account")
+    assert rows_of(db, ann) > 1 and ann.at("GET", "/documents", key=None).status_code == 200  # nothing was erased
+    bea.doc()
+    assert bea.at("POST", "/me/close", BYE, key=None).status_code == 200  # everyone else still can
+
+
 def test_writing_while_it_closes_leaves_nothing(ann, db):
     d = full(ann)
     go, codes = threading.Barrier(5), []

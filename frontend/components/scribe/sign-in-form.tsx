@@ -8,6 +8,7 @@ import { useSession } from "@/components/scribe/session-provider"
 import { safeReturnPath } from "@/lib/auth/return-path"
 import { SignInError, type AuthProvider } from "@/lib/auth/types"
 import { ApiError } from "@/lib/api/errors"
+import { demoAccount, type DemoAccount } from "@/lib/auth/demo"
 
 const inputClass = "h-11 w-full rounded-[10px] border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground aria-[invalid=true]:border-destructive"
 const buttonClass = "inline-flex min-h-11 w-full items-center justify-center rounded-[10px] bg-[#4458d6] px-4 text-sm font-medium text-white hover:bg-[#384bbf] disabled:opacity-60"
@@ -78,6 +79,35 @@ function ProviderForm({ provider, onDone }: { provider: AuthProvider; onDone: ()
   )
 }
 
+/** One button for the shared demo account. Its address and password are shown: they are public on purpose. */
+export function DemoBox({ demo, provider }: { demo: DemoAccount; provider: AuthProvider }) {
+  const { signIn } = useSession()
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const go = async () => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      await signIn(provider.id, { email: demo.email, password: demo.password })
+    } catch (e) {
+      setProblem(e instanceof SignInError ? e.message : "The demo account could not be opened just now. Try again in a minute.")
+      setBusy(false)
+    }
+  }
+  return (
+    <div data-demo-account className="mt-4 rounded-xl border border-[#c5cbf3] bg-[#f0f2fd] p-4 dark:border-[#3a4070] dark:bg-[#23263a]">
+      <p className="text-sm font-semibold">Try the demo account</p>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+        A shared account with examples in every subject: compiled documents, an oral defence, a knowledge graph, an AI reading and a finished exam.
+        Anyone can use it, so do not put anything private in it.
+      </p>
+      <p className="mt-2 break-all text-xs leading-5">Email: <span className="font-mono">{demo.email}</span><br />Password: <span className="font-mono">{demo.password}</span></p>
+      <div aria-live="polite">{problem && <p role="alert" className="mt-2 text-xs text-destructive">{problem}</p>}</div>
+      <button type="button" onClick={go} disabled={busy} className={`${buttonClass} mt-3`}>{busy ? "Opening the demo account…" : "Sign in to the demo account"}</button>
+    </div>
+  )
+}
+
 export function SignInForm() {
   const { status, reason, providers, configProblems } = useSession()
   const router = useRouter()
@@ -125,6 +155,8 @@ export function SignInForm() {
 
           {status !== "loading" && supabase && (
             <div className="mt-4">
+              {demoAccount && <DemoBox demo={demoAccount} provider={supabase} />}
+              {demoAccount && <p className="mt-5 mb-2 text-xs font-medium text-muted-foreground">Or sign in with your own account</p>}
               <ProviderForm provider={supabase} onDone={() => undefined} />
               {supabase.account && (
                 <p className="mt-3 flex flex-wrap justify-between gap-x-4 text-xs">

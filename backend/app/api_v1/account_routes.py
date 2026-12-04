@@ -6,6 +6,7 @@ scribe_app can do neither.
 """
 from __future__ import annotations
 
+import os
 import tempfile
 import threading
 import zipfile
@@ -125,11 +126,19 @@ class Close(Based):
     data_exported: bool  # whether the user was offered their data first
 
 
+def protected_accounts() -> set[str]:
+    """Account ids (as GET /me shows them) that cannot be closed: a shared demo account, whose password is public. SCRIBE_PROTECTED_ACCOUNTS,
+    comma separated; read on every call, so a change needs no restart of anything but the environment."""
+    return {x.strip().lower() for x in os.environ.get("SCRIBE_PROTECTED_ACCOUNTS", "").split(",") if x.strip()}
+
+
 @router.post("/me/close")
 def close(api: The, who: Who, data: Body) -> Json:
     p = read(Close, data)
     if not p.data_exported:
         raise invalid(("body", "data_exported"), "true, when the user has their data or does not want it")
+    if str(who.user_id) in protected_accounts():
+        raise ApiError("policy_forbidden", "This is the shared demo account. It cannot be closed, so that it stays there for everyone.", reason="demo_account")
     db = api.eraser_db
     with db.user_session(who.user_id) as s:
         u = s.execute(text("select version, deleted_at from scribe.users where id = :u for update"), {"u": who.user_id}).mappings().one_or_none()
